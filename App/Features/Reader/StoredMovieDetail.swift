@@ -38,9 +38,10 @@ struct StoredMovieDetail: View {
             player?.pause()
             player = nil
             url = nil
-            let root = LibraryLocation.notesURL.deletingLastPathComponent().appendingPathComponent("Media", isDirectory: true)
+            let root = LibraryLocation.v2Root.appendingPathComponent("assets", isDirectory: true)
             let local = await Task.detached(priority: .userInitiated) {
-                try? MediaFileStore(root: root).file(for: reference)
+                guard let asset = reference.asset else { return nil as URL? }
+                return try? ClipAssetStore(root: root).file(for: asset)
             }.value
             guard !Task.isCancelled else { return }
             if let local {

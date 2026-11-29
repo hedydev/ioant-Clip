@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct LibrarySidebar: View {
-    @EnvironmentObject var store: LibraryStore
+    @EnvironmentObject var store: LocalLibraryStore
     @Environment(\.clipTheme) private var theme
     #if os(macOS)
     @Environment(\.openWindow) private var openWindow
@@ -29,7 +29,7 @@ struct LibrarySidebar: View {
         false
         #endif
     }
-    @State private var rows: [SQLiteNoteRepository.Row] = []
+    @State private var rows: [ClipLocalRepository.Row] = []
     @State private var total = 0
     @State private var loadedRequest: PageRequest?
     @State private var moreTask: Task<Void, Never>?
@@ -194,7 +194,7 @@ struct LibrarySidebar: View {
         checked.removeAll()
     }
 
-    private func open(_ note: SQLiteNoteRepository.Row) {
+    private func open(_ note: ClipLocalRepository.Row) {
         if selecting {
             guard !store.libraryWriteBusy else { return }
             if checked.contains(note.id) { checked.remove(note.id) } else { checked.insert(note.id) }

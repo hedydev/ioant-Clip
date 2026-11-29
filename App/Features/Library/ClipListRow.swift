@@ -2,7 +2,7 @@ import SwiftUI
 
 struct ClipListRow: View {
     @Environment(\.displayScale) private var displayScale
-    let note: SQLiteNoteRepository.Row
+    let note: ClipLocalRepository.Row
     let selecting: Bool
     let checked: Bool
     let color: (String) -> TagColor

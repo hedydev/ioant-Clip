@@ -320,7 +320,7 @@ struct ScreenshotSettingsView: View {
 struct ClipMenuBarContent: View {
     @Environment(\.openWindow) private var openWindow
     @EnvironmentObject private var language: LanguagePreferences
-    let store: LibraryStore
+    let store: LocalLibraryStore
     var body: some View {
         Button(language.localized("menubar.open")) { showMain() }
         Divider()

@@ -2,10 +2,9 @@
 import SwiftUI
 
 @main struct ClipApp: App {
-    @StateObject private var store = LibraryStore()
+    @StateObject private var store = LocalLibraryStore()
     @StateObject private var language: LanguagePreferences
     @StateObject private var theme: ThemePreferences
-    @StateObject private var cloudSync: CloudSyncController
 
     init() {
         let defaults = ClipPreferencesScope.defaults
@@ -13,9 +12,6 @@ import SwiftUI
         let theme = ThemePreferences(defaults: defaults)
         _language = StateObject(wrappedValue: language)
         _theme = StateObject(wrappedValue: theme)
-        _cloudSync = StateObject(wrappedValue: CloudSyncController(
-            preferences: CloudPreferencesSync(language: language, theme: theme, defaults: defaults)
-        ))
     }
     var body: some Scene {
         WindowGroup(ClipPreferencesScope.windowTitle, id: "clip-main") {
@@ -23,8 +19,6 @@ import SwiftUI
                 AppLocaleScope(preferences: language) { LibraryView().environmentObject(store) }
             }
                 .defaultAppStorage(ClipPreferencesScope.defaults)
-                .environmentObject(cloudSync)
-                .modifier(SyncForegroundSchedule(controller: cloudSync, store: store))
             #if os(macOS)
                 .frame(minWidth: PresentationMetrics.mainMinimum.width, minHeight: PresentationMetrics.mainMinimum.height)
                 .background(MainWindowSizing())

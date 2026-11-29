@@ -1,0 +1,260 @@
+import Foundation
+import SwiftUI
+import OSLog
+
+/// Daily V2 app: local storage is authoritative. The old cloud test lane is
+/// not instantiated by this store, even on signed builds.
+@MainActor final class LocalLibraryStore: ObservableObject {
+    @Published private(set) var listRevision = 0
+    @Published private(set) var tagCounts: [String:Int] = [:]
+    @Published private(set) var totalCount = 0
+    @Published private(set) var untaggedCount = 0
+    @Published private(set) var lastIncoming: UUID?
+    @Published private(set) var libraryWriteBusy = false
+    @Published private(set) var captureInboxIssue: String?
+    @Published var error: LibraryIssue?
+    private var colors: [String:TagColor] = [:]
+    private var repository: ClipLocalRepository?
+    private var inboxHealth = InboxHealth()
+    private let inboxLogger = Logger(subsystem: "com.ioant.clip.capture", category: "inbox")
+    let root: URL
+    var allTags: [String] { tagCounts.keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending } }
+    func color(for tag: String) -> TagColor { colors[TagColor.key(tag)] ?? .gray }
+
+    init(root: URL = LibraryLocation.v2Root) {
+        self.root = root
+        do {
+            let db = try ClipLocalRepository(root: root)
+            try refresh(db)
+            repository = db
+        } catch { self.error = LibraryIssue("error.library.open", detail: error.localizedDescription) }
+    }
+
+    private func refresh(_ db: ClipLocalRepository) throws {
+        let metadata = try db.metadata()
+        if tagCounts != metadata.tagCounts { tagCounts = metadata.tagCounts }
+        if totalCount != metadata.totalCount { totalCount = metadata.totalCount }
+        if untaggedCount != metadata.untaggedCount { untaggedCount = metadata.untaggedCount }
+        colors = metadata.colors
+        listRevision += 1
+    }
+
+    private func read<Value: Sendable>(_ work: @escaping @Sendable (ClipLocalRepository) throws -> Value) async throws -> Value {
+        let root = root
+        let task = Task.detached(priority: .userInitiated) {
+            try Task.checkCancellation()
+            return try work(ClipLocalRepository(root: root, create: false))
+        }
+        return try await withTaskCancellationHandler {
+            try await task.value
+        } onCancel: { task.cancel() }
+    }
+
+    func loadNote(_ id: UUID) async throws -> Note? {
+        try await read { try $0.note(id) }
+    }
+    func loadPage(query: String, filter: TagFilter, after: ClipLocalRepository.Row?) async throws -> ClipLocalRepository.Page {
+        try await read { try $0.readPage(query: query, filter: filter, after: after, limit: 40) }
+    }
+    func matchesFilter(_ filter: TagFilter, note id: UUID) async throws -> Bool {
+        try await read { try $0.matchesFilter(filter, note: id) }
+    }
+
+    private func write<Value: Sendable>(waitForSlot: Bool = false, _ work: @escaping @Sendable (ClipLocalRepository) throws -> Value) async -> Value? {
+        guard repository != nil else { error = LibraryIssue("error.library.open"); return nil }
+        if waitForSlot {
+            while libraryWriteBusy {
+                try? await Task.sleep(for: .milliseconds(50))
+                if Task.isCancelled { return nil }
+            }
+        }
+        guard !libraryWriteBusy else { error = LibraryIssue("error.library.busy"); return nil }
+        libraryWriteBusy = true
+        defer { libraryWriteBusy = false }
+        do {
+            let root = root
+            let result = try await Task.detached(priority: .userInitiated) {
+                try work(ClipLocalRepository(root: root, create: false))
+            }.value
+            if let repository {
+                do { try refresh(repository) }
+                catch { captureRefreshPending = true; self.error = LibraryIssue(error) }
+            }
+            return result
+        } catch { self.error = LibraryIssue(error); return nil }
+    }
+
+    func addClipAsync(_ part: NotePart, title: String? = nil, waitForSlot: Bool = false) async -> UUID? {
+        await write(waitForSlot: waitForSlot) { db in
+            var library = NoteLibrary()
+            guard library.add(part, title: title) != nil, let note = library.notes.first else { throw WebCapture.ImportError.empty }
+            var media: [Int:URL] = [:]
+            if let ref = part.mediaFile {
+                guard let asset = ref.asset else { throw ClipAssetStore.Failure.invalidReference }
+                media[0] = try db.assets.file(for: asset)
+            }
+            return try db.insert(note, mediaFiles: media)
+        }
+    }
+
+    #if os(macOS)
+    func saveScreenshot(_ part: NotePart, title: String) async {
+        if let id = await addClipAsync(part, title: title, waitForSlot: true) { lastIncoming = id }
+    }
+    #endif
+
+    struct EditBaseline: Equatable, Sendable {
+        let title: String
+        let tags: [String]
+        let marker: ClipMarker?
+        init(_ note: Note) { title = note.title; tags = note.tags; marker = note.marker }
+        func matches(_ row: ClipLocalRepository.Row) -> Bool {
+            title == row.title && tags == row.tags && marker == row.marker
+        }
+    }
+    func editClip(_ id: UUID, title: String, tags: [String], colors: [String:TagColor], marker: ClipMarker?, expected: EditBaseline) async -> Bool {
+        let result = await write { db in
+            guard let record = try db.record(id), expected.matches(record.row) else { return false }
+            return try db.edit(id, expectedGeneration: record.generation, title: title, tags: tags, marker: marker, colors: colors)
+        }
+        if result == false { error = LibraryIssue("error.editor.stale") }
+        return result == true
+    }
+    func appendTag(_ tag: String, to id: UUID) async -> Bool {
+        let result = await write { try $0.appendTag(tag, to: id) }
+        if result == false { error = LibraryIssue("error.editor.stale") }
+        return result == true
+    }
+    func deleteClips(_ ids: Set<UUID>) async -> Bool {
+        await write { try $0.delete(ids); return true } == true
+    }
+    func mergeClips(_ ids: Set<UUID>) async -> UUID? {
+        let result: UUID?? = await write { try $0.merge(ids) }
+        if case .some(.none) = result { error = LibraryIssue("error.library.mergeChanged") }
+        return result ?? nil
+    }
+
+    nonisolated private static func expectedGeneration(_ db: ClipLocalRepository, id: UUID, parts: [NotePart]) throws -> Int? {
+        guard let record = try db.record(id),
+              try record.parts.map({ try $0.inlinePart(store: db.assets) }) == parts else { return nil }
+        return record.generation
+    }
+    func insertParts(from source: UUID, into target: UUID, at position: Int, expected: [NotePart]) async -> Bool {
+        let result = await write { db in
+            guard let generation = try Self.expectedGeneration(db, id: target, parts: expected) else { return false }
+            return try db.insertParts(from: source, into: target, expectedGeneration: generation, at: position)
+        }
+        if result == false { error = LibraryIssue("error.reader.partsChanged") }
+        return result == true
+    }
+    func movePart(in target: UUID, from source: Int, to gap: Int, expected: [NotePart]) async -> Bool {
+        let result = await write { db in
+            guard let generation = try Self.expectedGeneration(db, id: target, parts: expected) else { return false }
+            return try db.movePart(target, expectedGeneration: generation, from: source, to: gap)
+        }
+        if result == false { error = LibraryIssue("error.reader.partsChanged") }
+        return result == true
+    }
+    func removePart(from target: UUID, at position: Int, expected: [NotePart]) async -> Bool {
+        let result = await write { db in
+            guard let generation = try Self.expectedGeneration(db, id: target, parts: expected) else { return false }
+            return try db.removePart(target, expectedGeneration: generation, at: position)
+        }
+        if result == false { error = LibraryIssue("error.reader.partsChanged") }
+        return result == true
+    }
+
+    // One worker per library, even when multiple windows poll. The worker
+    // outlives a window's polling task so a committed import is always
+    // published to the UI, and a file is never removed before commit.
+    private var captureDrainRunning = false
+    private var captureRefreshPending = false
+
+    func receivePendingCaptures() {
+        guard repository != nil, !captureDrainRunning else { return }
+        var pending: [(URL, InboxHealth.Source)] = []
+        #if os(macOS)
+        if inboxHealth.isDue(.local) {
+            pending.append((LibraryLocation.notesURL.deletingLastPathComponent().appending(path: "CaptureInbox"), .local))
+        }
+        #endif
+        #if CLIP_CAPTURE_EXTENSIONS
+        if !LibraryLocation.isCloudReview, inboxHealth.isDue(.shared) {
+            if let inbox = SharedCaptureInbox.directory {
+                pending.append((inbox, .shared))
+            } else {
+                updateInboxHealth(.shared, state: .unreadable(domain: "AppGroupUnavailable", code: 1))
+            }
+        }
+        #endif
+        guard !pending.isEmpty || captureRefreshPending else { return }
+        captureDrainRunning = true
+        let directories = pending
+        let root = root
+        Task {
+            defer { captureDrainRunning = false }
+            let outcomes = await Task.detached(priority: .utility) {
+                directories.map { directory, source -> CaptureDrainOutcome in
+                    do {
+                        let result = try ClipLocalRepository(root: root, create: false).drainInbox(directory)
+                        return CaptureDrainOutcome(source: source, state: result.failures.isEmpty ? .healthy : .partial(result.failures.count), imported: result.imported)
+                    } catch {
+                        let failure = error as NSError
+                        return CaptureDrainOutcome(source: source, state: .unreadable(domain: failure.domain, code: failure.code), imported: [])
+                    }
+                }
+            }.value
+            var newest: UUID?
+            for outcome in outcomes {
+                updateInboxHealth(outcome.source, state: outcome.state)
+                if let id = outcome.imported.last { newest = id }
+            }
+            if newest != nil { captureRefreshPending = true }
+            if captureRefreshPending, let repository {
+                do {
+                    try refresh(repository)
+                    captureRefreshPending = false
+                } catch {
+                    self.error = LibraryIssue(error)
+                }
+            }
+            if let newest { lastIncoming = newest }
+        }
+    }
+
+    private struct CaptureDrainOutcome: Sendable {
+        let source: InboxHealth.Source
+        let state: InboxHealth.State
+        let imported: [UUID]
+    }
+
+    private func updateInboxHealth(_ source: InboxHealth.Source, state: InboxHealth.State) {
+        let changed = inboxHealth.update(source, state: state)
+        if changed {
+            // No capture title, URL, content, file name or account identifier in logs.
+            switch state {
+            case .healthy: inboxLogger.info("Inbox \(source.rawValue, privacy: .public) readable")
+            case .partial(let count): inboxLogger.error("Inbox \(source.rawValue, privacy: .public) retained \(count, privacy: .public) failed files")
+            case .unreadable(let domain, let code): inboxLogger.error("Inbox \(source.rawValue, privacy: .public) read failed \(domain, privacy: .public) \(code, privacy: .public)")
+            }
+        }
+        let issue = inboxHealth.hasUnreadable ? "error.inbox.read" : (inboxHealth.hasPartial ? "error.inbox.partial" : nil)
+        if captureInboxIssue != issue { captureInboxIssue = issue }
+    }
+    func importFile(_ fileURL: URL) async -> UUID? {
+        // The security-scoped URL stays accessible through decode and commit.
+        guard !libraryWriteBusy else { error = LibraryIssue("error.library.busy"); return nil }
+        let access = fileURL.startAccessingSecurityScopedResource()
+        defer { if access { fileURL.stopAccessingSecurityScopedResource() } }
+        do {
+            let capture = try await Task.detached(priority: .userInitiated) {
+                let size = try fileURL.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+                guard size <= WebCapture.maxBytes else { throw WebCapture.ImportError.tooLarge }
+                return try WebCapture.decode(Data(contentsOf: fileURL))
+            }.value
+            let id = await addClipAsync(capture.part, title: capture.title, waitForSlot: true)
+            if capture.truncated == true, id != nil { error = LibraryIssue("error.capture.truncated") }
+            return id
+        } catch { self.error = LibraryIssue(error); return nil }
+    }
+}

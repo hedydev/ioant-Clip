@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct ClipDetailView: View {
-    @EnvironmentObject var store: LibraryStore
+    @EnvironmentObject var store: LocalLibraryStore
     let current: Note?
     let loadingNote: Bool
     let sheetParentSize: CGSize

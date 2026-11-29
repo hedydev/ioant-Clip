@@ -42,7 +42,7 @@ import ImageIO
     }
 
     /// Single capture and persistence path for the toolbar, menu bar and registered hotkeys.
-    func capture(mode: ScreenScreenshot.Mode, store: LibraryStore, language: LanguagePreferences) {
+    func capture(mode: ScreenScreenshot.Mode, store: LocalLibraryStore, language: LanguagePreferences) {
         guard !isBusy, !isSaving else { return }
         start(mode: mode) { result in
             guard let result else { return }

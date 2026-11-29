@@ -18,6 +18,13 @@ enum LibraryLocation {
         isCloudReview ? "ioant-Clip-CloudKit-Review" : "ioant-Note"
         #endif
     }
+    static var v2Root: URL {
+        #if CLIP_CLOUDKIT_UI_REVIEW
+        URL.applicationSupportDirectory.appending(path: "ioant-Clip-V2-UI-Review", directoryHint: .isDirectory)
+        #else
+        URL.applicationSupportDirectory.appending(path: "ioant-Clip-V2", directoryHint: .isDirectory)
+        #endif
+    }
     static var notesURL: URL {
         URL.applicationSupportDirectory.appending(path: directoryName).appending(path: "notes.json")
     }

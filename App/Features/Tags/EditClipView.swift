@@ -9,9 +9,9 @@ struct EditClipView: View {
     @State private var changes: [String: TagColor] = [:]
     let note: Note
     let parentSize: CGSize
-    let store: LibraryStore
+    let store: LocalLibraryStore
     let save: (String, [String], [String: TagColor], ClipMarker?) async -> Bool
-    init(note: Note, store: LibraryStore, parentSize: CGSize, save: @escaping (String, [String], [String: TagColor], ClipMarker?) async -> Bool) {
+    init(note: Note, store: LocalLibraryStore, parentSize: CGSize, save: @escaping (String, [String], [String: TagColor], ClipMarker?) async -> Bool) {
         self.note = note; self.store = store; self.parentSize = parentSize; self.save = save
         _marker = State(initialValue: note.marker); _title = State(initialValue: note.title); _tags = State(initialValue: note.tags)
     }

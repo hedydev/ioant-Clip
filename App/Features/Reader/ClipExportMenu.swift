@@ -4,7 +4,7 @@ import WebKit
 import PDFKit
 
 struct ClipExportMenu: View {
-    @EnvironmentObject private var store: LibraryStore
+    @EnvironmentObject private var store: LocalLibraryStore
     let note: Note
     @State private var file: ClipExportFile?
     @State private var exporting = false

@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct LibraryVisibleTagsEditor: View {
-    @EnvironmentObject private var store: LibraryStore
+    @EnvironmentObject private var store: LocalLibraryStore
     @Binding var selected: Set<String>
     @State private var query = ""
 

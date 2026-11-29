@@ -2,7 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct LibraryView: View {
-    @EnvironmentObject var store: LibraryStore
+    @EnvironmentObject var store: LocalLibraryStore
     @EnvironmentObject private var language: LanguagePreferences
     #if os(macOS)
     @ObservedObject private var screenCapture = ScreenCaptureController.shared

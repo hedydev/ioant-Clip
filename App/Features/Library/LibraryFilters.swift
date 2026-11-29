@@ -5,7 +5,7 @@ import UIKit
 
 struct LibraryFilters: View {
     @Environment(\.clipTheme) private var theme
-    let store: LibraryStore
+    let store: LocalLibraryStore
     let selection: TagFilter
     let visibleTags: [String]
     let compact: Bool

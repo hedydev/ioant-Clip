@@ -1,20 +1,24 @@
 import SwiftUI
 
 struct LocalStorageSection: View {
-    @EnvironmentObject private var store: LibraryStore
+    @EnvironmentObject private var store: LocalLibraryStore
     @EnvironmentObject private var language: LanguagePreferences
     @State private var expanded = false
 
     var body: some View {
-        let url = store.url
+        let root = store.root
         ModalSection(title: "sync.storage.local") {
             StorageUsageRow(label: "sync.usage.local", revision: store.listRevision) {
-                try StorageUsage.localBytes(libraryURL: url)
+                try StorageUsage.localBytes(libraryURL: root.appendingPathComponent("library-v2.sqlite3"))
             }
             DisclosureGroup(isExpanded: $expanded) {
                 if expanded {
-                    StorageContentUsageRows(libraryURL: url, revision: store.listRevision)
-                    ModalDescription(key: "sync.usage.explanation")
+                    StorageUsageRow(label: "sync.v2.referenced", revision: store.listRevision) {
+                        try ClipLocalRepository(root: root, create: false).usage().referencedBytes
+                    }
+                    StorageUsageRow(label: "sync.v2.unreferenced", revision: store.listRevision) {
+                        try ClipLocalRepository(root: root, create: false).usage().retainedUnreferencedBytes
+                    }
                 }
             } label: { Text(verbatim: language.localized("sync.usage.details")) }
         }
@@ -46,45 +50,6 @@ struct StorageUsageRow<Revision: Equatable>: View {
             guard !Task.isCancelled else { return }
             bytes = result
             loading = false
-        }
-    }
-}
-
-private struct StorageContentUsageRows: View {
-    @EnvironmentObject private var language: LanguagePreferences
-    @State private var usage: StorageContentUsage?
-    @State private var failed = false
-    let libraryURL: URL
-    let revision: Int
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: LayoutMetrics.small) {
-            if let usage {
-                row("sync.usage.documents", usage.documentBytes)
-                row("sync.usage.images", usage.imageBytes)
-                row("sync.usage.svg", usage.svgBytes)
-                row("sync.usage.audio", usage.audioBytes)
-                row("sync.usage.video", usage.videoBytes)
-            } else if failed {
-                Text(verbatim: language.localized("sync.usage.unavailable")).foregroundStyle(.secondary)
-            } else {
-                ProgressView().controlSize(.small)
-            }
-        }
-        .task(id: revision) {
-            let url = libraryURL
-            let result = await storageRead { try SQLiteNoteRepository.readStorageContentUsage(legacyURL: url) }
-            guard !Task.isCancelled else { return }
-            usage = result
-            failed = result == nil
-        }
-    }
-
-    private func row(_ key: String, _ bytes: Int64) -> some View {
-        LabeledContent {
-            Text(bytes, format: .byteCount(style: .file)).monospacedDigit()
-        } label: {
-            Text(verbatim: language.localized(key))
         }
     }
 }

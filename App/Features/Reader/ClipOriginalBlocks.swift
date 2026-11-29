@@ -12,7 +12,7 @@ struct ClipDragReference: Codable, Transferable {
 }
 
 struct ClipOriginalBlocks: View {
-    @EnvironmentObject private var store: LibraryStore
+    @EnvironmentObject private var store: LocalLibraryStore
     let note: Note
     let documents: [String]
     private struct Removal {
