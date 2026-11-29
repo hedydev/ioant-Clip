@@ -2,12 +2,7 @@ import Foundation
 
 /// Immutable local media payloads. No database or cloud mutation takes place here.
 public struct MediaFileStore: Sendable {
-    public struct Reference: Codable, Equatable, Sendable {
-        public enum Kind: String, Codable, Sendable { case movie = "mp4" }
-        public let id: UUID
-        public let kind: Kind
-        public let byteCount: Int64
-    }
+    public typealias Reference = MediaFileReference
     public enum Failure: Error, Equatable {
         case invalidSource, empty, tooLarge, invalidReference
     }
