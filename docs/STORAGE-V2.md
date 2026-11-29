@@ -1,0 +1,23 @@
+# Clip Storage V2
+
+Decision (2026-11-29): user explicitly confirmed all existing data is test data and no V1 storage compatibility or migration is required. Start with a new independent local store and new CloudKit namespace when the V2 engine is ready. Do not delete the V1 database, assets, checkpoints, zones or enrollment as a side effect of development. No automatic import/re-upload. Preserve product identifiers and capture UX. V1 runtime remains until the V2 replacement passes local acceptance.
+
+## Local-first contract
+
+- The complete local SQLite index and immutable asset store work without an Apple account, iCloud or network. Local captures, reads, tags, merge, editing, export and delete do not require cloud state.
+- iCloud is optional; new V2 library starts disconnected. New clips default to local-only; a user can opt into auto-upload or choose individual/batch uploads. Local-only content must never enter an upload queue.
+- V2 cloud scope is separate from V1. Account-specific cloud manifest, quota and queue belong in a separate optional sync module. Quota failures cannot block local capture.
+- User-controlled quota is a Clip budget, not Apple's actual free capacity. Suggest 1 GiB default, editable; confirm UI choices before product acceptance.
+- Store metadata independently of content. Blob identity is SHA-256 of exact bytes, with byte count integrity check. No re-encoding of captured HTML/images. Embedded data URLs remain in HTML initially; independent extraction/dedup of embedded resources requires a later lossless rewrite/reconstruction test.
+- Persist blobs before reference transactions; failed transactions can leave harmless unreferenced blobs. GC disabled until durable reference tracking and safe cleanup are implemented. Never accept paths from captures or cloud manifests.
+- Removing cloud sync must preserve complete local copies, use explicit durable cloud state to prevent stale devices re-uploading removed data, and retain conflict safety.
+
+## Stages
+
+S1 immutable content-addressed store + reference envelope, synthetic tests (implemented; native verification pending).
+S2 new SQLite index and durable reference transactions, local-only CRUD without full revision journal; playback adapter for movie blobs.
+S3 wire native app and capture inbox to V2 isolated directory; local acceptance incl. offline, render/export parity, disk usage.
+S4 optional CloudKit V2 manifest, upload/download, resource references, conflict handling, per-clip policy.
+S5 budget enforcement/usage estimates and UI, batch upload/remove.
+S6 safe reference GC, cloud removal/compaction, cross-device and large-library acceptance.
+No V1 migration or compatibility development.
