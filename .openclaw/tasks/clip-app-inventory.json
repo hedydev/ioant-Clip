@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Inventory Clip application copies and actual active icon",
+  "steps": [
+    {
+      "name": "inspect_apps",
+      "runtime": "swift",
+      "script": "scripts/inspect_clip_apps.swift",
+      "timeoutSeconds": 60
+    }
+  ],
+  "artifacts": []
+}
