@@ -41,6 +41,8 @@ import SwiftUI
         #if os(macOS)
         .defaultSize(width: PresentationMetrics.mainDefault.width, height: PresentationMetrics.mainDefault.height)
         .windowResizability(.contentMinSize)
+        #endif
+        #if os(macOS)
         Window("library.screenshot.settings", id: "clip-screenshot-settings") {
             AppThemeScope(preferences: theme) {
                 AppLocaleScope(preferences: language) { ScreenshotSettingsView() }

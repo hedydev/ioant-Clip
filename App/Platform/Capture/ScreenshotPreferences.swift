@@ -1,6 +1,7 @@
 #if os(macOS)
 import AppKit
 import Carbon
+import CoreGraphics
 import SwiftUI
 
 /// Registers only explicit screenshot combinations. No key event monitoring.
