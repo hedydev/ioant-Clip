@@ -1,0 +1,399 @@
+import Foundation
+import SQLite3
+
+/// V2 owns its own database and asset root. No legacy migration, enrollment,
+/// revision graph or network dependency. Each connection is caller-confined.
+public final class ClipLocalRepository {
+    public struct Error: LocalizedError {
+        public let errorDescription: String?
+    }
+    public struct Row: Identifiable, Equatable, Sendable {
+        public let id: UUID
+        public let title: String
+        public let createdAt: Date
+        public let summary: String
+        public let sourceURL: String?
+        public let tags: [String]
+        public let marker: ClipMarker?
+    }
+    public struct Record: Equatable, Sendable {
+        public let row: Row
+        public let parts: [StoredClipPart]
+        public let generation: Int
+    }
+    public struct Usage: Equatable, Sendable {
+        public let clips: Int
+        public let referencedAssets: Int
+        public let referencedBytes: Int64
+        public let retainedUnreferencedBytes: Int64
+    }
+    private struct IndexedPart {
+        let part: StoredClipPart
+        let search: String
+        let summary: String
+    }
+    public let assets: ClipAssetStore
+    private let db: OpaquePointer
+    private let encoder = JSONEncoder()
+    private let decoder = JSONDecoder()
+
+    public init(root: URL) throws {
+        let fm = FileManager.default
+        try fm.createDirectory(at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        assets = ClipAssetStore(root: root.appendingPathComponent("assets", isDirectory: true))
+        var handle: OpaquePointer?
+        guard sqlite3_open_v2(root.appendingPathComponent("library-v2.sqlite3").path, &handle,
+                              SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX, nil) == SQLITE_OK,
+              let handle else {
+            sqlite3_close(handle)
+            throw Error(errorDescription: "Unable to open V2 library.")
+        }
+        db = handle
+        sqlite3_busy_timeout(db, 3000)
+        try execute("PRAGMA foreign_keys = ON")
+        try transaction {
+            let version = try query("PRAGMA user_version") { sqlite3_column_int($0, 0) }.first ?? 0
+            guard version == 0 || version == 2 else { throw Error(errorDescription: "Unsupported V2 library schema.") }
+            if version == 0 {
+                try execute("""
+                    CREATE TABLE clips (
+                        id TEXT PRIMARY KEY, title TEXT NOT NULL, title_search TEXT NOT NULL,
+                        created REAL NOT NULL, marker BLOB, generation INTEGER NOT NULL
+                    );
+                    CREATE INDEX clips_recent ON clips(created DESC, id ASC);
+                    CREATE TABLE clip_parts (
+                        note_id TEXT NOT NULL REFERENCES clips(id) ON DELETE CASCADE,
+                        position INTEGER NOT NULL, payload BLOB NOT NULL,
+                        search TEXT NOT NULL, summary TEXT NOT NULL, source TEXT,
+                        PRIMARY KEY(note_id, position)
+                    );
+                    CREATE TABLE clip_tags (
+                        note_id TEXT NOT NULL REFERENCES clips(id) ON DELETE CASCADE,
+                        position INTEGER NOT NULL, key TEXT NOT NULL, name TEXT NOT NULL,
+                        PRIMARY KEY(note_id, position)
+                    );
+                    CREATE INDEX clip_tags_key ON clip_tags(key,note_id);
+                    CREATE TABLE tag_colors (key TEXT PRIMARY KEY, payload BLOB NOT NULL);
+                    CREATE TABLE assets (hash TEXT PRIMARY KEY, byte_count INTEGER NOT NULL CHECK(byte_count >= 0));
+                    CREATE TABLE part_assets (
+                        note_id TEXT NOT NULL, position INTEGER NOT NULL,
+                        hash TEXT NOT NULL REFERENCES assets(hash),
+                        PRIMARY KEY(note_id, position, hash),
+                        FOREIGN KEY(note_id,position) REFERENCES clip_parts(note_id,position) ON DELETE CASCADE
+                    );
+                    CREATE INDEX part_assets_hash ON part_assets(hash);
+                    PRAGMA user_version = 2;
+                    """)
+            }
+        }
+    }
+    deinit { sqlite3_close(db) }
+
+    /// Stage assets before metadata transaction. Failed writes can leave
+    /// unreferenced blobs; no physical deletion is allowed in S2.
+    @discardableResult public func insert(_ note: Note, mediaFiles: [Int: URL] = [:]) throws -> UUID {
+        guard !note.parts.isEmpty, note.parts.allSatisfy({ !$0.isEmpty }),
+              mediaFiles.keys.allSatisfy({ note.parts.indices.contains($0) }) else {
+            throw Error(errorDescription: "Invalid clip content.")
+        }
+        let parts = try note.parts.enumerated().map { index, part in
+            try Task.checkCancellation()
+            return IndexedPart(part: try StoredClipPart(part: part, store: assets, resolvedMediaFile: mediaFiles[index]),
+                               search: Self.searchKey(part.text),
+                               summary: String(part.text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(500)))
+        }
+        try transaction {
+            try insertRecord(id: note.id, title: note.title, created: note.createdAt,
+                             marker: note.marker, tags: note.tags, parts: parts)
+        }
+        return note.id
+    }
+
+    public func record(_ id: UUID) throws -> Record? {
+        try transaction(begin: "BEGIN") {
+            guard let row = try row(id) else { return nil }
+            let generation = try query("SELECT generation FROM clips WHERE id = ?", [.text(id.uuidString)]) {
+                Int(sqlite3_column_int64($0,0))
+            }.first ?? 0
+            return Record(row: row, parts: try indexedParts(id).map(\.part), generation: generation)
+        }
+    }
+
+    /// In-memory Note is the existing renderer DTO, not the V1 storage.
+    /// Movie playback is wired in the next stage.
+    public func note(_ id: UUID) throws -> Note? {
+        guard let record = try record(id) else { return nil }
+        let row = record.row
+        return Note(id: row.id, title: row.title, createdAt: row.createdAt, tags: row.tags,
+                    parts: try record.parts.map { try $0.inlinePart(store: assets) }, marker: row.marker)
+    }
+
+    /// Metadata edits never decode or write content blobs. The generation
+    /// guard protects against other local windows editing the same clip.
+    @discardableResult public func edit(_ id: UUID, expectedGeneration: Int,
+                                        title: String, tags: [String], marker: ClipMarker?,
+                                        colors: [String: TagColor] = [:]) throws -> Bool {
+        try transaction {
+            guard try generation(id) == expectedGeneration else { return false }
+            let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+            let old = try row(id)
+            guard let old else { return false }
+            let name = trimmed.isEmpty ? old.title : trimmed
+            let normalized = Note.normalizedTags(tags)
+            let changed = name != old.title || normalized != old.tags || marker != old.marker
+            if changed {
+                try execute("UPDATE clips SET title=?, title_search=?, marker=?, generation=generation+1 WHERE id=?",
+                            [.text(name), .text(Self.searchKey(name)), try marker.map { .blob(try encoder.encode($0)) } ?? .null, .text(id.uuidString)])
+                try replaceTags(id, normalized)
+            }
+            for (name,color) in colors {
+                let key = TagColor.key(name)
+                guard !key.isEmpty else { continue }
+                try execute("INSERT OR REPLACE INTO tag_colors VALUES (?,?)", [.text(key), .blob(try encoder.encode(color))])
+            }
+            return true
+        }
+    }
+
+    public func delete(_ ids: Set<UUID>) throws {
+        try transaction {
+            for id in ids {
+                try Task.checkCancellation()
+                try execute("DELETE FROM clips WHERE id=?", [.text(id.uuidString)])
+            }
+        }
+    }
+
+    /// Merge only references. No asset file is opened and all source clips
+    /// remain intact. Reject a stale selection rather than partially merge.
+    public func merge(_ ids: Set<UUID>, title: String? = nil) throws -> UUID? {
+        try transaction {
+            guard ids.count >= 2 else { return nil }
+            let rows = try ids.compactMap(row).sorted {
+                $0.createdAt == $1.createdAt ? $0.id.uuidString > $1.id.uuidString : $0.createdAt < $1.createdAt
+            }
+            guard rows.count == ids.count else { return nil }
+            let parts = try rows.flatMap { try indexedParts($0.id) }
+            let id = UUID()
+            try insertRecord(id: id, title: title ?? "Merged note (\(rows.count))", created: Date(),
+                             marker: nil, tags: rows.flatMap(\.tags), parts: parts)
+            return id
+        }
+    }
+
+    /// Rearranging existing parts only updates reference rows.
+    public func movePart(_ id: UUID, expectedGeneration: Int, from source: Int, to gap: Int) throws -> Bool {
+        try transaction {
+            guard try generation(id) == expectedGeneration else { return false }
+            var parts = try indexedParts(id)
+            guard parts.indices.contains(source), (0...parts.count).contains(gap),
+                  gap != source, gap != source + 1 else { return false }
+            let part = parts.remove(at: source)
+            parts.insert(part, at: gap > source ? gap - 1 : gap)
+            try replaceParts(id, parts)
+            return true
+        }
+    }
+
+    public func removePart(_ id: UUID, expectedGeneration: Int, at index: Int) throws -> Bool {
+        try transaction {
+            guard try generation(id) == expectedGeneration else { return false }
+            var parts = try indexedParts(id)
+            guard parts.count > 1, parts.indices.contains(index) else { return false }
+            parts.remove(at: index)
+            try replaceParts(id, parts)
+            return true
+        }
+    }
+
+    public func page(query text: String = "", filter: TagFilter = .all, after: Row? = nil, limit: Int = 40) throws -> [Row] {
+        try transaction(begin: "BEGIN") {
+            var sql = "SELECT c.id FROM clips c WHERE 1=1"
+            var args: [Value] = []
+            if !text.isEmpty {
+                let key = Value.text(Self.searchKey(text))
+                sql += " AND (instr(c.title_search,?)>0 OR EXISTS(SELECT 1 FROM clip_parts p WHERE p.note_id=c.id AND instr(p.search,?)>0) OR EXISTS(SELECT 1 FROM clip_tags t WHERE t.note_id=c.id AND instr(t.key,?)>0))"
+                args += [key,key,key]
+            }
+            switch filter {
+            case .all: break
+            case .untagged: sql += " AND NOT EXISTS(SELECT 1 FROM clip_tags t WHERE t.note_id=c.id)"
+            case .tag(let name):
+                sql += " AND EXISTS(SELECT 1 FROM clip_tags t WHERE t.note_id=c.id AND t.key=?)"
+                args.append(.text(TagColor.key(name)))
+            }
+            if let after {
+                let time = after.createdAt.timeIntervalSinceReferenceDate
+                sql += " AND (c.created < ? OR (c.created = ? AND c.id > ?))"
+                args += [.real(time),.real(time),.text(after.id.uuidString)]
+            }
+            sql += " ORDER BY c.created DESC,c.id ASC LIMIT ?"
+            args.append(.integer(max(1,min(limit,100))))
+            let ids = try query(sql,args) { try uuid($0,0) }
+            return try ids.compactMap(row)
+        }
+    }
+
+    public func colors() throws -> [String: TagColor] {
+        try query("SELECT key,payload FROM tag_colors") {
+            (string($0,0),try decoder.decode(TagColor.self,from:blob($0,1)))
+        }.reduce(into: [:]) { $0[$1.0] = $1.1 }
+    }
+
+    public func usage() throws -> Usage {
+        try transaction(begin: "BEGIN") {
+            let clips = try query("SELECT COUNT(*) FROM clips") { Int(sqlite3_column_int64($0,0)) }.first ?? 0
+            let live = try query("SELECT COUNT(*),COALESCE(SUM(byte_count),0) FROM assets a WHERE EXISTS(SELECT 1 FROM part_assets p WHERE p.hash=a.hash)") {
+                (Int(sqlite3_column_int64($0,0)), sqlite3_column_int64($0,1))
+            }.first ?? (0,0)
+            let retained = try query("SELECT COALESCE(SUM(byte_count),0) FROM assets a WHERE NOT EXISTS(SELECT 1 FROM part_assets p WHERE p.hash=a.hash)") {
+                sqlite3_column_int64($0,0)
+            }.first ?? 0
+            return Usage(clips: clips, referencedAssets: live.0, referencedBytes: live.1, retainedUnreferencedBytes: retained)
+        }
+    }
+
+    private func generation(_ id: UUID) throws -> Int? {
+        try query("SELECT generation FROM clips WHERE id=?", [.text(id.uuidString)]) {
+            Int(sqlite3_column_int64($0,0))
+        }.first
+    }
+
+    private func row(_ id: UUID) throws -> Row? {
+        try query("""
+            SELECT c.title,c.created,c.marker,
+              (SELECT summary FROM clip_parts WHERE note_id=c.id ORDER BY position LIMIT 1),
+              (SELECT source FROM clip_parts WHERE note_id=c.id ORDER BY position LIMIT 1)
+            FROM clips c WHERE c.id=?
+            """, [.text(id.uuidString)]) { cursor in
+            let marker: ClipMarker? = sqlite3_column_type(cursor,2) == SQLITE_NULL ? nil : try decoder.decode(ClipMarker.self,from:blob(cursor,2))
+            let tags = try query("SELECT name FROM clip_tags WHERE note_id=? ORDER BY position",[.text(id.uuidString)]) { string($0,0) }
+            return Row(id: id, title: string(cursor,0), createdAt: Date(timeIntervalSinceReferenceDate: sqlite3_column_double(cursor,1)),
+                       summary: string(cursor,3), sourceURL: optionalString(cursor,4), tags: tags, marker: marker)
+        }.first
+    }
+
+    private func indexedParts(_ id: UUID) throws -> [IndexedPart] {
+        try query("SELECT payload,search,summary FROM clip_parts WHERE note_id=? ORDER BY position",[.text(id.uuidString)]) {
+            IndexedPart(part: try decoder.decode(StoredClipPart.self,from:blob($0,0)), search: string($0,1), summary: string($0,2))
+        }
+    }
+
+    private func insertRecord(id: UUID, title: String, created: Date, marker: ClipMarker?, tags: [String], parts: [IndexedPart]) throws {
+        try execute("INSERT INTO clips VALUES (?,?,?,?,?,0)",
+                    [.text(id.uuidString),.text(title),.text(Self.searchKey(title)),.real(created.timeIntervalSinceReferenceDate),
+                     try marker.map { .blob(try encoder.encode($0)) } ?? .null])
+        try replaceTags(id,tags)
+        try insertParts(id,parts)
+    }
+
+    private func replaceTags(_ id: UUID, _ tags: [String]) throws {
+        try execute("DELETE FROM clip_tags WHERE note_id=?", [.text(id.uuidString)])
+        for (position,tag) in Note.normalizedTags(tags).enumerated() {
+            try execute("INSERT INTO clip_tags VALUES (?,?,?,?)", [.text(id.uuidString),.integer(position),.text(TagColor.key(tag)),.text(tag)])
+        }
+    }
+
+    private func replaceParts(_ id: UUID, _ parts: [IndexedPart]) throws {
+        try execute("DELETE FROM clip_parts WHERE note_id=?", [.text(id.uuidString)])
+        try insertParts(id,parts)
+        try execute("UPDATE clips SET generation=generation+1 WHERE id=?", [.text(id.uuidString)])
+    }
+
+    private func insertParts(_ id: UUID, _ parts: [IndexedPart]) throws {
+        for (position,value) in parts.enumerated() {
+            try Task.checkCancellation()
+            try execute("INSERT INTO clip_parts VALUES (?,?,?,?,?,?)",
+                        [.text(id.uuidString),.integer(position),.blob(try encoder.encode(value.part)),.text(value.search),.text(value.summary),
+                         value.part.sourceURL.map(Value.text) ?? .null])
+            for ref in value.part.assets {
+                guard let bytes = Int(exactly: ref.byteCount), bytes >= 0 else { throw Error(errorDescription: "Invalid asset length.") }
+                try execute("INSERT OR IGNORE INTO assets VALUES (?,?)", [.text(ref.sha256),.integer(bytes)])
+                let known = try query("SELECT byte_count FROM assets WHERE hash=?", [.text(ref.sha256)]) { sqlite3_column_int64($0,0) }.first
+                guard known == ref.byteCount else { throw Error(errorDescription: "Asset identity collision.") }
+                try execute("INSERT INTO part_assets VALUES (?,?,?)",[.text(id.uuidString),.integer(position),.text(ref.sha256)])
+            }
+        }
+    }
+
+    private static func searchKey(_ value: String) -> String {
+        value.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: .current)
+    }
+
+    private enum Value {
+        case text(String), integer(Int), real(Double), blob(Data), null
+    }
+
+    private func failure() -> Error { Error(errorDescription: String(cString: sqlite3_errmsg(db))) }
+
+    private func transaction<Value>(begin: String = "BEGIN IMMEDIATE", _ block: () throws -> Value) throws -> Value {
+        try execute(begin)
+        do {
+            let result = try block()
+            try execute("COMMIT")
+            return result
+        } catch {
+            try? execute("ROLLBACK")
+            throw error
+        }
+    }
+
+    private func execute(_ sql: String, _ args: [Value] = []) throws {
+        if args.isEmpty {
+            guard sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK else { throw failure() }
+        } else {
+            try statement(sql, args) { guard sqlite3_step($0) == SQLITE_DONE else { throw failure() } }
+        }
+    }
+
+    private func query<T>(_ sql: String, _ args: [Value] = [], row: (OpaquePointer) throws -> T) throws -> [T] {
+        try statement(sql, args) { cursor in
+            var rows: [T] = []
+            while true {
+                switch sqlite3_step(cursor) {
+                case SQLITE_ROW: rows.append(try row(cursor))
+                case SQLITE_DONE: return rows
+                default: throw failure()
+                }
+            }
+        }
+    }
+
+    private func statement<T>(_ sql: String, _ args: [Value], run: (OpaquePointer) throws -> T) throws -> T {
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let stmt else { throw failure() }
+        defer { sqlite3_finalize(stmt) }
+        let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+        for (index, value) in args.enumerated() {
+            let i = Int32(index + 1)
+            let result: Int32
+            switch value {
+            case .text(let value): result = value.withCString { sqlite3_bind_text(stmt, i, $0, Int32(value.utf8.count), transient) }
+            case .integer(let value): result = sqlite3_bind_int64(stmt, i, Int64(value))
+            case .real(let value): result = sqlite3_bind_double(stmt, i, value)
+            case .blob(let value):
+                result = value.withUnsafeBytes { sqlite3_bind_blob(stmt, i, $0.baseAddress, Int32($0.count), transient) }
+            case .null: result = sqlite3_bind_null(stmt, i)
+            }
+            guard result == SQLITE_OK else { throw failure() }
+        }
+        return try run(stmt)
+    }
+
+    private func uuid(_ stmt: OpaquePointer, _ column: Int32) throws -> UUID {
+        guard let id = UUID(uuidString: string(stmt, column)) else { throw Error(errorDescription: "Invalid note identifier.") }
+        return id
+    }
+
+    private func optionalString(_ stmt: OpaquePointer, _ column: Int32) -> String? {
+        guard let ptr = sqlite3_column_text(stmt, column) else { return nil }
+        return String(decoding: UnsafeBufferPointer(start: ptr, count: Int(sqlite3_column_bytes(stmt, column))), as: UTF8.self)
+    }
+
+    private func string(_ stmt: OpaquePointer, _ column: Int32) -> String { optionalString(stmt, column) ?? "" }
+    private func blob(_ stmt: OpaquePointer, _ column: Int32) -> Data {
+        guard let ptr = sqlite3_column_blob(stmt, column) else { return Data() }
+        return Data(bytes: ptr, count: Int(sqlite3_column_bytes(stmt, column)))
+    }
+
+}

@@ -14,10 +14,12 @@ Decision (2026-11-29): user explicitly confirmed all existing data is test data 
 
 ## Stages
 
-S1 immutable content-addressed store + reference envelope, synthetic tests (implemented; native verification pending).
+S1 immutable content-addressed store + reference envelope, synthetic tests (passed full regression and Mac/iOS builds at 10f3487).
 S2 new SQLite index and durable reference transactions, local-only CRUD without full revision journal; playback adapter for movie blobs.
 S3 wire native app and capture inbox to V2 isolated directory; local acceptance incl. offline, render/export parity, disk usage.
 S4 optional CloudKit V2 manifest, upload/download, resource references, conflict handling, per-clip policy.
 S5 budget enforcement/usage estimates and UI, batch upload/remove.
 S6 safe reference GC, cloud removal/compaction, cross-device and large-library acceptance.
 No V1 migration or compatibility development.
+
+S2a local index: ClipLocalRepository opens library-v2.sqlite3 and assets under explicit V2 root. SQLite clip metadata, ordered part envelopes, tags/colors, asset lengths and part-to-asset references; local CRUD, generation-guarded metadata/reorder/delete-part, merge by references, keyset search/filter and unique referenced bytes. No cloud or journal tables. Unreferenced registered assets retained; orphan files from failed transactions not counted by usage; physical directory usage and GC follow later. Search index duplicates searchable plain text (not HTML/media). Movie read/playback adapter and native wiring pending. Tests synthetic only; S2a validation pending.
