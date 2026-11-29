@@ -5,8 +5,7 @@ enum LibrarySyncProjection {
     static func project(notes: [Note], colors: [String: TagColor], journal: SyncJournal) -> (notes: [Note], colors: [String: TagColor]) {
         var byID = Dictionary(uniqueKeysWithValues: notes.map { ($0.id, $0) })
         var palette = colors
-        for key in journal.keys {
-            let heads = journal.heads(for: key)
+        for (key, heads) in journal.headsByKey() 
             guard let first = heads.first else { continue }
             let conflict = heads.dropFirst().contains { $0.value != first.value }
             switch key {

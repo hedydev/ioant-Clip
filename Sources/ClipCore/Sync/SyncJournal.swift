@@ -32,23 +32,39 @@ public struct SyncJournal: Codable, Equatable, Sendable {
         return entries.filter { !superseded.contains($0.id) }.sorted { $0.id.uuidString < $1.id.uuidString }
     }
     public var keys: Set<SyncKey> { Set(revisions.values.map(\.key)) }
+    /// Build the heads of all keys in one graph pass, rather than scanning
+    /// every revision once per note. Validated parents always belong to their key.
+    func headsByKey() -> [SyncKey: [SyncRevision]] {
+        let superseded = Set(revisions.values.flatMap(\.parents))
+        var result: [SyncKey: [SyncRevision]] = [:]
+        for revision in revisions.values where !superseded.contains(revision.id) {
+            result[revision.key, default: []].append(revision)
+        }
+        for key in Array(result.keys) {
+            result[key]?.sort { $0.id.uuidString < $1.id.uuidString }
+        }
+        return result
+    }
+
     public var conflictKeys: Set<SyncKey> {
-        Set(keys.filter { key in
-            let h = heads(for: key)
-            return h.dropFirst().contains { $0.value != h.first?.value }
+        Set(headsByKey().compactMap { key, heads in
+            heads.dropFirst().contains { $0.value != heads.first?.value } ? key : nil
         })
     }
     /// Ordinary edits do not accidentally resolve concurrent versions.
     @discardableResult public mutating func record(_ value: SyncValue, for key: SyncKey) throws -> SyncRevision? {
-        guard !conflictKeys.contains(key) else { throw JournalError.unresolvedConflict }
+        let current = heads(for: key)
+        guard !current.dropFirst().contains(where: { $0.value != current.first?.value }) else { throw JournalError.unresolvedConflict }
         return try resolve(value, for: key)
     }
     /// Batch local changes, validating once rather than once per note.
     public mutating func recordBatch(_ changes: [(SyncKey, SyncValue)]) throws {
         guard Set(changes.map(\.0)).count == changes.count else { throw JournalError.conflictingIdentity }
+        guard !changes.isEmpty else { return }
+        let grouped = headsByKey()
         var incoming: [SyncRevision] = []
         for (key, value) in changes {
-            let current = heads(for: key)
+            let current = grouped[key] ?? []
             if current.dropFirst().contains(where: { $0.value != current.first?.value }) { throw JournalError.unresolvedConflict }
             if current.count == 1, current[0].value == value { continue }
             incoming.append(SyncRevision(key: key, parents: Set(current.map(\.id)), value: value))

@@ -48,6 +48,38 @@ final class SyncJournalTests: XCTestCase {
         XCTAssertThrowsError(try a.ingest([cycle]))
         XCTAssertTrue(a.revisions.isEmpty)
     }
+    func testGroupedHeadsMatchPerKeyAcrossLargeHistory() throws {
+        let notes = (0..<1000).map { Note(title: "Note \($0)", parts: [.init(text: "body")]) }
+        var journal = try SyncJournal.bootstrap(NoteLibrary(notes: notes))
+        let roots = journal.revisions.values.sorted { $0.id.uuidString < $1.id.uuidString }
+        var incoming: [SyncRevision] = []
+        for (index, root) in roots.enumerated() {
+            guard case .note(var edited) = root.value else { continue }
+            edited.title = "Edited \(index)"
+            incoming.append(SyncRevision(key: root.key, parents: [root.id], value: .note(edited)))
+            if index.isMultiple(of: 10) {
+                incoming.append(SyncRevision(key: root.key, parents: [root.id], value: .deleted))
+            }
+        }
+        try journal.ingest(incoming.reversed())
+        let grouped = journal.headsByKey()
+        XCTAssertEqual(grouped.count, 1000)
+        XCTAssertEqual(journal.conflictKeys.count, 100)
+        for key in journal.keys { XCTAssertEqual(grouped[key], journal.heads(for: key)) }
+        let projection = LibrarySyncProjection.project(notes: notes, colors: [:], journal: journal)
+        XCTAssertEqual(projection.notes.count, 1000)
+        let before = journal
+        let conflict = try XCTUnwrap(journal.conflictKeys.first)
+        XCTAssertThrowsError(try journal.recordBatch([(conflict, .deleted)]))
+        XCTAssertEqual(journal, before)
+        try journal.resolve(.deleted, for: conflict)
+        XCTAssertFalse(journal.conflictKeys.contains(conflict))
+        XCTAssertEqual(journal.heads(for: conflict).map(\.value), [.deleted])
+        let restored = try JSONDecoder().decode(SyncJournal.self, from: JSONEncoder().encode(journal))
+        XCTAssertEqual(restored, journal)
+        XCTAssertEqual(restored.headsByKey(), journal.headsByKey())
+    }
+
     func testBootstrapAssetsAndColorsAndPersistence() throws {
         let note = Note(title:"picture",tags:["Work"],parts:[.init(html:"<svg></svg>",text:"image",image:Data([1,2,3]),imageMIME:"image/png")])
         var library = NoteLibrary(notes:[note]); library.setColor(.purple,for:"work")

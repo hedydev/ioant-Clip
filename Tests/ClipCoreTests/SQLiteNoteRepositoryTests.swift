@@ -49,6 +49,32 @@ final class SQLiteNoteRepositoryTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: url), original)
     }
 
+    func testBatchPageTagsPreserveOrderAndFilteredPagination() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("notes.json")
+        let now = Date(timeIntervalSinceReferenceDate: 123)
+        let notes = (0..<130).map { index in
+            Note(title: "Item \(index)", createdAt: now, tags: index.isMultiple(of: 3) ? [] : ["Zeta", "Alpha", "Shared"],
+                 parts: [.init(text: "Text \(index)")])
+        }
+        try NoteLibrary(notes: notes).save(to: url)
+        let db = try SQLiteNoteRepository(legacyURL: url)
+        let lookup = Dictionary(uniqueKeysWithValues: notes.map { ($0.id, $0.tags) })
+        let first = try SQLiteNoteRepository.readPage(legacyURL: url, query: "", filter: .all, after: nil, limit: 100)
+        XCTAssertEqual(first.rows.count, 100)
+        XCTAssertEqual(first.total, 130)
+        let second = try SQLiteNoteRepository.readPage(legacyURL: url, query: "", filter: .all, after: first.rows.last, limit: 100)
+        XCTAssertEqual(second.rows.count, 30)
+        let rows = first.rows + second.rows
+        XCTAssertEqual(Set(rows.map(\.id)).count, 130)
+        for row in rows { XCTAssertEqual(row.tags, lookup[row.id]) }
+        let filtered = try db.page(query: "", filter: .tag("Shared"), after: nil, limit: 100)
+        XCTAssertEqual(filtered.count, 86)
+        XCTAssertTrue(filtered.allSatisfy { $0.tags == lookup[$0.id] && $0.tags.contains("Shared") })
+        XCTAssertTrue(try db.page(query: "not found", filter: .all, after: nil, limit: 40).isEmpty)
+    }
+
     func testStorageUsageSeparatesEmbeddedMediaFromDocuments() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

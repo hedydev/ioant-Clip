@@ -146,11 +146,29 @@ public final class SQLiteNoteRepository {
         }
         sql += " ORDER BY n.created DESC, n.id ASC LIMIT ?"
         args.append(.integer(max(1, min(100, limit))))
-        return try query(sql, args) { row in
-            let id = try uuid(row, 0)
-            return Row(id: id, title: string(row, 2),
+        let rows: [Row] = try query(sql, args) { row in
+            try Task.checkCancellation()
+            return Row(id: try uuid(row, 0), title: string(row, 2),
                        createdAt: Date(timeIntervalSinceReferenceDate: sqlite3_column_double(row, 1)),
-                       summary: string(row, 3), sourceURL: optionalString(row, 4), tags: try tags(id))
+                       summary: string(row, 3), sourceURL: optionalString(row, 4), tags: [])
+        }
+        guard !rows.isEmpty else { return [] }
+        try Task.checkCancellation()
+        // At most 100 IDs; a single indexed query retrieves ordered tags for
+        // the entire page. The static readPage caller holds a read transaction.
+        let placeholders = Array(repeating: "?", count: rows.count).joined(separator: ",")
+        let pairs: [(UUID, String)] = try query(
+            "SELECT note_id, name FROM tags WHERE note_id IN (" + placeholders + ") ORDER BY note_id, position",
+            rows.map { .text($0.id.uuidString) }
+        ) { row in
+            try Task.checkCancellation()
+            return (try uuid(row, 0), string(row, 1))
+        }
+        var tagsByID: [UUID: [String]] = [:]
+        for (id, tag) in pairs { tagsByID[id, default: []].append(tag) }
+        return rows.map { row in
+            Row(id: row.id, title: row.title, createdAt: row.createdAt, summary: row.summary,
+                sourceURL: row.sourceURL, tags: tagsByID[row.id] ?? [])
         }
     }
 
