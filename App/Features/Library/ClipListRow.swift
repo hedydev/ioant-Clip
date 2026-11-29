@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct ClipListRow: View {
+    @Environment(\.displayScale) private var displayScale
     let note: SQLiteNoteRepository.Row
     let selecting: Bool
     let checked: Bool
@@ -49,7 +50,12 @@ struct ClipListRow: View {
         .padding(.horizontal, LayoutMetrics.large)
         .frame(maxWidth: .infinity, alignment: .leading)
         .overlay(alignment: .bottom) {
-            Divider()
+            // Explicit horizontal hairline; Divider can choose a vertical axis
+            // inside an HStack-backed overlay.
+            Rectangle()
+                .fill(Color.secondary.opacity(0.25))
+                .frame(height: 1 / max(displayScale, 1))
+                .frame(maxWidth: .infinity)
                 .padding(.horizontal, LayoutMetrics.xSmall)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
