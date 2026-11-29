@@ -1,0 +1,38 @@
+{
+  "schema_version": 2,
+  "task_id": "9eb29f39-8d42-49c0-9ee4-4e97d40fc7af",
+  "created_at": "2026-11-29T18:32:00Z",
+  "created_by": {
+    "actor_type": "ai",
+    "ai_name": "ChatGPT",
+    "ai_session_id": "2795857c-adf2-489f-a229-3aa6b44af88a"
+  },
+  "ledger_branch": "main",
+  "development_branch": "main",
+  "objective": "Persist V2 account activation, dispatch reservation and exact remote acknowledgement",
+  "scope": [
+    "Sources/ClipCore/Sync/V2",
+    "Sources/ClipCore/Persistence/V2",
+    "Tests/ClipCoreTests"
+  ],
+  "target_ids": [
+    "note-core",
+    "macos-client",
+    "ios-client"
+  ],
+  "acceptance_criteria": [
+    "Inactive or switched account cannot dispatch or acknowledge",
+    "Stale or deleted publish snapshot cannot reserve dispatch",
+    "Reservation survives reopen and rejects replay and cancellation",
+    "Exact confirmed remote entry atomically records version and releases pins; local edits and withdrawal remain local-safe",
+    "Full regression and native builds pass"
+  ],
+  "deduplication_key": "storage-v2-cloud-dispatch-recovery",
+  "parent_task_id": null,
+  "relations": [
+    {
+      "type": "relates_to",
+      "task_id": "a11bc2a1-e91d-42d9-96e2-bd62efec27c1"
+    }
+  ]
+}

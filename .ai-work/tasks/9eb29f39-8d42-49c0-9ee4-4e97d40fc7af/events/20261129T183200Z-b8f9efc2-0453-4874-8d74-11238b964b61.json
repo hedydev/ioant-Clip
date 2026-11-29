@@ -1,0 +1,48 @@
+{
+  "schema_version": 2,
+  "event_id": "b8f9efc2-0453-4874-8d74-11238b964b61",
+  "task_id": "9eb29f39-8d42-49c0-9ee4-4e97d40fc7af",
+  "event_type": "task_created",
+  "occurred_at": "2026-11-29T18:32:00Z",
+  "actor": {
+    "actor_type": "ai",
+    "ai_name": "ChatGPT",
+    "ai_session_id": "2795857c-adf2-489f-a229-3aa6b44af88a"
+  },
+  "ledger_branch": "main",
+  "development_branch": "main",
+  "observed_commit": "abd5dd99d021c8d35c63c0f46a5a97b2734d69d5",
+  "message": "Implement S4b2 durable dispatch and acknowledgement before transport.",
+  "changes": {
+    "display_id": {
+      "to": "CLIP-008"
+    },
+    "task_type": {
+      "to": "feature"
+    },
+    "module": {
+      "to": "Storage V2 / iCloud"
+    },
+    "status": {
+      "to": "awaiting_automated_validation"
+    },
+    "priority": {
+      "to": "P1"
+    },
+    "current_ai_session_id": {
+      "to": "2795857c-adf2-489f-a229-3aa6b44af88a"
+    },
+    "verification_methods": {
+      "to": [
+        "unit",
+        "mac",
+        "simulator"
+      ]
+    },
+    "next_action": {
+      "to": "Run exact-commit regression; then implement transport CAS and negative-proof recovery"
+    }
+  },
+  "evidence": [],
+  "supersedes_event_id": null
+}

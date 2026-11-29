@@ -121,6 +121,17 @@ public final class ClipLocalRepository {
                     PRIMARY KEY(intent_id,hash)
                 );
                 CREATE INDEX IF NOT EXISTS cloud_intent_assets_hash ON cloud_intent_assets(hash);
+                CREATE TABLE IF NOT EXISTS cloud_active_account (
+                    singleton INTEGER PRIMARY KEY CHECK(singleton=1), account BLOB NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS cloud_dispatches (
+                    intent_id TEXT PRIMARY KEY REFERENCES cloud_intents(id) ON DELETE CASCADE,
+                    manifest_generation TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS cloud_acknowledged (
+                    account BLOB NOT NULL, clip_id TEXT NOT NULL, entry BLOB NOT NULL,
+                    PRIMARY KEY(account,clip_id)
+                );
                 """)
         }
     }
@@ -375,8 +386,8 @@ public final class ClipLocalRepository {
     }
 
     // Explicit cloud intents are independent of ordinary local writes.
-    // No transport may consume them yet; cancellation is safe only in this
-    // pre-dispatch stage. Account is part of every lookup and mutation.
+    // Cancellation is safe only before a durable dispatch reservation.
+    // Account is part of every lookup and mutation.
     private func accountKey(_ account: SyncAccount) throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
@@ -442,6 +453,7 @@ public final class ClipLocalRepository {
             let key = try accountKey(account)
             guard try !query("SELECT 1 FROM cloud_intents WHERE account=? AND id=?",
                              [.blob(key),.text(id.uuidString)],row:{ _ in true }).isEmpty else { return false }
+            guard try !hasCloudDispatch(id) else { throw ClipCloudQueueError.reconciliationRequired }
             try execute("DELETE FROM cloud_intents WHERE account=? AND id=?",[.blob(key),.text(id.uuidString)])
             return true
         }
@@ -660,4 +672,133 @@ public final class ClipLocalRepository {
         return Data(bytes: ptr, count: Int(sqlite3_column_bytes(stmt, column)))
     }
 
+}
+
+
+extension ClipLocalRepository {
+    /// Explicit local authorization only. nil pauses all dispatch; switching
+    /// accounts never discards another account's outstanding operations.
+    /// Future transport must independently verify its actual CloudKit identity.
+    public func setActiveCloudAccount(_ account: SyncAccount?) throws {
+        try transaction {
+            if let account {
+                try execute("INSERT OR REPLACE INTO cloud_active_account VALUES (1,?)",[.blob(try accountKey(account))])
+            } else {
+                try execute("DELETE FROM cloud_active_account WHERE singleton=1")
+            }
+        }
+    }
+
+    public func activeCloudAccount() throws -> SyncAccount? {
+        try query("SELECT account FROM cloud_active_account WHERE singleton=1") {
+            try decoder.decode(SyncAccount.self,from:blob($0,0))
+        }.first
+    }
+
+    private func requireActiveCloudAccount(_ account: SyncAccount) throws {
+        guard try activeCloudAccount() == account else { throw ClipCloudQueueError.inactiveAccount }
+    }
+
+    private func cloudIntent(account: SyncAccount, id: UUID) throws -> ClipCloudIntent? {
+        try query("SELECT clip_id,payload FROM cloud_intents WHERE account=? AND id=?",
+                  [.blob(try accountKey(account)),.text(id.uuidString)]) {
+            let item = try decoder.decode(ClipCloudIntent.self,from:blob($0,1))
+            guard item.account == account, item.id == id, item.clipID == (try uuid($0,0)),
+                  item.isValid else { throw ClipCloudQueueError.invalidReferenceIndex }
+            return item
+        }.first
+    }
+
+    private func hasCloudDispatch(_ id: UUID) throws -> Bool {
+        try !query("SELECT 1 FROM cloud_dispatches WHERE intent_id=?",[.text(id.uuidString)],row:{ _ in true }).isEmpty
+    }
+
+    private func currentCloudPayload(_ id: UUID) throws -> ClipCloudPayload? {
+        guard let row = try row(id), let generation = try generation(id) else { return nil }
+        return ClipCloudPayload(record:.init(row:row,parts:try indexedParts(id).map(\.part),generation:generation))
+    }
+
+    /// One atomic point of no return: verify the active account, fresh local
+    /// snapshot and manifest plan, then persist the dispatch reservation before
+    /// returning it. A crash after reservation is ambiguous, not retryable.
+    /// No network IO. The transport must enforce server CAS and validate identity.
+    public func reserveCloudDispatch(account: SyncAccount, id: UUID,
+                                     manifest: ClipCloudManifest) throws -> ClipCloudPlanner.Plan {
+        try transaction {
+            try requireActiveCloudAccount(account)
+            guard let item = try cloudIntent(account:account,id:id) else { throw ClipCloudQueueError.missingIntent }
+            guard try !hasCloudDispatch(id) else { throw ClipCloudQueueError.reconciliationRequired }
+            if item.kind == .publish {
+                guard try currentCloudPayload(item.clipID) == item.payload else { throw ClipCloudQueueError.staleLocalClip }
+            }
+            let refs = try query("SELECT a.hash,a.byte_count FROM cloud_intent_assets q JOIN assets a ON a.hash=q.hash WHERE q.intent_id=?",
+                                 [.text(id.uuidString)]) {
+                ClipAssetReference(sha256:string($0,0),byteCount:sqlite3_column_int64($0,1))
+            }
+            guard Set(refs) == (item.payload?.assets ?? []) else { throw ClipCloudQueueError.invalidReferenceIndex }
+            let plan = try item.plan(in:manifest)
+            try execute("INSERT INTO cloud_dispatches VALUES (?,?)",[.text(id.uuidString),.text(plan.expectedGeneration.uuidString)])
+            return plan
+        }
+    }
+
+    /// Accept only a remotely confirmed entry with the exact immutable intent
+    /// token, disposition and payload. The caller must supply a freshly verified
+    /// server manifest, not an optimistic local plan. An absent or different
+    /// remote entry proves nothing about an outstanding network request.
+    /// Commit acknowledgement and release pins atomically.
+    @discardableResult public func acknowledgeCloudDispatch(account: SyncAccount, id: UUID,
+                                                             confirmed manifest: ClipCloudManifest) throws -> Bool {
+        try transaction {
+            try requireActiveCloudAccount(account)
+            guard manifest.account == account else { throw ClipCloudPlanningError.wrongAccount }
+            guard let item = try cloudIntent(account:account,id:id) else { return false }
+            guard try hasCloudDispatch(id) else { throw ClipCloudQueueError.notDispatched }
+            let disposition: ClipCloudDisposition
+            switch item.kind {
+            case .publish: disposition = .synchronized
+            case .withdraw: disposition = .withdrawn
+            case .delete: disposition = .deleted
+            }
+            let expected = ClipCloudEntry(id:item.clipID,version:id,disposition:disposition,payload:item.payload)
+            guard manifest.entries[item.clipID] == expected else { throw ClipCloudQueueError.reconciliationRequired }
+            for ref in expected.payload?.assets ?? [] {
+                guard manifest.inventory[ref.sha256] == ref else { throw ClipCloudQueueError.invalidReferenceIndex }
+            }
+            try execute("INSERT OR REPLACE INTO cloud_acknowledged VALUES (?,?,?)",
+                        [.blob(try accountKey(account)),.text(item.clipID.uuidString),.blob(try encoder.encode(expected))])
+            try execute("DELETE FROM cloud_intents WHERE id=?",[.text(id.uuidString)])
+            return true
+        }
+    }
+
+    /// Local evidence only; not an assertion of the latest server state.
+    public func cloudState(account: SyncAccount, clipID: UUID) throws -> ClipCloudLocalState {
+        try transaction(begin:"BEGIN") {
+            let key = try accountKey(account)
+            if let id = try query("SELECT id FROM cloud_intents WHERE account=? AND clip_id=?",
+                                  [.blob(key),.text(clipID.uuidString)],row:{ try uuid($0,0) }).first {
+                guard let item = try cloudIntent(account:account,id:id) else { throw ClipCloudQueueError.invalidReferenceIndex }
+                if try hasCloudDispatch(id) { return .reconciliationRequired(id) }
+                if item.kind == .publish, try currentCloudPayload(clipID) != item.payload { return .stalePending(id) }
+                return .pending(id)
+            }
+            guard let entry = try query("SELECT entry FROM cloud_acknowledged WHERE account=? AND clip_id=?",
+                                        [.blob(key),.text(clipID.uuidString)],row:{
+                try decoder.decode(ClipCloudEntry.self,from:blob($0,0))
+            }).first else { return .localOnly }
+            guard entry.id == clipID else { throw ClipCloudQueueError.invalidReferenceIndex }
+            switch entry.disposition {
+            case .synchronized:
+                guard let payload = entry.payload, payload.id == clipID else { throw ClipCloudQueueError.invalidReferenceIndex }
+                return try currentCloudPayload(clipID) == payload ? .synchronized(entry.version) : .localChanges(entry.version)
+            case .withdrawn:
+                guard entry.payload == nil else { throw ClipCloudQueueError.invalidReferenceIndex }
+                return .withdrawn(entry.version)
+            case .deleted:
+                guard entry.payload == nil else { throw ClipCloudQueueError.invalidReferenceIndex }
+                return .deleted(entry.version)
+            }
+        }
+    }
 }

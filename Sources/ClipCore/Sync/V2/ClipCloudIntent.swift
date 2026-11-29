@@ -53,4 +53,19 @@ public struct ClipCloudIntent: Codable, Equatable, Sendable, Identifiable {
 
 public enum ClipCloudQueueError: Error, Equatable {
     case staleLocalClip, pendingIntentExists, invalidReferenceIndex
+    case inactiveAccount, missingIntent, reconciliationRequired, notDispatched
+}
+
+
+/// Local durable status, scoped to a specific account. An acknowledged version
+/// reflects the last verified remote commit, not a live server query.
+public enum ClipCloudLocalState: Equatable, Sendable {
+    case localOnly
+    case pending(UUID)
+    case stalePending(UUID)
+    case reconciliationRequired(UUID)
+    case synchronized(UUID)
+    case localChanges(UUID)
+    case withdrawn(UUID)
+    case deleted(UUID)
 }
