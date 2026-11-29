@@ -19,13 +19,14 @@ import Foundation
             try await verifyFullPDF()
             try await verifyLongPNG()
             try await verifyMergedHTMLExport()
+            try await verifyReaderCursor()
             print("WebKit real snapshot: single and merged rich content visible")
         } catch {
             fputs("WebKit render regression: \(error)\n", stderr)
             exit(1)
         }
     }
-    enum TestError: Error { case pixelsMissing(String,Int,Int), noBitmap, navigationTimeout, navigationFailed, thumbnailFailed, pdfIncomplete, pngIncomplete, htmlIncomplete }
+    enum TestError: Error { case pixelsMissing(String,Int,Int), noBitmap, navigationTimeout, navigationFailed, thumbnailFailed, pdfIncomplete, pngIncomplete, htmlIncomplete, cursorHidden }
     @MainActor static func verify(_ note: Note, red: Bool, green: Bool, html: String? = nil, size: CGSize = CGSize(width: 680, height: 850)) async throws {
         let coordinator = PreviewCoordinator()
         let view = previewWebView(coordinator)
@@ -164,6 +165,28 @@ import Foundation
         // the green fragment must remain visible after the first full block.
         try await verify(note, red: true, green: true, html: html, size: CGSize(width: 960, height: 1100))
         print("Merged HTML export: independent offline frames, embedded artwork and subsequent block visible")
+    }
+
+    @MainActor static func verifyReaderCursor() async throws {
+        let html = "<div id='player' style='cursor:none'><img id='poster' style='cursor:none' alt='Poster'><a id='link' data-source-href='/watch' style='cursor:none'><span id='label' style='cursor:none'>Link</span></a></div>"
+        let part = NotePart(html: html, sourceURL: "https://example.com/")
+        let coordinator = PreviewCoordinator()
+        let view = previewWebView(coordinator)
+        view.frame = CGRect(x: 0, y: 0, width: 680, height: 320)
+        var loaded: Bool?
+        coordinator.onLoad = { loaded = $0 }
+        coordinator.render(Note.document(for: part), in: view)
+        let deadline = Date().addingTimeInterval(15)
+        while loaded == nil && Date() < deadline { try await Task.sleep(for: .milliseconds(50)) }
+        guard loaded == true else { throw TestError.navigationTimeout }
+        let value: Any = try await withCheckedThrowingContinuation { continuation in
+            view.evaluateJavaScript("['player','poster','link','label'].map(id => getComputedStyle(document.getElementById(id)).cursor)",
+                                    in: nil, in: .defaultClient) { result in continuation.resume(with: result) }
+        }
+        guard let cursors = value as? [String], cursors == ["auto","auto","pointer","pointer"] else {
+            throw TestError.cursorHidden
+        }
+        print("Reader cursor: archived hidden player/poster restored, clickable link and child use pointer")
     }
 
     @MainActor static func verifyThumbnails() async throws {

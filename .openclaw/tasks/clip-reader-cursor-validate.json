@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Diagnose saved YouTube cursor and test reader CSS",
+  "steps": [
+    {
+      "name": "cursor_diagnostic",
+      "runtime": "bash",
+      "script": "scripts/test_reader_cursor.sh",
+      "timeoutSeconds": 180
+    }
+  ],
+  "artifacts": []
+}
