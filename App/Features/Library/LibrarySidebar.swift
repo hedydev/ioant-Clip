@@ -83,13 +83,9 @@ struct LibrarySidebar: View {
             }
         }
     }
-    private var clipRowInsets: EdgeInsets? {
-        #if os(macOS)
-        EdgeInsets(top: 0, leading: LayoutMetrics.large, bottom: 0, trailing: LayoutMetrics.large)
-        #else
-        nil
-        #endif
-    }
+    // Use zero native row insets so the custom separator spans the entire
+    // row. ClipListRow owns content padding independently of the separator.
+    private let clipRowInsets = EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0)
 
     var body: some View {
         VStack(spacing: 0) {
@@ -104,7 +100,9 @@ struct LibrarySidebar: View {
                     Label(query.isEmpty ? LocalizedStringKey("library.noClips") : LocalizedStringKey("library.noResults"), systemImage: query.isEmpty ? "tray" : "magnifyingglass")
                         .font(.subheadline).foregroundStyle(.secondary)
                         .padding(.vertical, LayoutMetrics.small)
+                        .padding(.horizontal, LayoutMetrics.large)
                         .listRowInsets(clipRowInsets)
+                        .listRowSeparator(.hidden)
                 }
                 ForEach(rows) { note in
                     Button { open(note) } label: {
@@ -112,8 +110,7 @@ struct LibrarySidebar: View {
                     }
                     .buttonStyle(.plain)
                     .listRowInsets(clipRowInsets)
-                    .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
-                    .alignmentGuide(.listRowSeparatorTrailing) { dimensions in dimensions.width }
+                    .listRowSeparator(.hidden)
                     .listRowBackground((selecting ? checked.contains(note.id) : selected == note.id) ? theme.selectedRow : Color.clear)
                     .accessibilityAddTraits((selecting ? checked.contains(note.id) : selected == note.id) ? [.isSelected] : [])
                     .onAppear { loadMore(after: note.id) }

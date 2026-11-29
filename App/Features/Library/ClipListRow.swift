@@ -10,22 +10,29 @@ struct ClipListRow: View {
         return URL(string: raw)?.host ?? raw
     }
     var body: some View {
-        HStack(alignment: .top, spacing: LayoutMetrics.small) {
+        HStack(alignment: .top, spacing: selecting ? LayoutMetrics.large : LayoutMetrics.small) {
             if selecting {
                 Image(systemName: checked ? "checkmark.circle.fill" : "circle")
                     .foregroundStyle(.tint)
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: LayoutMetrics.chipSpacing) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    if let marker = note.marker {
-                        Image(systemName: marker.kind.symbol)
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(marker.color.swiftUIColor)
-                            .accessibilityLabel(Text(marker.kind.label))
+                // Markers live in the existing leading gutter. An overlay
+                // does not participate in title measurement or line wrapping.
+                Text(verbatim: note.title)
+                    .font(.headline)
+                    .lineLimit(2)
+                    .overlay(alignment: .topLeading) {
+                        if let marker = note.marker {
+                            Image(systemName: marker.kind.symbol)
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(marker.color.swiftUIColor)
+                                .frame(width: LayoutMetrics.medium, height: 16)
+                                .offset(x: -(LayoutMetrics.medium + 2))
+                                .accessibilityLabel(Text(marker.kind.label))
+                                .allowsHitTesting(false)
+                        }
                     }
-                    Text(verbatim: note.title).font(.headline).lineLimit(2)
-                }
                 let summary = note.summary
                 if !summary.isEmpty { Text(verbatim: summary).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
                 ViewThatFits(in: .horizontal) {
@@ -39,7 +46,14 @@ struct ClipListRow: View {
             Spacer(minLength: 0)
         }
         .padding(.vertical, LayoutMetrics.xSmall)
+        .padding(.horizontal, LayoutMetrics.large)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .bottom) {
+            Divider()
+                .padding(.horizontal, LayoutMetrics.xSmall)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
