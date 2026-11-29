@@ -17,6 +17,8 @@ struct LibrarySidebar: View {
     @Binding var tagFilter: TagFilter
     let visibleTags: [String]
     let editVisibleTags: () -> Void
+    let screenshot: (() -> Void)?
+    let screenshotBusy: Bool
     private var compact: Bool {
         #if os(iOS)
         horizontalSizeClass == .compact
@@ -127,6 +129,16 @@ struct LibrarySidebar: View {
         #endif
         .toolbar {
             ToolbarItemGroup {
+                if let screenshot {
+                    Button(action: screenshot) {
+                        Label("library.screenshot", systemImage: "camera.viewfinder")
+                            .foregroundStyle(theme.action)
+                    }
+                    .disabled(screenshotBusy)
+                    .keyboardShortcut("s", modifiers: [.command, .shift])
+                    .help("library.screenshot")
+                    .accessibilityIdentifier("clip-screenshot")
+                }
                 CloudStorageToolbarButton { storageSettings = true }
                 Button { appSettings = true } label: {
                     Label("settings.title", systemImage: "gearshape")

@@ -4,6 +4,9 @@ import UniformTypeIdentifiers
 struct LibraryView: View {
     @EnvironmentObject var store: LibraryStore
     @EnvironmentObject private var language: LanguagePreferences
+    #if os(macOS)
+    @ObservedObject private var screenCapture = ScreenCaptureController.shared
+    #endif
     @State private var selected: UUID?
     @State private var loaded: (id: UUID, note: Note?)?
     @State private var copiedID: UUID?
@@ -62,7 +65,7 @@ struct LibraryView: View {
             LibrarySidebar(selected: $selected, compactColumn: $compactColumn, checked: $checked, selecting: $selecting, query: $query, appSettings: $appSettings, storageSettings: $storageSettings, requestConfirmation: { confirmation = $0 }, tagFilter: filterBinding, visibleTags: visibleTags, editVisibleTags: {
                 draftVisibleTags = Set(visibleTags.map(TagColor.key))
                 editingVisibleTags = true
-            })
+            }, screenshot: screenshotAction, screenshotBusy: screenshotBusy)
         } detail: {
             ClipDetailView(current: current, loadingNote: selected != nil && loaded?.id != selected, sheetParentSize: sheetParentSize, tags: tags, plainPreview: $plainPreview, copiedID: $copiedID, editing: $editing, requestDelete: { confirmation = .delete([$0]) }, importing: $importing, paste: paste)
         }
@@ -172,6 +175,47 @@ struct LibraryView: View {
         selecting = false
         checked.removeAll()
     }
+
+    private var screenshotAction: (() -> Void)? {
+        #if os(macOS)
+        captureScreenshot
+        #else
+        nil
+        #endif
+    }
+
+    private var screenshotBusy: Bool {
+        #if os(macOS)
+        screenCapture.isBusy
+        #else
+        false
+        #endif
+    }
+
+    #if os(macOS)
+    private func captureScreenshot() {
+        screenCapture.start { result in
+            guard let result else { return } // Cancel leaves the library untouched.
+            switch result {
+            case .success(let part):
+                if let id = store.change({ $0.add(part, title: language.localized("library.screenshot")) }) ?? nil {
+                    selected = id
+                    compactColumn = .detail
+                    tagFilter = .all
+                    query = ""
+                    checked.removeAll()
+                    selecting = false
+                }
+            case .failure(let error):
+                if let failure = error as? ScreenScreenshot.Failure, failure == .tooLarge {
+                    store.error = LibraryIssue("error.screenshot.large")
+                } else {
+                    store.error = LibraryIssue("error.screenshot.failed", detail: error.localizedDescription)
+                }
+            }
+        }
+    }
+    #endif
 
     func paste() {
         guard let part = Clipboard.read(), !part.isEmpty else { store.error = LibraryIssue("error.clipboard.empty"); return }

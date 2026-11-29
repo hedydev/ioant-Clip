@@ -1,0 +1,32 @@
+{
+  "schema_version": 2,
+  "task_id": "9612d480-66cc-4ed2-a34f-57cff6b8ba8c",
+  "created_at": "2026-11-29T01:05:00Z",
+  "created_by": {
+    "actor_type": "ai",
+    "ai_name": "ChatGPT",
+    "ai_session_id": "b489b0e3-66bc-43c2-8dba-186df15a74bf"
+  },
+  "ledger_branch": "main",
+  "development_branch": "main",
+  "objective": "Mac user-initiated display/window screenshot saved as a normal offline Clip",
+  "scope": [
+    "App/Platform/Capture",
+    "App/Features/Library",
+    "Sources/ClipCore/Capture",
+    "App/Localization"
+  ],
+  "target_ids": [
+    "macos-client",
+    "note-core"
+  ],
+  "acceptance_criteria": [
+    "User explicitly selects a display or window; cancel saves nothing",
+    "Capture is bounded PNG and persists through the existing library",
+    "Mac and iOS compile and five-language coverage passes",
+    "Real signed Mac screenshot, permission and offline read verified"
+  ],
+  "deduplication_key": "mac-screen-screenshot-v1",
+  "parent_task_id": null,
+  "relations": []
+}
