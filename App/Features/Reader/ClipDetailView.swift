@@ -66,6 +66,7 @@ struct ClipDetailView: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }.toolbar {
                     ToolbarItemGroup {
+                        ClipExportMenu(note: note)
                         Button { editing = note } label: { Label("reader.edit", systemImage: "tag") }
                         Button(role: .destructive) { requestDelete(note.id) } label: { Label("common.delete", systemImage: "trash") }
                     }
