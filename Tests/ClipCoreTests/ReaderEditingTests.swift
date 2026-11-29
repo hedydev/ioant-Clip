@@ -17,6 +17,26 @@ final class ReaderEditingTests: XCTestCase {
         XCTAssertTrue(rewritten.hasSuffix("<a href='javascript:alert(1)'>bad</a>"))
     }
 
+    func testMetadataEditChecksLatestStateAcrossConnections() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("notes.json")
+        let note = Note(title: "Original", tags: ["Old"], parts: [.init(html: String(repeating: "A", count: 2_000_000))])
+        try NoteLibrary(notes: [note]).save(to: url)
+        let first = try SQLiteNoteRepository(legacyURL: url)
+        let second = try SQLiteNoteRepository(legacyURL: url)
+        let baseline = SQLiteNoteRepository.EditBaseline(note)
+        XCTAssertTrue(try first.appendTag("Concurrent", to: note.id).changed)
+        let before = try first.snapshot()
+        XCTAssertFalse(try second.editClip(note.id, title: "Stale", tags: [], colors: [:], expected: baseline).value)
+        XCTAssertEqual(try first.snapshot(), before)
+        let updated = try XCTUnwrap(first.note(note.id))
+        XCTAssertTrue(try second.editClip(note.id, title: "New", tags: updated.tags, colors: [:], expected: .init(updated)).changed)
+        XCTAssertEqual(try first.note(note.id)?.parts, note.parts)
+        XCTAssertEqual(try first.note(note.id)?.tags, ["Old", "Concurrent"])
+        XCTAssertEqual(try first.note(note.id)?.title, "New")
+    }
+
     func testRestoredArchivedLinks() {
         let html = "<a data-source-href='/docs?a=1&amp;b=2'>Docs</a><a href='javascript:alert(1)'>Bad</a><!-- <a data-source-href='/hidden'> -->"
         let rendered = Note.document(for: NotePart(html: html, sourceURL: "https://example.com/page"))

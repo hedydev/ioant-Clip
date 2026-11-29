@@ -40,10 +40,10 @@ struct ClipDetailView: View {
                                     Text("tags.suggested").font(.caption).foregroundStyle(.secondary)
                                     ForEach(suggestions, id: \.self) { tag in
                                         Button {
-                                            _ = store.appendTag(tag, to: note.id)
+                                            Task { _ = await store.appendTag(tag, to: note.id) }
                                         } label: {
                                             Label(tag, systemImage: "plus").font(.caption)
-                                        }.buttonStyle(.bordered)
+                                        }.buttonStyle(.bordered).disabled(store.metadataEditBusy)
                                     }
                                 }
                             }

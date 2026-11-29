@@ -13,11 +13,14 @@ struct ClipSheet<Content: View>: View {
     var showsCancel = false
     var confirmEnabled = true
     var onConfirm: () -> Bool = { true }
+    var onConfirmAsync: (() async -> Bool)? = nil
+    @State private var confirming = false
     @ViewBuilder let content: () -> Content
 
     var body: some View {
         let navigation = NavigationStack {
             content()
+                .disabled(confirming)
                 .navigationTitle(Text(verbatim: language.localized(title)))
                 #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
@@ -25,16 +28,30 @@ struct ClipSheet<Content: View>: View {
                 .toolbar {
                     if showsCancel {
                         ToolbarItem(placement: .cancellationAction) {
-                            Button { dismiss() } label: { Text(verbatim: language.localized("common.cancel")) }
+                            Button { dismiss() } label: { Text(verbatim: language.localized("common.cancel")) }.disabled(confirming)
                         }
                     }
                     ToolbarItem(placement: .confirmationAction) {
-                        Button { if onConfirm() { dismiss() } } label: { Text(verbatim: language.localized(confirmTitle)) }
-                            .disabled(!confirmEnabled)
+                        Button {
+                            guard !confirming else { return }
+                            if let onConfirmAsync {
+                                confirming = true
+                                Task {
+                                    let saved = await onConfirmAsync()
+                                    confirming = false
+                                    if saved { dismiss() }
+                                }
+                            } else if onConfirm() { dismiss() }
+                        } label: {
+                            if confirming { ProgressView().controlSize(.small) }
+                            else { Text(verbatim: language.localized(confirmTitle)) }
+                        }
+                        .disabled(!confirmEnabled || confirming)
                     }
                 }
         }
         .environment(\.locale, locale)
+        .interactiveDismissDisabled(confirming)
         #if os(macOS)
         let bounds = PresentationMetrics.sheetSize(size, parent: parentSize)
         navigation.frame(width: bounds.width, height: bounds.height)

@@ -11,6 +11,7 @@ import OSLog
     @Published private(set) var syncConflictCount = 0
     var hasConflicts: Bool { syncConflictCount > 0 }
     @Published var error: LibraryIssue?
+    @Published private(set) var metadataEditBusy = false
     private var colors: [String: TagColor] = [:]
     private var repository: SQLiteNoteRepository?
     let url: URL
@@ -135,12 +136,39 @@ import OSLog
         selectedMutation { try $0.addClip(part, title: title) } ?? nil
     }
 
-    func editClip(_ id: UUID, title: String, tags: [String], colors: [String: TagColor], marker: ClipMarker?) -> Bool {
-        selectedMutation { try $0.editClip(id, title: title, tags: tags, colors: colors, marker: marker, updateMarker: true) } == true
+    /// Complete a user-confirmed write even if the presenting view disappears.
+    /// Each detached worker owns its connection; SQLite serializes transactions
+    /// against the capture and sync writers. Refresh the latest metadata only
+    /// after commit on the main actor, never publish an older worker snapshot.
+    private func metadataMutation(_ operation: @escaping @Sendable (SQLiteNoteRepository) throws -> SQLiteNoteRepository.MutationResult<Bool>) async -> Bool {
+        guard repository != nil, !metadataEditBusy else { return false }
+        metadataEditBusy = true
+        defer { metadataEditBusy = false }
+        do {
+            let libraryURL = url
+            let result = try await Task.detached(priority: .userInitiated) {
+                let writer = try SQLiteNoteRepository(legacyURL: libraryURL)
+                let result = try operation(writer)
+                return (result.value, result.changed)
+            }.value
+            if result.1, let repository {
+                do { try refresh(repository) }
+                catch {
+                    captureRefreshPending = true
+                    self.error = LibraryIssue(error)
+                }
+            }
+            if !result.0 { error = LibraryIssue("error.editor.stale") }
+            return result.0
+        } catch { self.error = LibraryIssue(error); return false }
     }
 
-    func appendTag(_ tag: String, to id: UUID) -> Bool {
-        selectedMutation { try $0.appendTag(tag, to: id) } == true
+    func editClip(_ id: UUID, title: String, tags: [String], colors: [String: TagColor], marker: ClipMarker?, expected: SQLiteNoteRepository.EditBaseline) async -> Bool {
+        await metadataMutation { try $0.editClip(id, title: title, tags: tags, colors: colors, marker: marker, updateMarker: true, expected: expected) }
+    }
+
+    func appendTag(_ tag: String, to id: UUID) async -> Bool {
+        await metadataMutation { try $0.appendTag(tag, to: id) }
     }
 
     func deleteClips(_ ids: Set<UUID>) -> Bool {

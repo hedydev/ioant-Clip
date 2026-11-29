@@ -7980,6 +7980,41 @@
           }
         }
       }
+    },
+    "error.editor.stale": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The clip was changed or removed. Close and reopen the editor before saving again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收藏已被修改或删除，请关闭并重新打开编辑窗口后再保存。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收藏已被修改或刪除，請關閉並重新開啟編輯視窗後再儲存。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリップが変更または削除されました。編集画面を開き直してから保存してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "클립이 변경되었거나 삭제되었습니다. 편집 창을 다시 열고 저장하세요."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

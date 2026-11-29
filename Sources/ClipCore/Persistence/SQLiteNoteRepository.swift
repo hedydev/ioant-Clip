@@ -318,10 +318,20 @@ public final class SQLiteNoteRepository {
         return try modifySelection(ids: [id]) { $0.add(part, title: title, id: id) }
     }
 
-    public func editClip(_ id: UUID, title: String, tags: [String], colors: [String: TagColor], marker: ClipMarker? = nil, updateMarker: Bool = false) throws -> MutationResult<Bool> {
+    public struct EditBaseline: Equatable, Sendable {
+        public let title: String
+        public let tags: [String]
+        public let marker: ClipMarker?
+        public init(_ note: Note) {
+            title = note.title; tags = note.tags; marker = note.marker
+        }
+    }
+
+    public func editClip(_ id: UUID, title: String, tags: [String], colors: [String: TagColor], marker: ClipMarker? = nil, updateMarker: Bool = false, expected: EditBaseline? = nil) throws -> MutationResult<Bool> {
         let keys = Set(colors.keys.map(TagColor.key)).filter { !$0.isEmpty }
         return try modifySelection(ids: [id], colorKeys: keys) { library in
-            guard library.notes.contains(where: { $0.id == id }) else { return false }
+            guard let current = library.notes.first(where: { $0.id == id }),
+                  expected == nil || expected == EditBaseline(current) else { return false }
             library.update(id, title: title, tags: tags)
             if updateMarker { library.setMarker(marker, for: id) }
             for (tag, color) in colors { library.setColor(color, for: tag) }

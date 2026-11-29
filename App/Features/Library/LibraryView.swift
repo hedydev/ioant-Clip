@@ -133,7 +133,7 @@ struct LibraryView: View {
         }
         .sheet(item: $editing) { note in
             EditClipView(note: note, store: store, parentSize: sheetParentSize) { title, tags, colors, marker in
-                return store.editClip(note.id, title: title, tags: tags, colors: colors, marker: marker)
+                return await store.editClip(note.id, title: title, tags: tags, colors: colors, marker: marker, expected: .init(note))
             }
         }
         .onChange(of: tags, initial: true) { _, available in

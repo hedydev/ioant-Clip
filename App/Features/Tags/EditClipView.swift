@@ -10,8 +10,8 @@ struct EditClipView: View {
     let note: Note
     let parentSize: CGSize
     let store: LibraryStore
-    let save: (String, [String], [String: TagColor], ClipMarker?) -> Bool
-    init(note: Note, store: LibraryStore, parentSize: CGSize, save: @escaping (String, [String], [String: TagColor], ClipMarker?) -> Bool) {
+    let save: (String, [String], [String: TagColor], ClipMarker?) async -> Bool
+    init(note: Note, store: LibraryStore, parentSize: CGSize, save: @escaping (String, [String], [String: TagColor], ClipMarker?) async -> Bool) {
         self.note = note; self.store = store; self.parentSize = parentSize; self.save = save
         _marker = State(initialValue: note.marker); _title = State(initialValue: note.title); _tags = State(initialValue: note.tags)
     }
@@ -27,7 +27,7 @@ struct EditClipView: View {
         newTag = ""; newColor = .gray
     }
     var body: some View {
-        ClipSheet(title: "editor.edit", size: .large, parentSize: parentSize, confirmTitle: "common.save", showsCancel: true, onConfirm: commit) {
+        ClipSheet(title: "editor.edit", size: .large, parentSize: parentSize, confirmTitle: "common.save", showsCancel: true, onConfirmAsync: commit) {
             ModalScrollPage {
         VStack(alignment: .leading, spacing: 7) {
             Text("editor.title").font(.headline)
@@ -107,11 +107,11 @@ struct EditClipView: View {
             }
         }
     }
-    private func commit() -> Bool {
+    private func commit() async -> Bool {
         if !name.isEmpty {
             add(name, chosen: store.allTags.contains { TagColor.key($0) == TagColor.key(name) } ? nil : newColor)
         }
-        return save(title, tags, changes.filter { key, _ in tags.contains { TagColor.key($0) == key } }, marker)
+        return await save(title, tags, changes.filter { key, _ in tags.contains { TagColor.key($0) == key } }, marker)
     }
     private func choices(_ heading: LocalizedStringKey, values: [String]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
