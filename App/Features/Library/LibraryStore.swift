@@ -63,8 +63,8 @@ import OSLog
     }
     @Published private(set) var lastIncoming: UUID?
     #if os(macOS)
-    func saveScreenshot(_ part: NotePart, title: String) {
-        if let id = addClip(part, title: title) { lastIncoming = id }
+    func saveScreenshot(_ part: NotePart, title: String) async {
+        if let id = await addClipAsync(part, title: title, waitForSlot: true) { lastIncoming = id }
     }
     #endif
     private var inboxHealth = InboxHealth()
@@ -140,8 +140,16 @@ import OSLog
     /// Each detached worker owns its connection; SQLite serializes transactions
     /// against the capture and sync writers. Refresh the latest metadata only
     /// after commit on the main actor, never publish an older worker snapshot.
-    private func backgroundMutation<Value: Sendable>(_ operation: @escaping @Sendable (SQLiteNoteRepository) throws -> SQLiteNoteRepository.MutationResult<Value>) async -> Value? {
+    private func backgroundMutation<Value: Sendable>(waitForSlot: Bool = false, _ operation: @escaping @Sendable (SQLiteNoteRepository) throws -> SQLiteNoteRepository.MutationResult<Value>) async -> Value? {
         guard repository != nil else { error = LibraryIssue(SyncSessionError.persistenceFailed); return nil }
+        // An already captured screenshot must not be discarded merely because
+        // an edit started during interactive capture. Wait without blocking UI.
+        if waitForSlot {
+            while libraryWriteBusy {
+                try? await Task.sleep(for: .milliseconds(50))
+                if Task.isCancelled { return nil }
+            }
+        }
         guard !libraryWriteBusy else { error = LibraryIssue("error.library.busy"); return nil }
         libraryWriteBusy = true
         defer { libraryWriteBusy = false }
@@ -161,6 +169,11 @@ import OSLog
             }
             return result.0
         } catch { self.error = LibraryIssue(error); return nil }
+    }
+
+    func addClipAsync(_ part: NotePart, title: String? = nil, waitForSlot: Bool = false) async -> UUID? {
+        let result: UUID?? = await backgroundMutation(waitForSlot: waitForSlot) { try $0.addClip(part, title: title) }
+        return result ?? nil
     }
 
     func editClip(_ id: UUID, title: String, tags: [String], colors: [String: TagColor], marker: ClipMarker?, expected: SQLiteNoteRepository.EditBaseline) async -> Bool {
@@ -307,17 +320,20 @@ import OSLog
         let issue = inboxHealth.hasUnreadable ? "error.inbox.read" : (inboxHealth.hasPartial ? "error.inbox.partial" : nil)
         if captureInboxIssue != issue { captureInboxIssue = issue }
     }
-    func importFile(_ url: URL) -> UUID? {
-        let access = url.startAccessingSecurityScopedResource()
-        defer { if access { url.stopAccessingSecurityScopedResource() } }
+    func importFile(_ fileURL: URL) async -> UUID? {
+        // The security-scoped URL stays accessible through decode and commit.
+        guard !libraryWriteBusy else { error = LibraryIssue("error.library.busy"); return nil }
+        let access = fileURL.startAccessingSecurityScopedResource()
+        defer { if access { fileURL.stopAccessingSecurityScopedResource() } }
         do {
-            let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
-            guard size <= WebCapture.maxBytes else { throw WebCapture.ImportError.tooLarge }
-            let capture = try WebCapture.decode(Data(contentsOf: url))
-            let id = addClip(capture.part, title: capture.title)
+            let capture = try await Task.detached(priority: .userInitiated) {
+                let size = try fileURL.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+                guard size <= WebCapture.maxBytes else { throw WebCapture.ImportError.tooLarge }
+                return try WebCapture.decode(Data(contentsOf: fileURL))
+            }.value
+            let id = await addClipAsync(capture.part, title: capture.title, waitForSlot: true)
             if capture.truncated == true, id != nil { error = LibraryIssue("error.capture.truncated") }
             return id
         } catch { self.error = LibraryIssue(error); return nil }
     }
 }
-

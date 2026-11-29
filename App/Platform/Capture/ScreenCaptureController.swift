@@ -10,6 +10,7 @@ import ImageIO
 @MainActor final class ScreenCaptureController: ObservableObject {
     static let shared = ScreenCaptureController()
     @Published private(set) var isBusy = false
+    @Published private(set) var isSaving = false
 
     func start(mode: ScreenScreenshot.Mode, completion: @escaping (Result<NotePart, Error>?) -> Void) {
         guard !isBusy else { return }
@@ -42,11 +43,17 @@ import ImageIO
 
     /// Single capture and persistence path for the toolbar, menu bar and registered hotkeys.
     func capture(mode: ScreenScreenshot.Mode, store: LibraryStore, language: LanguagePreferences) {
+        guard !isBusy, !isSaving else { return }
         start(mode: mode) { result in
             guard let result else { return }
             switch result {
             case .success(let part):
-                store.saveScreenshot(part, title: language.localized(mode.titleKey))
+                isSaving = true
+                let title = language.localized(mode.titleKey)
+                Task {
+                    defer { self.isSaving = false }
+                    await store.saveScreenshot(part, title: title)
+                }
             case .failure(let error):
                 if let failure = error as? ScreenScreenshot.Failure, failure == .tooLarge {
                     store.error = LibraryIssue("error.screenshot.large")

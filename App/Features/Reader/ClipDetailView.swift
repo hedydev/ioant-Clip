@@ -87,8 +87,10 @@ struct ClipDetailView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)
+                    .disabled(store.libraryWriteBusy)
                     Button("library.import") { importing = true }
                         .buttonStyle(.bordered)
+                        .disabled(store.libraryWriteBusy)
                 }
                 .padding(LayoutMetrics.xLarge)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

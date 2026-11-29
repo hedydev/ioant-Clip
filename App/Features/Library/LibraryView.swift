@@ -16,6 +16,7 @@ struct LibraryView: View {
     @State private var selecting = false
     @AppStorage("ioant.clip.library.search.v1") private var query = ""
     @State private var importing = false
+    @State private var savingCapture = false
     @State private var appSettings = false
     @State private var storageSettings = false
     @State private var editingVisibleTags = false
@@ -111,7 +112,16 @@ struct LibraryView: View {
             if let id, !selecting { selected = id; compactColumn = .detail; tagFilter = .all; query = "" }
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
-            switch result { case .success(let url): if let id = store.importFile(url) { selected = id; compactColumn = .detail; tagFilter = .all; query = "" }; case .failure(let error): store.error = LibraryIssue(error) }
+            switch result {
+            case .success(let url):
+                guard !savingCapture else { return }
+                savingCapture = true
+                Task {
+                    defer { savingCapture = false }
+                    if let id = await store.importFile(url) { showSavedCapture(id) }
+                }
+            case .failure(let error): store.error = LibraryIssue(error)
+            }
         }
         .sheet(isPresented: $appSettings) {
             ClipSheet(title: "settings.title", size: .large, parentSize: sheetParentSize) {
@@ -197,9 +207,18 @@ struct LibraryView: View {
     }
     #endif
 
+    private func showSavedCapture(_ id: UUID) {
+        selected = id; compactColumn = .detail; tagFilter = .all; query = ""
+    }
+
     func paste() {
+        guard !savingCapture, !store.libraryWriteBusy else { return }
         guard let part = Clipboard.read(), !part.isEmpty else { store.error = LibraryIssue("error.clipboard.empty"); return }
-        if let id = store.addClip(part) { selected = id; compactColumn = .detail; tagFilter = .all; query = "" }
+        savingCapture = true
+        Task {
+            defer { savingCapture = false }
+            if let id = await store.addClipAsync(part, waitForSlot: true) { showSavedCapture(id) }
+        }
     }
 }
 
