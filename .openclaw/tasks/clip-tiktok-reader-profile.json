@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Read-only targeted TikTok reader stage timing",
+  "steps": [
+    {
+      "name": "reader_profile",
+      "runtime": "bash",
+      "script": "scripts/profile_tiktok_clip.sh",
+      "timeoutSeconds": 180
+    }
+  ],
+  "artifacts": []
+}
