@@ -26,7 +26,7 @@ extension Note {
             return "<iframe sandbox title=\"Note fragment\" src=\"data:text/html;charset=utf-8;base64,\(data)\"></iframe>"
         }.joined(separator: "")
         return """
-        <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><style>html{color-scheme:light dark}body{margin:0;padding:10px}iframe{display:block;box-sizing:border-box;width:100%;height:65vh;min-height:280px;border:1px solid #9994;border-radius:8px;margin-bottom:12px;background:transparent}</style></head><body>\(frames)</body></html>
+        <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src data:; img-src data:; font-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><style>html{color-scheme:light dark}body{margin:0;padding:10px}iframe{display:block;box-sizing:border-box;width:100%;height:65vh;min-height:280px;border:1px solid #9994;border-radius:8px;margin-bottom:12px;background:transparent}</style></head><body>\(frames)</body></html>
         """
     }
     private static let archivedAnchors = try! NSRegularExpression(
