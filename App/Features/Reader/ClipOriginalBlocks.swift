@@ -63,7 +63,6 @@ struct ClipOriginalBlocks: View {
                             }.padding(LayoutMetrics.small)
                         }
                         ClipOriginalBlock(html: documents[index])
-                            .id(documents[index])
                     }
                     .background(.background, in: RoundedRectangle(cornerRadius: 8))
                     .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(.secondary.opacity(0.2)) }

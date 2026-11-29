@@ -103,7 +103,7 @@ private struct ClipReaderContent: View {
 
     private enum Prepared: Sendable {
         case html(String)
-        case blocks([String])
+        case blocks([String], retainWhenInactive: Bool)
         case plain(String)
         case media([ClipMediaSection])
         case links([NoteLink])
@@ -120,54 +120,82 @@ private struct ClipReaderContent: View {
     @StateObject private var thumbnails = MediaThumbnailStore()
     @State private var preparedParts: [NotePart]?
     @State private var cache: [Mode: Prepared] = [:]
+    @State private var contentGeneration = UUID()
 
     private var request: Request { Request(parts: note.parts, mode: mode) }
 
+    /// Keep only the selected note's single, bounded original document
+    /// mounted across tabs. Multi-part or large documents still release
+    /// their WebViews when inactive. Never display an old content revision.
+    private var retainedOriginal: [String]? {
+        guard preparedParts == note.parts,
+              case .blocks(let documents, true)? = cache[.original] else { return nil }
+        return documents
+    }
+
     var body: some View {
-        Group {
-            if preparedParts == note.parts, let content = cache[mode] {
-                switch content {
-                case .html(let html):
-                    ReaderHTMLPreview(html: html)
-                case .blocks(let blocks):
-                    ClipOriginalBlocks(note: note, documents: blocks)
-                case .plain(let text):
-                    ScrollView {
-                        Text(text)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .textSelection(.enabled)
-                            .padding(LayoutMetrics.large)
-                    }
-                case .media(let sections):
-                    ClipMediaView(sections: sections, parentSize: sheetParentSize, thumbnails: thumbnails)
-                case .links(let links):
-                    ClipLinksView(links: links, parentSize: sheetParentSize, thumbnails: thumbnails)
-                }
-            } else {
-                ReaderLoadingView()
+        ZStack {
+            if let documents = retainedOriginal {
+                ClipOriginalBlocks(note: note, documents: documents)
+                    .id(contentGeneration)
+                    .opacity(mode == .original ? 1 : 0)
+                    .allowsHitTesting(mode == .original)
+                    .accessibilityHidden(mode != .original)
+            }
+            if mode != .original || retainedOriginal == nil {
+                activeContent
             }
         }
         .task(id: request) { [request, note] in
             if preparedParts != request.parts {
                 preparedParts = request.parts
                 cache.removeAll()
+                contentGeneration = UUID()
                 thumbnails.invalidate()
             }
             guard !Task.isCancelled, cache[request.mode] == nil else { return }
             let mode = request.mode
             let content = await Task.detached(priority: .userInitiated) {
                 switch mode {
-                case .original: Prepared.blocks(note.parts.map { Note.document(for: $0) })
-                case .media: Prepared.media(ClipMediaSection.group(note.media))
-                case .links: Prepared.links(note.links)
+                case .original:
+                    let documents = note.parts.map { Note.document(for: $0) }
+                    return Prepared.blocks(documents, retainWhenInactive: documents.count == 1 &&
+                                           (documents.first?.utf8.count ?? 0) <= 16 * 1024 * 1024)
+                case .media: return Prepared.media(ClipMediaSection.group(note.media))
+                case .links: return Prepared.links(note.links)
                 case .plain:
-                    Self.preparePlainText(for: note)
+                    return Self.preparePlainText(for: note)
                 }
             }.value
             guard !Task.isCancelled, preparedParts == request.parts else { return }
             cache[mode] = content
         }
     }
+    @ViewBuilder private var activeContent: some View {
+        if preparedParts == note.parts, let content = cache[mode] {
+            switch content {
+            case .html(let html):
+                ReaderHTMLPreview(html: html)
+            case .blocks(let documents, _):
+                ClipOriginalBlocks(note: note, documents: documents)
+                    .id(contentGeneration)
+            case .plain(let text):
+                ScrollView {
+                    Text(text)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .textSelection(.enabled)
+                        .padding(LayoutMetrics.large)
+                }
+            case .media(let sections):
+                ClipMediaView(sections: sections, parentSize: sheetParentSize, thumbnails: thumbnails)
+            case .links(let links):
+                ClipLinksView(links: links, parentSize: sheetParentSize, thumbnails: thumbnails)
+            }
+        } else {
+            ReaderLoadingView()
+        }
+    }
+
     private nonisolated static func preparePlainText(for note: Note) -> Prepared {
         let text = note.plainText
         return text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? .html(note.htmlDocument) : .plain(text)

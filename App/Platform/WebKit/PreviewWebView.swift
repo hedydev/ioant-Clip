@@ -11,6 +11,10 @@ final class PreviewCoordinator: NSObject, WKNavigationDelegate {
     func render(_ html: String, in view: WKWebView, force: Bool = false) {
         guard force || loadedHTML != html else { return }
         loadedHTML = html
+        // Invalidate in-flight geometry from the previous document even
+        // when navigation starts before the old async measure completes.
+        measureGeneration += 1
+        measuredWidth = 0
         pendingNavigation = view.loadHTMLString(html, baseURL: nil)
         if pendingNavigation == nil {
             DispatchQueue.main.async { [weak self] in
@@ -35,6 +39,9 @@ final class PreviewCoordinator: NSObject, WKNavigationDelegate {
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         pendingNavigation = nil
+        loadedHTML = nil
+        measureGeneration += 1
+        measuredWidth = 0
         onLoad?(false)
     }
 
