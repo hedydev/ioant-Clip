@@ -3,6 +3,32 @@ import XCTest
 
 final class CaptureInboxTests: XCTestCase {
     let fixture = #"{"version":1,"title":"Browser capture","sourceURL":"https://example.com/","mode":"page","html":"<h1>Hello</h1>","text":"Hello"}"#
+    func testV2ReceiptSurvivesDeletionAndReopen() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at:root) }
+        let inbox = root.appendingPathComponent("inbox")
+        try FileManager.default.createDirectory(at:inbox,withIntermediateDirectories:true)
+        let library = root.appendingPathComponent("v2")
+        let id = UUID(), file = inbox.appendingPathComponent(id.uuidString + ".json")
+        try Data(fixture.utf8).write(to:file)
+        let db = try ClipLocalRepository(root:library)
+        XCTAssertEqual(try db.drainInbox(inbox).imported,[id])
+        XCTAssertEqual(try db.note(id)?.parts.first?.html,"<h1>Hello</h1>")
+        XCTAssertFalse(FileManager.default.fileExists(atPath:file.path))
+        try db.delete([id])
+        try Data(fixture.utf8).write(to:file)
+        let reopened = try ClipLocalRepository(root:library,create:false)
+        let retry = try reopened.drainInbox(inbox)
+        XCTAssertTrue(retry.imported.isEmpty)
+        XCTAssertTrue(retry.failures.isEmpty)
+        XCTAssertNil(try reopened.note(id))
+        XCTAssertFalse(FileManager.default.fileExists(atPath:file.path))
+        let malformed = inbox.appendingPathComponent(UUID().uuidString + ".json")
+        try Data("invalid".utf8).write(to:malformed)
+        XCTAssertEqual(try reopened.drainInbox(inbox).failures.count,1)
+        XCTAssertTrue(FileManager.default.fileExists(atPath:malformed.path))
+    }
+
     func testSharedEnqueueAndDrain() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
