@@ -127,6 +127,20 @@ public struct NoteLibrary: Codable, Equatable, Sendable {
         return true
     }
 
+    /// The destination is a gap in the pre-move sequence (0...count).
+    /// A stale snapshot or adjacent/no-op gap never records a revision.
+    public mutating func movePart(in id: UUID, from source: Int, to gap: Int, expected: [NotePart]) -> Bool {
+        guard let index = notes.firstIndex(where: { $0.id == id }),
+              notes[index].parts == expected, expected.indices.contains(source),
+              (0...expected.count).contains(gap), gap != source, gap != source + 1 else { return false }
+        var parts = expected
+        let part = parts.remove(at: source)
+        parts.insert(part, at: gap > source ? gap - 1 : gap)
+        guard parts != expected else { return false }
+        notes[index].parts = parts
+        return true
+    }
+
     public mutating func removePart(from id: UUID, at position: Int, expected: [NotePart]) -> Bool {
         guard let index = notes.firstIndex(where: { $0.id == id }), notes[index].parts == expected,
               expected.count > 1, expected.indices.contains(position) else { return false }

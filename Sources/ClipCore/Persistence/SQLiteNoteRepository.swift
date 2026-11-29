@@ -339,6 +339,9 @@ public final class SQLiteNoteRepository {
     public func insertParts(from source: UUID, into target: UUID, at position: Int, expected: [NotePart]) throws -> MutationResult<Bool> {
         try modifySelection(ids: [source, target]) { $0.insertParts(from: source, into: target, at: position, expected: expected) }
     }
+    public func movePart(in target: UUID, from source: Int, to gap: Int, expected: [NotePart]) throws -> MutationResult<Bool> {
+        try modifySelection(ids: [target]) { $0.movePart(in: target, from: source, to: gap, expected: expected) }
+    }
     public func removePart(from target: UUID, at position: Int, expected: [NotePart]) throws -> MutationResult<Bool> {
         try modifySelection(ids: [target]) { $0.removePart(from: target, at: position, expected: expected) }
     }

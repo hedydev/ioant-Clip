@@ -11,6 +11,33 @@ final class ReaderEditingTests: XCTestCase {
         XCTAssertFalse(rendered.contains("https://example.com/hidden"))
     }
 
+    func testReorderRetainsIdentityMediaAndSyncHistory() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("notes.json")
+        let parts: [NotePart] = [.init(text: "A"), .init(image: Data([1,2,3]), imageMIME: "image/png"), .init(html: "<b>C</b>")]
+        let note = Note(title: "Original", tags: ["Keep"], parts: parts)
+        var library = NoteLibrary(notes: [note])
+        try library.enrollSync(account: SyncAccount(provider: "icloud", namespace: "test", accountID: "reorder"), replaceLocalHistory: true)
+        try library.save(to: url)
+        let db = try SQLiteNoteRepository(legacyURL: url)
+        let before = try db.snapshot()
+        XCTAssertFalse(try db.movePart(in: note.id, from: 0, to: 1, expected: parts).changed)
+        XCTAssertFalse(try db.movePart(in: note.id, from: 0, to: 4, expected: parts).changed)
+        XCTAssertEqual(try db.snapshot(), before)
+        XCTAssertTrue(try db.movePart(in: note.id, from: 0, to: 3, expected: parts).changed)
+        let moved = [parts[1], parts[2], parts[0]]
+        XCTAssertEqual(try db.note(note.id)?.parts, moved)
+        XCTAssertFalse(try db.removePart(from: note.id, at: 0, expected: parts).changed)
+        XCTAssertFalse(try db.movePart(in: note.id, from: 0, to: 2, expected: parts).changed)
+        XCTAssertTrue(try db.movePart(in: note.id, from: 2, to: 0, expected: moved).changed)
+        XCTAssertEqual(try db.note(note.id), note)
+        let after = try db.snapshot()
+        XCTAssertEqual(after.syncEnrollment, before.syncEnrollment)
+        XCTAssertEqual(after.syncJournal?.revisions.count, (before.syncJournal?.revisions.count ?? 0) + 2)
+        XCTAssertEqual(try db.count(), 1)
+    }
+
     func testInsertAndRemoveWithStaleSnapshotProtection() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

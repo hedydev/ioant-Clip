@@ -150,6 +150,9 @@ import OSLog
     func insertParts(from source: UUID, into target: UUID, at position: Int, expected: [NotePart]) -> Bool {
         selectedMutation { try $0.insertParts(from: source, into: target, at: position, expected: expected) } == true
     }
+    func movePart(in target: UUID, from source: Int, to gap: Int, expected: [NotePart]) -> Bool {
+        selectedMutation { try $0.movePart(in: target, from: source, to: gap, expected: expected) } == true
+    }
     func removePart(from target: UUID, at position: Int, expected: [NotePart]) -> Bool {
         selectedMutation { try $0.removePart(from: target, at: position, expected: expected) } == true
     }
