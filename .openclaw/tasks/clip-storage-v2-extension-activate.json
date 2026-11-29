@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "title": "Verify signed V2 Mac and iOS extension build, activate local-first Mac",
+  "steps": [
+    {
+      "name": "build_signed_mac",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/build_capture_extensions_mac.sh",
+      "timeoutSeconds": 300
+    },
+    {
+      "name": "build_ios_extensions_simulator",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/build_capture_extensions_simulator.sh",
+      "timeoutSeconds": 300
+    },
+    {
+      "name": "activate_v2_mac",
+      "runtime": "bash",
+      "script": "scripts/relaunch_v2_mac.sh",
+      "timeoutSeconds": 120
+    }
+  ],
+  "artifacts": []
+}

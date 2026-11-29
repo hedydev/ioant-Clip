@@ -1,15 +1,6 @@
 import Foundation
 import CryptoKit
 
-/// Content identity, never a path or a cloud record ID.
-public struct ClipAssetReference: Codable, Hashable, Sendable {
-    public let sha256: String
-    public let byteCount: Int64
-    public init(sha256: String, byteCount: Int64) {
-        self.sha256 = sha256; self.byteCount = byteCount
-    }
-}
-
 /// Local-first immutable blobs. Call on a background worker. A published
 /// reference always denotes complete, verified bytes, independent of iCloud.
 /// No deletion until a separate durable reference-index/GC layer exists.
