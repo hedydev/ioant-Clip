@@ -265,29 +265,73 @@ public final class SQLiteNoteRepository {
         }
     }
 
-    /// Insert only the new clip and its journal delta. The journal is still
-    /// fully read and validated; unrelated note bodies and tag palettes are
-    /// not loaded. Never pass a partial projection to the public save API.
     private func insertCapture(_ capture: WebCapture, id: UUID) throws -> Bool {
+        try modifySelection(ids: [id]) { next in
+            if next.notes.contains(where: { $0.id == id }) { return false }
+            guard next.add(capture.part, title: capture.title, id: id) != nil else {
+                throw WebCapture.ImportError.empty
+            }
+            return true
+        }.value
+    }
+
+    public struct MutationResult<Value> {
+        public let value: Value
+        public let changed: Bool
+    }
+
+    /// Only explicit operations may access a partial projection. Never pass
+    /// that projection to the public save API or to enrollment/sync methods.
+    private func modifySelection<Value>(ids: Set<UUID>, colorKeys: Set<String> = [],
+                                        _ mutation: (inout NoteLibrary) throws -> Value) throws -> MutationResult<Value> {
         try transaction {
             guard try state("initialized") == Data([1]) else {
                 throw SyncSessionError.persistenceFailed
             }
-            if try contains(id) { return false }
-            let journal = try readJournal()
-            // Both sides intentionally contain only the touched note subset.
-            // The diff writer therefore cannot delete other notes, colors or
-            // enrollment. The complete journal preserves conflict semantics.
-            let previous = NoteLibrary(storedNotes: [], colors: [:], journal: journal, enrollment: nil)
-            var next = previous
-            guard next.add(capture.part, title: capture.title, id: id) != nil else {
-                throw WebCapture.ImportError.empty
+            let notes = try ids.compactMap { try note($0) }.sorted {
+                $0.createdAt == $1.createdAt ? $0.id.uuidString < $1.id.uuidString : $0.createdAt > $1.createdAt
             }
+            var palette: [String: TagColor] = [:]
+            for key in colorKeys {
+                if let color = try query("SELECT payload FROM colors WHERE key = ?", [.text(key)], row: {
+                    try decoder.decode(TagColor.self, from: blob($0, 0))
+                }).first { palette[key] = color }
+            }
+            let previous = NoteLibrary(storedNotes: notes, colors: palette, journal: try readJournal(), enrollment: nil)
+            var next = previous
+            let value = try mutation(&next)
             try next.recordLocalChanges(from: previous)
             try Task.checkCancellation()
-            try write(next, previous: previous)
+            let changed = next != previous
+            if changed { try write(next, previous: previous) }
+            return MutationResult(value: value, changed: changed)
+        }
+    }
+
+    public func addClip(_ part: NotePart, title: String? = nil) throws -> MutationResult<UUID?> {
+        let id = UUID()
+        return try modifySelection(ids: [id]) { $0.add(part, title: title, id: id) }
+    }
+
+    public func editClip(_ id: UUID, title: String, tags: [String], colors: [String: TagColor]) throws -> MutationResult<Bool> {
+        let keys = Set(colors.keys.map(TagColor.key)).filter { !$0.isEmpty }
+        return try modifySelection(ids: [id], colorKeys: keys) { library in
+            guard library.notes.contains(where: { $0.id == id }) else { return false }
+            library.update(id, title: title, tags: tags)
+            for (tag, color) in colors { library.setColor(color, for: tag) }
             return true
         }
+    }
+
+    public func deleteClips(_ ids: Set<UUID>) throws -> MutationResult<Bool> {
+        try modifySelection(ids: ids) { library in
+            library.delete(ids)
+            return true
+        }
+    }
+
+    public func mergeClips(_ ids: Set<UUID>) throws -> MutationResult<UUID?> {
+        try modifySelection(ids: ids) { $0.merge(ids) }
     }
 
     public func revisionCount() throws -> Int {

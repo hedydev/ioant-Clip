@@ -63,7 +63,7 @@ import OSLog
     @Published private(set) var lastIncoming: UUID?
     #if os(macOS)
     func saveScreenshot(_ part: NotePart, title: String) {
-        if let id = change({ $0.add(part, title: title) }) ?? nil { lastIncoming = id }
+        if let id = addClip(part, title: title) { lastIncoming = id }
     }
     #endif
     private var inboxHealth = InboxHealth()
@@ -111,6 +111,37 @@ import OSLog
                 return result
             }
         } catch { self.error = LibraryIssue(error); return nil }
+    }
+
+    private func selectedMutation<Value>(_ operation: (SQLiteNoteRepository) throws -> SQLiteNoteRepository.MutationResult<Value>) -> Value? {
+        guard let repository else { error = LibraryIssue(SyncSessionError.persistenceFailed); return nil }
+        do {
+            let result = try operation(repository)
+            if result.changed {
+                do { try refresh(repository) }
+                catch {
+                    captureRefreshPending = true
+                    self.error = LibraryIssue(error)
+                }
+            }
+            return result.value
+        } catch { self.error = LibraryIssue(error); return nil }
+    }
+
+    func addClip(_ part: NotePart, title: String? = nil) -> UUID? {
+        selectedMutation { try $0.addClip(part, title: title) } ?? nil
+    }
+
+    func editClip(_ id: UUID, title: String, tags: [String], colors: [String: TagColor]) -> Bool {
+        selectedMutation { try $0.editClip(id, title: title, tags: tags, colors: colors) } == true
+    }
+
+    func deleteClips(_ ids: Set<UUID>) -> Bool {
+        selectedMutation { try $0.deleteClips(ids) } == true
+    }
+
+    func mergeClips(_ ids: Set<UUID>) -> UUID? {
+        selectedMutation { try $0.mergeClips(ids) } ?? nil
     }
 
     var syncSnapshot: NoteLibrary { library }
@@ -226,7 +257,7 @@ import OSLog
             let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
             guard size <= WebCapture.maxBytes else { throw WebCapture.ImportError.tooLarge }
             let capture = try WebCapture.decode(Data(contentsOf: url))
-            let id = change { $0.add(capture.part, title: capture.title) } ?? nil
+            let id = addClip(capture.part, title: capture.title)
             if capture.truncated == true, id != nil { error = LibraryIssue("error.capture.truncated") }
             return id
         } catch { self.error = LibraryIssue(error); return nil }

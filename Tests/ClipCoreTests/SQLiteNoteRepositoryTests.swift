@@ -75,6 +75,63 @@ final class SQLiteNoteRepositoryTests: XCTestCase {
         XCTAssertTrue(try db.page(query: "not found", filter: .all, after: nil, limit: 40).isEmpty)
     }
 
+    func testScopedMutationsPreserveOtherNotesColorsAndHistory() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("notes.json")
+        let notes = (0..<100).map { index in
+            Note(title: "Clip \(index)", createdAt: Date(timeIntervalSinceReferenceDate: Double(index)), tags: ["Keep"],
+                 parts: [.init(text: "Body \(index)", image: Data(repeating: UInt8(index), count: 4096))])
+        }
+        var original = NoteLibrary(notes: notes)
+        original.setColor(.purple, for: "Keep")
+        let account = SyncAccount(provider: "icloud", namespace: "test", accountID: "test")
+        try original.enrollSync(account: account, replaceLocalHistory: true)
+        try original.save(to: url)
+        let database = try SQLiteNoteRepository(legacyURL: url)
+        let before = try database.snapshot()
+        let edit = try database.editClip(notes[3].id, title: "Edited", tags: ["New"], colors: ["New": .blue])
+        XCTAssertTrue(edit.value && edit.changed)
+        XCTAssertEqual(try database.note(notes[3].id)?.parts, notes[3].parts)
+        XCTAssertFalse(try database.editClip(notes[3].id, title: "Edited", tags: ["New"], colors: ["New": .blue]).changed)
+        let absent = try database.editClip(UUID(), title: "Absent", tags: [], colors: ["Keep": .blue])
+        XCTAssertFalse(absent.value)
+        XCTAssertFalse(absent.changed)
+        let merged = try XCTUnwrap(database.mergeClips([notes[1].id, notes[2].id]).value)
+        XCTAssertEqual(try database.note(merged)?.parts, notes[1].parts + notes[2].parts)
+        XCTAssertEqual(try database.note(notes[1].id), notes[1])
+        let added = try XCTUnwrap(database.addClip(.init(text: "Added")).value)
+        XCTAssertTrue(try database.deleteClips([notes[4].id]).changed)
+        XCTAssertFalse(try database.deleteClips([notes[4].id]).changed)
+        let after = try database.snapshot()
+        XCTAssertEqual(after.notes.count, 101)
+        XCTAssertEqual(after.syncColors["keep"], .purple)
+        XCTAssertEqual(after.syncColors["new"], .blue)
+        XCTAssertEqual(after.syncEnrollment, before.syncEnrollment)
+        for note in notes where note.id != notes[3].id && note.id != notes[4].id {
+            XCTAssertEqual(try database.note(note.id), note)
+        }
+        let journal = try XCTUnwrap(after.syncJournal)
+        let old = try XCTUnwrap(before.syncJournal)
+        for (id, revision) in old.revisions { XCTAssertEqual(journal.revisions[id], revision) }
+        XCTAssertEqual(journal.revisions.count, old.revisions.count + 5)
+        XCTAssertEqual(journal.heads(for: .note(notes[4].id)).first?.value, .deleted)
+        XCTAssertEqual(journal.heads(for: .note(added)).first?.value, try database.note(added).map(SyncValue.note))
+
+        let key = SyncKey.note(notes[5].id)
+        let parent = try XCTUnwrap(journal.heads(for: key).first)
+        var changed = notes[5]; changed.title = "Remote"
+        try database.modify { library in
+            try library.ingestSyncRevisions([
+                SyncRevision(key: key, parents: [parent.id], value: .note(changed)),
+                SyncRevision(key: key, parents: [parent.id], value: .deleted)
+            ])
+        }
+        let conflicted = try database.snapshot()
+        XCTAssertThrowsError(try database.deleteClips([notes[5].id, notes[6].id]))
+        XCTAssertEqual(try database.snapshot(), conflicted)
+    }
+
     func testStorageUsageSeparatesEmbeddedMediaFromDocuments() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

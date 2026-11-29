@@ -133,12 +133,7 @@ struct LibraryView: View {
         }
         .sheet(item: $editing) { note in
             EditClipView(note: note, store: store, parentSize: sheetParentSize) { title, tags, colors in
-                let saved: Bool? = store.change { library in
-                    library.update(note.id, title: title, tags: tags)
-                    for (tag, color) in colors { library.setColor(color, for: tag) }
-                    return true
-                }
-                return saved == true
+                return store.editClip(note.id, title: title, tags: tags, colors: colors)
             }
         }
         .onChange(of: tags, initial: true) { _, available in
@@ -160,7 +155,7 @@ struct LibraryView: View {
         .alert("ioant-Clip", isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) { Button("common.ok") { store.error = nil } } message: { if let issue = store.error { Text(LocalizedStringKey(issue.key)); if let detail = issue.detail { Text(verbatim: detail) } } }
     }
     private func delete(_ ids: Set<UUID>) {
-        guard store.change({ $0.delete(ids) }) != nil else { return }
+        guard store.deleteClips(ids) else { return }
         if let selected, ids.contains(selected) {
             self.selected = nil
             compactColumn = .sidebar
@@ -169,7 +164,7 @@ struct LibraryView: View {
     }
 
     private func merge(_ ids: Set<UUID>) {
-        guard let id = store.change({ $0.merge(ids) }) ?? nil else { return }
+        guard let id = store.mergeClips(ids) else { return }
         selected = id
         compactColumn = .detail
         selecting = false
@@ -200,7 +195,7 @@ struct LibraryView: View {
 
     func paste() {
         guard let part = Clipboard.read(), !part.isEmpty else { store.error = LibraryIssue("error.clipboard.empty"); return }
-        if let id = store.change({ $0.add(part) }) ?? nil { selected = id; compactColumn = .detail; tagFilter = .all; query = "" }
+        if let id = store.addClip(part) { selected = id; compactColumn = .detail; tagFilter = .all; query = "" }
     }
 }
 
