@@ -43,7 +43,7 @@ struct ClipDetailView: View {
                                             Task { _ = await store.appendTag(tag, to: note.id) }
                                         } label: {
                                             Label(tag, systemImage: "plus").font(.caption)
-                                        }.buttonStyle(.bordered).disabled(store.metadataEditBusy)
+                                        }.buttonStyle(.bordered).disabled(store.libraryWriteBusy)
                                     }
                                 }
                             }
@@ -67,8 +67,8 @@ struct ClipDetailView: View {
                 }.toolbar {
                     ToolbarItemGroup {
                         ClipExportMenu(note: note)
-                        Button { editing = note } label: { Label("reader.edit", systemImage: "tag") }
-                        Button(role: .destructive) { requestDelete(note.id) } label: { Label("common.delete", systemImage: "trash") }
+                        Button { editing = note } label: { Label("reader.edit", systemImage: "tag") }.disabled(store.libraryWriteBusy)
+                        Button(role: .destructive) { requestDelete(note.id) } label: { Label("common.delete", systemImage: "trash") }.disabled(store.libraryWriteBusy)
                     }
                 }
             } else if loadingNote {

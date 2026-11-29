@@ -144,9 +144,9 @@ struct LibraryView: View {
                             titleVisibility: .visible, presenting: confirmation) { action in
             switch action {
             case .delete(let ids):
-                Button("common.delete", role: .destructive) { delete(ids) }
+                Button("common.delete", role: .destructive) { Task { await delete(ids) } }.disabled(store.libraryWriteBusy)
             case .merge(let ids):
-                Button("library.merge") { merge(ids) }
+                Button("library.merge") { Task { await merge(ids) } }.disabled(store.libraryWriteBusy)
             }
             Button("common.cancel", role: .cancel) { confirmation = nil }
         } message: { action in
@@ -154,8 +154,8 @@ struct LibraryView: View {
         }
         .alert("ioant-Clip", isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) { Button("common.ok") { store.error = nil } } message: { if let issue = store.error { Text(LocalizedStringKey(issue.key)); if let detail = issue.detail { Text(verbatim: detail) } } }
     }
-    private func delete(_ ids: Set<UUID>) {
-        guard store.deleteClips(ids) else { return }
+    private func delete(_ ids: Set<UUID>) async {
+        guard await store.deleteClips(ids) else { return }
         if let selected, ids.contains(selected) {
             self.selected = nil
             compactColumn = .sidebar
@@ -163,12 +163,16 @@ struct LibraryView: View {
         checked.subtract(ids)
     }
 
-    private func merge(_ ids: Set<UUID>) {
-        guard let id = store.mergeClips(ids) else { return }
-        selected = id
-        compactColumn = .detail
+    private func merge(_ ids: Set<UUID>) async {
+        let previousSelection = selected
+        guard let id = await store.mergeClips(ids) else { return }
+        // Do not steal focus if a new capture selected another note.
+        if selected == previousSelection {
+            selected = id
+            compactColumn = .detail
+        }
         selecting = false
-        checked.removeAll()
+        checked.subtract(ids)
     }
 
     private var screenshotAction: ((ScreenScreenshot.Mode) -> Void)? {

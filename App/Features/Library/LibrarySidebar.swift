@@ -165,7 +165,9 @@ struct LibrarySidebar: View {
                 Text("library.count \(total)")
             }
             Spacer(minLength: 0)
-            if selecting {
+            if store.libraryWriteBusy {
+                ProgressView().controlSize(.small)
+            } else if selecting {
                 LibrarySelectionBar(count: checked.count, merge: {
                     requestConfirmation(.merge(checked))
                 }, delete: {
@@ -194,6 +196,7 @@ struct LibrarySidebar: View {
 
     private func open(_ note: SQLiteNoteRepository.Row) {
         if selecting {
+            guard !store.libraryWriteBusy else { return }
             if checked.contains(note.id) { checked.remove(note.id) } else { checked.insert(note.id) }
         } else {
             selected = note.id

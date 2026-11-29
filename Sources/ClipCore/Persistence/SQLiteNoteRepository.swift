@@ -357,7 +357,12 @@ public final class SQLiteNoteRepository {
     }
 
     public func mergeClips(_ ids: Set<UUID>) throws -> MutationResult<UUID?> {
-        try modifySelection(ids: ids) { $0.merge(ids) }
+        try modifySelection(ids: ids) { library in
+            // Do not create a partial merge when one of the confirmed sources
+            // was removed by a concurrent device before this write starts.
+            guard ids.count >= 2, Set(library.notes.map(\.id)) == ids else { return nil }
+            return library.merge(ids)
+        }
     }
 
     public struct Metadata: Equatable, Sendable {

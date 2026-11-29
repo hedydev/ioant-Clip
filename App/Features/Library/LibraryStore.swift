@@ -11,7 +11,7 @@ import OSLog
     @Published private(set) var syncConflictCount = 0
     var hasConflicts: Bool { syncConflictCount > 0 }
     @Published var error: LibraryIssue?
-    @Published private(set) var metadataEditBusy = false
+    @Published private(set) var libraryWriteBusy = false
     private var colors: [String: TagColor] = [:]
     private var repository: SQLiteNoteRepository?
     let url: URL
@@ -140,10 +140,11 @@ import OSLog
     /// Each detached worker owns its connection; SQLite serializes transactions
     /// against the capture and sync writers. Refresh the latest metadata only
     /// after commit on the main actor, never publish an older worker snapshot.
-    private func metadataMutation(_ operation: @escaping @Sendable (SQLiteNoteRepository) throws -> SQLiteNoteRepository.MutationResult<Bool>) async -> Bool {
-        guard repository != nil, !metadataEditBusy else { return false }
-        metadataEditBusy = true
-        defer { metadataEditBusy = false }
+    private func backgroundMutation<Value: Sendable>(_ operation: @escaping @Sendable (SQLiteNoteRepository) throws -> SQLiteNoteRepository.MutationResult<Value>) async -> Value? {
+        guard repository != nil else { error = LibraryIssue(SyncSessionError.persistenceFailed); return nil }
+        guard !libraryWriteBusy else { error = LibraryIssue("error.library.busy"); return nil }
+        libraryWriteBusy = true
+        defer { libraryWriteBusy = false }
         do {
             let libraryURL = url
             let result = try await Task.detached(priority: .userInitiated) {
@@ -158,21 +159,24 @@ import OSLog
                     self.error = LibraryIssue(error)
                 }
             }
-            if !result.0 { error = LibraryIssue("error.editor.stale") }
             return result.0
-        } catch { self.error = LibraryIssue(error); return false }
+        } catch { self.error = LibraryIssue(error); return nil }
     }
 
     func editClip(_ id: UUID, title: String, tags: [String], colors: [String: TagColor], marker: ClipMarker?, expected: SQLiteNoteRepository.EditBaseline) async -> Bool {
-        await metadataMutation { try $0.editClip(id, title: title, tags: tags, colors: colors, marker: marker, updateMarker: true, expected: expected) }
+        let result = await backgroundMutation { try $0.editClip(id, title: title, tags: tags, colors: colors, marker: marker, updateMarker: true, expected: expected) }
+        if result == false { error = LibraryIssue("error.editor.stale") }
+        return result == true
     }
 
     func appendTag(_ tag: String, to id: UUID) async -> Bool {
-        await metadataMutation { try $0.appendTag(tag, to: id) }
+        let result = await backgroundMutation { try $0.appendTag(tag, to: id) }
+        if result == false { error = LibraryIssue("error.editor.stale") }
+        return result == true
     }
 
-    func deleteClips(_ ids: Set<UUID>) -> Bool {
-        selectedMutation { try $0.deleteClips(ids) } == true
+    func deleteClips(_ ids: Set<UUID>) async -> Bool {
+        await backgroundMutation { try $0.deleteClips(ids) } == true
     }
 
     func insertParts(from source: UUID, into target: UUID, at position: Int, expected: [NotePart]) -> Bool {
@@ -185,8 +189,10 @@ import OSLog
         selectedMutation { try $0.removePart(from: target, at: position, expected: expected) } == true
     }
 
-    func mergeClips(_ ids: Set<UUID>) -> UUID? {
-        selectedMutation { try $0.mergeClips(ids) } ?? nil
+    func mergeClips(_ ids: Set<UUID>) async -> UUID? {
+        let result: UUID?? = await backgroundMutation { try $0.mergeClips(ids) }
+        if case .some(.none) = result { error = LibraryIssue("error.library.mergeChanged") }
+        return result ?? nil
     }
 
     var syncSnapshot: NoteLibrary { library }

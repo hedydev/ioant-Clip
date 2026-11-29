@@ -37,6 +37,29 @@ final class ReaderEditingTests: XCTestCase {
         XCTAssertEqual(try first.note(note.id)?.title, "New")
     }
 
+    func testMergeRejectsMissingSourceWithoutPartialCopy() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("notes.json")
+        let a = Note(title: "A", parts: [.init(text: "A")])
+        let b = Note(title: "B", parts: [.init(text: "B")])
+        let c = Note(title: "C", parts: [.init(text: "C")])
+        try NoteLibrary(notes: [a,b,c]).save(to: url)
+        let writer = try SQLiteNoteRepository(legacyURL: url)
+        let other = try SQLiteNoteRepository(legacyURL: url)
+        XCTAssertTrue(try other.deleteClips([c.id]).changed)
+        let before = try writer.snapshot()
+        let missing = try writer.mergeClips([a.id,b.id,c.id])
+        XCTAssertNil(missing.value)
+        XCTAssertFalse(missing.changed)
+        XCTAssertEqual(try writer.snapshot(), before)
+        let merged = try XCTUnwrap(writer.mergeClips([a.id,b.id]).value)
+        XCTAssertEqual(try other.note(merged)?.parts.count, 2)
+        XCTAssertEqual(try other.note(a.id), a)
+        XCTAssertEqual(try other.note(b.id), b)
+        XCTAssertEqual(try other.count(), 3)
+    }
+
     func testRestoredArchivedLinks() {
         let html = "<a data-source-href='/docs?a=1&amp;b=2'>Docs</a><a href='javascript:alert(1)'>Bad</a><!-- <a data-source-href='/hidden'> -->"
         let rendered = Note.document(for: NotePart(html: html, sourceURL: "https://example.com/page"))
