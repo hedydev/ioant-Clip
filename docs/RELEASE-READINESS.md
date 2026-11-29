@@ -21,3 +21,7 @@ Mac toolbar action and Command-Shift-S open Apple's system picker for one displa
 
 ### Region screenshot
 Choose a display with the system picker, then drag on a frozen preview and confirm Save. Source-pixel mapping clamps and handles reversed drags. No live overlay capture; cancel discards the in-memory image. Existing screenshot bounds apply to the selected display. Region crop and screenshot are separate choices in the toolbar menu. Recording remains out of scope.
+
+## Screenshot corrective stage — reported live failure
+
+Owner reported the previous screen sharing picker only showed Share and region screenshot was not available in actual use. Replace that flow in the daily Mac development build with explicit visible region/window/main-display actions, invoking the OS screenshot tool with interactive selection/window modes and private temporary PNG output. Request screen capture permission only on the explicit action; hide Clip during capture, restore afterward, validate dimensions and size, then persist through existing library mutation. Escape with no output and no error creates no clip. No automatic capture, clipboard mutation or global shortcut. Region directly drags on the desktop; no frozen preview modal. App Sandbox distribution behavior is not yet verified, so this adapter is not an App Store acceptance claim. Actual on-screen capture and cancellation still require user/device verification; compilation cannot close the reported issue.

@@ -30,6 +30,13 @@ final class ScreenScreenshotTests: XCTestCase {
         XCTAssertNil(ScreenScreenshot.cropRect(start: .zero, end: CGPoint(x: 5, y: 5), preview: .zero, width: 2000, height: 1200))
     }
 
+    func testNativeScreenshotModesAreExplicit() {
+        XCTAssertEqual(ScreenScreenshot.Mode.region.arguments, ["-i", "-s", "-x", "-t", "png"])
+        XCTAssertEqual(ScreenScreenshot.Mode.window.arguments, ["-i", "-w", "-x", "-t", "png"])
+        XCTAssertEqual(ScreenScreenshot.Mode.full.arguments, ["-m", "-x", "-t", "png"])
+        XCTAssertTrue(ScreenScreenshot.Mode.allCases.allSatisfy { !$0.arguments.contains("-c") })
+    }
+
     func testBoundsAndInvalidInput() throws {
         XCTAssertNoThrow(try ScreenScreenshot.validateDimensions(width: 5120, height: 2880))
         XCTAssertThrowsError(try ScreenScreenshot.validateDimensions(width: 0, height: 10))

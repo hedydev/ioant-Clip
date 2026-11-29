@@ -5,6 +5,18 @@ import CoreGraphics
 
 /// Bounded screenshot payloads use the existing image-note format and sync path.
 public enum ScreenScreenshot {
+    public enum Mode: String, CaseIterable, Sendable {
+        case region, window, full
+
+        /// Apple's native interactive modes; full captures the main display.
+        public var arguments: [String] {
+            switch self {
+            case .region: return ["-i", "-s", "-x", "-t", "png"]
+            case .window: return ["-i", "-w", "-x", "-t", "png"]
+            case .full: return ["-m", "-x", "-t", "png"]
+            }
+        }
+    }
     public static let maxBytes = 16 * 1024 * 1024
     public static let maxPixels = 24_000_000
     public enum Failure: Error, Equatable {

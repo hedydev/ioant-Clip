@@ -1,124 +1,100 @@
 #if os(macOS)
 import AppKit
 import Combine
+import CoreGraphics
 import ImageIO
-import ScreenCaptureKit
-import UniformTypeIdentifiers
 
-struct ScreenshotDraft: Identifiable {
-    let id = UUID()
-    let image: CGImage
-}
-
-/// One user-initiated system picker across all Clip windows. No polling or background capture.
-@MainActor final class ScreenCaptureController: NSObject, ObservableObject, SCContentSharingPickerObserver {
+/// A user-initiated native screenshot, not a screen-sharing session.
+/// Development builds use Apple's built-in screenshot executable; sandbox
+/// distribution must separately validate this adapter and permission behavior.
+@MainActor final class ScreenCaptureController: ObservableObject {
     static let shared = ScreenCaptureController()
     @Published private(set) var isBusy = false
-    private enum Phase { case idle, choosing, capturing, cropping }
-    private var phase = Phase.idle
-    @Published private(set) var draft: ScreenshotDraft?
-    private var wantsRegion = false
-    private var completion: ((Result<NotePart, Error>?) -> Void)?
 
-    func start(region: Bool = false, completion: @escaping (Result<NotePart, Error>?) -> Void) {
-        guard phase == .idle else { return }
-        wantsRegion = region
-        self.completion = completion
-        phase = .choosing
+    func start(mode: ScreenScreenshot.Mode, completion: @escaping (Result<NotePart, Error>?) -> Void) {
+        guard !isBusy else { return }
         isBusy = true
-        let picker = SCContentSharingPicker.shared
-        var configuration = SCContentSharingPickerConfiguration()
-        configuration.allowedPickerModes = region ? [.singleDisplay] : [.singleDisplay, .singleWindow]
-        picker.defaultConfiguration = configuration
-        picker.add(self)
-        picker.isActive = true
-        picker.present()
-    }
-
-    nonisolated func contentSharingPicker(_ picker: SCContentSharingPicker, didCancelFor stream: SCStream?) {
-        Task { @MainActor in
-            guard self.phase == .choosing else { return }
-            self.finish(nil)
+        // Request only after the user explicitly chooses a screenshot action.
+        guard CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() else {
+            isBusy = false
+            completion(.failure(CaptureError.permission))
+            return
         }
-    }
-
-    nonisolated func contentSharingPickerStartDidFailWithError(_ error: Error) {
-        Task { @MainActor in
-            guard self.phase == .choosing else { return }
-            self.finish(.failure(error))
-        }
-    }
-
-    nonisolated func contentSharingPicker(_ picker: SCContentSharingPicker, didUpdateWith filter: SCContentFilter, for stream: SCStream?) {
-        Task { @MainActor in
-            guard self.phase == .choosing else { return }
-            self.phase = .capturing
-            do {
-                let configuration = SCStreamConfiguration()
-                let scale = CGFloat(filter.pointPixelScale)
-                configuration.width = Int((filter.contentRect.width * scale).rounded(.up))
-                configuration.height = Int((filter.contentRect.height * scale).rounded(.up))
-                try ScreenScreenshot.validateDimensions(width: configuration.width, height: configuration.height)
-                configuration.showsCursor = false
-                let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration)
-                if self.wantsRegion {
-                    picker.remove(self)
-                    picker.isActive = false
-                    self.phase = .cropping
-                    self.draft = ScreenshotDraft(image: image)
-                } else {
-                    self.finish(.success(try await Self.encode(image, region: false)))
-                }
-            } catch {
-                self.finish(.failure(error))
-            }
-        }
-    }
-
-    func cancelRegion() {
-        guard phase == .cropping else { return }
-        finish(nil)
-    }
-
-    func saveRegion(_ rect: CGRect) {
-        guard phase == .cropping, let image = draft?.image else { return }
-        phase = .capturing
-        draft = nil
+        let wasHidden = NSApp.isHidden
+        if !wasHidden { NSApp.hide(nil) }
         Task {
-            do {
-                guard let cropped = image.cropping(to: rect) else { throw ScreenScreenshot.Failure.invalidImage }
-                finish(.success(try await Self.encode(cropped, region: true)))
-            } catch {
-                finish(.failure(error))
+            // Allow the window server to finish hiding Clip before capture.
+            try? await Task.sleep(for: .milliseconds(350))
+            let result = await Task.detached(priority: .userInitiated) {
+                Result { try Self.capture(mode) }
+            }.value
+            if !wasHidden {
+                NSApp.unhide(nil)
+                NSApp.activate(ignoringOtherApps: true)
+            }
+            isBusy = false
+            switch result {
+            case .success(let part): completion(part.map { .success($0) })
+            case .failure(let error): completion(.failure(error))
             }
         }
     }
 
-    private static func encode(_ image: CGImage, region: Bool) async throws -> NotePart {
-        try await Task.detached(priority: .userInitiated) {
-            try ScreenScreenshot.validateDimensions(width: image.width, height: image.height)
-            let data = NSMutableData()
-            guard let destination = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil) else {
-                throw ScreenScreenshot.Failure.invalidImage
+    private enum CaptureError: LocalizedError {
+        case permission, noOutput, process(Int32, String)
+        var errorDescription: String? {
+            switch self {
+            case .permission: return "Screen capture permission not granted."
+            case .noOutput: return "Screenshot did not create an image."
+            case .process(let code, let message): return "Screenshot exited with status \(code): \(message)"
             }
-            CGImageDestinationAddImage(destination, image, nil)
-            guard CGImageDestinationFinalize(destination) else { throw ScreenScreenshot.Failure.invalidImage }
-            return try ScreenScreenshot.part(png: data as Data, region: region)
-        }.value
+        }
     }
 
-    private func finish(_ result: Result<NotePart, Error>?) {
-        let picker = SCContentSharingPicker.shared
-        if picker.isActive {
-            picker.remove(self)
-            picker.isActive = false
+    private nonisolated static func capture(_ mode: ScreenScreenshot.Mode) throws -> NotePart? {
+        let fm = FileManager.default
+        let directory = fm.temporaryDirectory.appendingPathComponent("ClipScreenshot-" + UUID().uuidString, isDirectory: true)
+        try fm.createDirectory(at: directory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        defer { try? fm.removeItem(at: directory) }
+        let output = directory.appendingPathComponent("capture.png")
+        let diagnostic = directory.appendingPathComponent("stderr")
+        guard fm.createFile(atPath: diagnostic.path, contents: nil, attributes: [.posixPermissions: 0o600]) else {
+            throw CaptureError.noOutput
         }
-        draft = nil
-        let callback = completion
-        completion = nil
-        phase = .idle
-        isBusy = false
-        callback?(result)
+        let log = try FileHandle(forWritingTo: diagnostic)
+        defer { try? log.close() }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        process.arguments = mode.arguments + [output.path]
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = log
+        try process.run()
+        process.waitUntilExit()
+        try log.close()
+        let reader = try FileHandle(forReadingFrom: diagnostic)
+        defer { try? reader.close() }
+        let message = String(decoding: try reader.read(upToCount: 2048) ?? Data(), as: UTF8.self)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if !fm.fileExists(atPath: output.path) {
+            // Escape leaves no output; do not confuse a reported process error with cancellation.
+            if mode != .full, process.terminationReason == .exit,
+               [Int32(0), Int32(1)].contains(process.terminationStatus), message.isEmpty { return nil }
+            throw CaptureError.process(process.terminationStatus, message)
+        }
+        guard process.terminationReason == .exit, process.terminationStatus == 0 else {
+            throw CaptureError.process(process.terminationStatus, message)
+        }
+        let size = try output.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+        guard size > 0 else { throw CaptureError.noOutput }
+        guard size <= ScreenScreenshot.maxBytes else { throw ScreenScreenshot.Failure.tooLarge }
+        guard let source = CGImageSourceCreateWithURL(output as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
+              let info = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = (info[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue,
+              let height = (info[kCGImagePropertyPixelHeight] as? NSNumber)?.intValue else {
+            throw ScreenScreenshot.Failure.invalidImage
+        }
+        try ScreenScreenshot.validateDimensions(width: width, height: height)
+        return try ScreenScreenshot.part(png: Data(contentsOf: output), region: mode == .region)
     }
 }
 #endif

@@ -17,8 +17,7 @@ struct LibrarySidebar: View {
     @Binding var tagFilter: TagFilter
     let visibleTags: [String]
     let editVisibleTags: () -> Void
-    let screenshot: (() -> Void)?
-    let screenshotRegion: (() -> Void)?
+    let screenshot: ((ScreenScreenshot.Mode) -> Void)?
     let screenshotBusy: Bool
     private var compact: Bool {
         #if os(iOS)
@@ -94,6 +93,10 @@ struct LibrarySidebar: View {
             LibraryFilters(store: store, selection: tagFilter, visibleTags: visibleTags, compact: compact,
                            select: applyFilter, edit: editVisibleTags)
             Divider()
+            if let screenshot {
+                screenshotActions(screenshot)
+                Divider()
+            }
             collectionHeader
             List {
                 if rows.isEmpty && loadedRequest != request {
@@ -130,24 +133,6 @@ struct LibrarySidebar: View {
         #endif
         .toolbar {
             ToolbarItemGroup {
-                if let screenshot, let screenshotRegion {
-                    Menu {
-                        Button(action: screenshot) {
-                            Label("library.screenshot", systemImage: "camera.viewfinder")
-                        }
-                        .keyboardShortcut("s", modifiers: [.command, .shift])
-                        Button(action: screenshotRegion) {
-                            Label("library.screenshot.region", systemImage: "crop")
-                        }
-                        .keyboardShortcut("s", modifiers: [.command, .shift, .option])
-                    } label: {
-                        Label("library.screenshot", systemImage: "camera.viewfinder")
-                            .foregroundStyle(theme.action)
-                    }
-                    .disabled(screenshotBusy)
-                    .help("library.screenshot")
-                    .accessibilityIdentifier("clip-screenshot")
-                }
                 CloudStorageToolbarButton { storageSettings = true }
                 Button { appSettings = true } label: {
                     Label("settings.title", systemImage: "gearshape")
@@ -159,6 +144,35 @@ struct LibrarySidebar: View {
         #if os(macOS)
         .navigationSplitViewColumnWidth(min: 240, ideal: 300, max: 420)
         #endif
+    }
+
+    private func screenshotActions(_ action: @escaping (ScreenScreenshot.Mode) -> Void) -> some View {
+        HStack(spacing: LayoutMetrics.small) {
+            screenshotButton("library.screenshot.region", icon: "crop", mode: .region, action: action)
+                .keyboardShortcut("s", modifiers: [.command, .shift])
+            screenshotButton("library.screenshot.window", icon: "macwindow", mode: .window, action: action)
+                .keyboardShortcut("s", modifiers: [.command, .shift, .option])
+            screenshotButton("library.screenshot.full", icon: "display", mode: .full, action: action)
+        }
+        .disabled(screenshotBusy)
+        .padding(.horizontal, LayoutMetrics.small)
+        .padding(.vertical, LayoutMetrics.small)
+    }
+
+    private func screenshotButton(_ title: String, icon: String, mode: ScreenScreenshot.Mode,
+                                  action: @escaping (ScreenScreenshot.Mode) -> Void) -> some View {
+        Button { action(mode) } label: {
+            VStack(spacing: 4) {
+                Image(systemName: icon).font(.body)
+                Text(LocalizedStringKey(title)).font(.caption).lineLimit(2).multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.bordered)
+        .help(Text(LocalizedStringKey(title)))
+        .accessibilityIdentifier("clip-screenshot-" + mode.rawValue)
     }
 
     private var collectionHeader: some View {
