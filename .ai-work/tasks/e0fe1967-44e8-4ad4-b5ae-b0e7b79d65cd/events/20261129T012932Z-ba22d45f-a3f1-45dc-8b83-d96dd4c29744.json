@@ -1,0 +1,28 @@
+{
+  "schema_version": 2,
+  "event_id": "ba22d45f-a3f1-45dc-8b83-d96dd4c29744",
+  "task_id": "e0fe1967-44e8-4ad4-b5ae-b0e7b79d65cd",
+  "event_type": "validation_recorded",
+  "occurred_at": "2026-11-29T01:29:32Z",
+  "actor": {
+    "actor_type": "ai",
+    "ai_name": "ChatGPT",
+    "ai_session_id": "b489b0e3-66bc-43c2-8dba-186df15a74bf"
+  },
+  "ledger_branch": "main",
+  "development_branch": "main",
+  "observed_commit": "18ec53dc17484ab11c80f4158d95184e866a3eb6",
+  "message": "Isolated Swift 6.2.1 Linux test harness passed 2/2. Apple builds and integration unverified; MCP session terminated.",
+  "changes": {
+    "next_action": {
+      "to": "Resume prior operation; run Mac and iOS validation when MCP restored"
+    }
+  },
+  "evidence": [
+    {
+      "kind": "unit",
+      "summary": "Isolated Linux XCTest 2/2, no failures; no Apple or live library access"
+    }
+  ],
+  "supersedes_event_id": null
+}
