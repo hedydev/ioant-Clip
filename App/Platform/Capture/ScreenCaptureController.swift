@@ -48,7 +48,7 @@ import ImageIO
             guard let result else { return }
             switch result {
             case .success(let part):
-                isSaving = true
+                self.isSaving = true
                 let title = language.localized(mode.titleKey)
                 Task {
                     defer { self.isSaving = false }
