@@ -2,9 +2,10 @@ import Foundation
 
 /// V2 persistence envelope. Repeated HTML and binary image bytes have one
 /// identity even when referenced by different clips or metadata revisions.
-/// Embedded data URLs remain part of the exact HTML at this stage.
+/// Large canonical base64 media can be shared across different HTML documents.
 public struct StoredClipPart: Codable, Equatable, Sendable {
     public let html: ClipAssetReference?
+    public let htmlSegments: ClipHTMLSegments?
     public let text: ClipAssetReference
     public let image: ClipAssetReference?
     public let imageMIME: String?
@@ -24,7 +25,13 @@ public struct StoredClipPart: Codable, Equatable, Sendable {
             mediaFile = asset
         } else { mediaFile = nil }
         mediaIdentity = part.mediaFile?.id
-        html = try part.html.map { try store.put(Data($0.utf8)) }
+        if let original = part.html, let split = try ClipHTMLSegments.extract(original, store: store) {
+            html = nil
+            htmlSegments = split
+        } else {
+            html = try part.html.map { try store.put(Data($0.utf8)) }
+            htmlSegments = nil
+        }
         text = try store.put(Data(part.text.utf8))
         image = try part.image.map { try store.put($0) }
         imageMIME = part.imageMIME
@@ -33,7 +40,7 @@ public struct StoredClipPart: Codable, Equatable, Sendable {
     }
 
     public var assets: Set<ClipAssetReference> {
-        Set([html, text, image, mediaFile].compactMap { $0 })
+        Set([html, text, image, mediaFile].compactMap { $0 }).union(htmlSegments?.assets ?? [])
     }
 
     /// Resolve inline content without replacing any original HTML or image.
@@ -53,7 +60,9 @@ public struct StoredClipPart: Codable, Equatable, Sendable {
             }
             return value
         }
-        return NotePart(html: try html.map(string), text: try string(text),
+        guard html == nil || htmlSegments == nil else { throw ClipAssetStore.Failure.corruptAsset }
+        let originalHTML = try htmlSegments?.restore(store: store) ?? html.map(string)
+        return NotePart(html: originalHTML, text: try string(text),
                         image: try image.map { try store.data(for: $0) }, imageMIME: imageMIME,
                         sourceURL: sourceURL, captureMode: captureMode, mediaFile: movie)
     }

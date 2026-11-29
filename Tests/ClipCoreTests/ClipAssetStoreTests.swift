@@ -40,6 +40,45 @@ final class ClipAssetStoreTests: XCTestCase {
         XCTAssertThrowsError(try store.file(for: .init(sha256: "../" + String(repeating: "a", count: 61), byteCount: 3)))
     }
 
+    func testLargeEmbeddedMediaDeduplicatesAcrossDifferentDocuments() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at:root) }
+        let db = try ClipLocalRepository(root:root)
+        let binary = Data(repeating:51,count:1_000_000)
+        let url = "data:image/png;base64," + binary.base64EncodedString()
+        let a = Note(title:"A",parts:[.init(html:"<p>甲🌏</p><img src='\" + url + "'>",text:"甲")])
+        let b = Note(title:"B",parts:[.init(html:"<div>乙</div><img src='\" + url + "'><img src='\" + url + "'>",text:"乙")])
+        try db.insert(a)
+        try db.insert(b)
+        XCTAssertEqual(try db.note(a.id),a)
+        XCTAssertEqual(try db.note(b.id),b)
+        let first = try XCTUnwrap(db.record(a.id)?.parts.first)
+        let second = try XCTUnwrap(db.record(b.id)?.parts.first)
+        XCTAssertNotNil(first.htmlSegments)
+        XCTAssertNotNil(second.htmlSegments)
+        let shared = first.assets.intersection(second.assets)
+        XCTAssertEqual(shared.count,1)
+        XCTAssertEqual(shared.first?.byteCount,Int64(binary.count))
+        XCTAssertLessThan(try db.usage().referencedBytes,Int64(binary.count + 1024))
+        try db.delete([a.id])
+        XCTAssertEqual(try db.note(b.id),b)
+    }
+
+    func testSegmentsPreserveNoncanonicalAndSmallDataURLs() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at:root) }
+        let store = ClipAssetStore(root:root)
+        let data = Data(repeating:42,count:6000)
+        let good = "data:video/mp4;base64," + data.base64EncodedString()
+        let raw = "<p>data:image/png;base64,AB== data:image/svg+xml,%3Csvg%3E</p><video src='\" + good + "'></video>"
+        let part = NotePart(html:raw,text:"Unicode 🎵")
+        let envelope = try StoredClipPart(part:part,store:store)
+        XCTAssertNotNil(envelope.htmlSegments)
+        XCTAssertEqual(try envelope.inlinePart(store:store),part)
+        let tiny = NotePart(html:"<img src='data:image/png;base64,AQID'>")
+        XCTAssertNil(try StoredClipPart(part:tiny,store:store).htmlSegments)
+    }
+
     func testPartEnvelopeDeduplicatesAndPreservesOriginalBytes() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

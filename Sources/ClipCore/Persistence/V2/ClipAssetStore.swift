@@ -15,6 +15,12 @@ public struct ClipAssetStore: Sendable {
     public func put(_ data: Data, maxBytes: Int64 = Int64.max) throws -> ClipAssetReference {
         guard maxBytes >= 0, Int64(data.count) <= maxBytes else { throw Failure.tooLarge }
         let reference = ClipAssetReference(sha256: Self.hex(SHA256.hash(data: data)), byteCount: Int64(data.count))
+        // Repeated images and HTML segments should not rewrite a staging file.
+        let destination = try location(reference)
+        if FileManager.default.fileExists(atPath: destination.path) {
+            _ = try file(for: reference)
+            return reference
+        }
         return try stage { file in
             try Task.checkCancellation()
             try data.write(to: file)
