@@ -23,6 +23,11 @@ public struct SyncLimits: Sendable {
     public let payloadBytes: Int
     public let totalBytes: Int
     public static let review = SyncLimits(revisionCount: 4000, payloadBytes: 128 * 1024 * 1024, totalBytes: 256 * 1024 * 1024)
+    // Interim bounded budget for the daily iCloud library. A measured 92
+    // revisions exceed the review budget; never delete history to fit it.
+    // Large-history streaming and physical iOS memory acceptance remain needed.
+    public static let iCloud = SyncLimits(revisionCount: 4000, payloadBytes: 128 * 1024 * 1024, totalBytes: 384 * 1024 * 1024)
+    public static let iCloudCheckpointBytes = 512 * 1024 * 1024
     public init(revisionCount: Int, payloadBytes: Int, totalBytes: Int) {
         self.revisionCount = revisionCount; self.payloadBytes = payloadBytes; self.totalBytes = totalBytes
     }

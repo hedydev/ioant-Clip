@@ -9,15 +9,17 @@ import Foundation
         print("read_journal_seconds=\(start.duration(to: clock.now)) revision_count=\(local.revisions.count)")
         fflush(stdout)
         let simulatedRemote = Array(local.revisions.values)
-        start = clock.now
-        do {
-            // No network or write: model a fully synchronized remote graph
-            // using the identical, locally loaded revision set.
-            let result = try SyncCycle.prepare(local: local, remote: simulatedRemote, limits: .review)
-            print("simulated_no_change_prepare_seconds=\(start.duration(to: clock.now)) downloaded=\(result.downloaded) outgoing=\(result.plan.outgoing.count)")
-        } catch SyncSessionError.historyLimit {
-            print("simulated_no_change_prepare_seconds=\(start.duration(to: clock.now)) outcome=historyLimit")
+        // No network or write: compare the old review budget and actual
+        // iCloud budget using an identical locally loaded revision set.
+        for (name, limits) in [("review", SyncLimits.review), ("icloud", SyncLimits.iCloud)] {
+            start = clock.now
+            do {
+                let result = try SyncCycle.prepare(local: local, remote: simulatedRemote, limits: limits)
+                print("budget=\(name) max_bytes=\(limits.totalBytes) simulated_no_change_prepare_seconds=\(start.duration(to: clock.now)) downloaded=\(result.downloaded) outgoing=\(result.plan.outgoing.count)")
+            } catch SyncSessionError.historyLimit {
+                print("budget=\(name) max_bytes=\(limits.totalBytes) simulated_no_change_prepare_seconds=\(start.duration(to: clock.now)) outcome=historyLimit")
+            }
+            fflush(stdout)
         }
-        fflush(stdout)
     }
 }

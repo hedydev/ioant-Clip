@@ -56,6 +56,15 @@ private actor CycleTransport: RevisionTransport {
 }
 final class SyncCycleTests: XCTestCase {
     private let account = SyncAccount(provider:"fake",namespace:"test",accountID:"one")
+    func testICloudBudgetIsBoundedAndSeparateFromReviewBudget() {
+        XCTAssertEqual(SyncLimits.review.totalBytes, 256 * 1024 * 1024)
+        XCTAssertEqual(SyncLimits.iCloud.totalBytes, 384 * 1024 * 1024)
+        XCTAssertEqual(SyncLimits.iCloud.revisionCount, SyncLimits.review.revisionCount)
+        XCTAssertEqual(SyncLimits.iCloud.payloadBytes, SyncLimits.review.payloadBytes)
+        XCTAssertGreaterThan(SyncLimits.iCloud.totalBytes, 286_092_301)
+        XCTAssertGreaterThan(SyncLimits.iCloudCheckpointBytes, SyncLimits.iCloud.totalBytes)
+    }
+
     func testPreparationReusesIdenticalSizesWithoutRelaxingLimits() throws {
         let note = Note(title: "Large", parts: [.init(html: String(repeating: "A", count: 2_000_000))])
         let root = SyncRevision(key: .note(note.id), parents: [], value: .note(note))

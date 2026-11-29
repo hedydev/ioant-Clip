@@ -67,9 +67,9 @@ actor CloudKitRevisionTransport: RevisionTransport {
         }
         guard let url = checkpointURL, FileManager.default.fileExists(atPath: url.path) else { return nil }
         let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? Int.max
-        guard size <= 384 * 1024 * 1024 else { throw SyncSessionError.historyLimit }
+        guard size <= SyncLimits.iCloudCheckpointBytes else { throw SyncSessionError.historyLimit }
         let stored = try JSONDecoder().decode(RemoteRevisionCheckpoint.self, from: Data(contentsOf: url))
-        try stored.validate(account: expected, zone: zone.zoneID.zoneName)
+        try stored.validate(account: expected, zone: zone.zoneID.zoneName, limits: .iCloud)
         checkpoint = stored
         return stored
     }
@@ -77,7 +77,7 @@ actor CloudKitRevisionTransport: RevisionTransport {
         if let url = checkpointURL {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
             let data = try JSONEncoder().encode(next)
-            guard data.count <= 384 * 1024 * 1024 else { throw SyncSessionError.historyLimit }
+            guard data.count <= SyncLimits.iCloudCheckpointBytes else { throw SyncSessionError.historyLimit }
             try data.write(to: url, options: .atomic)
             try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
         }
@@ -117,7 +117,7 @@ actor CloudKitRevisionTransport: RevisionTransport {
         try Task.checkCancellation()
         let archive = try NSKeyedArchiver.archivedData(withRootObject: scanned.1, requiringSecureCoding: true)
         let next = RemoteRevisionCheckpoint(account: expected, zone: zone.zoneID.zoneName, cursor: archive, journal: scanned.0)
-        try next.validate(account: expected, zone: zone.zoneID.zoneName)
+        try next.validate(account: expected, zone: zone.zoneID.zoneName, limits: .iCloud)
         if next != prior { try persist(next) }
         lastRead = ReadMetrics(usedCursor: usedCursor, downloadedRecords: scanned.2, downloadedBytes: scanned.3)
         return Array(scanned.0.revisions.values)
@@ -128,7 +128,7 @@ actor CloudKitRevisionTransport: RevisionTransport {
         var receivedBytes = 0
         var downloaded = 0
         var pages = 0
-        let limits = SyncLimits.review
+        let limits = SyncLimits.iCloud
         while true {
             try await require(expected)
             let page = try await database.recordZoneChanges(inZoneWith: zone.zoneID, since: token, desiredKeys: ["payload", "sha256"], resultsLimit: 100)
@@ -166,7 +166,7 @@ actor CloudKitRevisionTransport: RevisionTransport {
     }
     func upload(_ revisions: [SyncRevision], expected: SyncAccount) async throws {
         guard !revisions.isEmpty else { return }
-        try SyncLimits.review.validate(revisions)
+        try SyncLimits.iCloud.validate(revisions)
         try Task.checkCancellation()
         try await require(expected)
         do { _ = try await database.recordZone(for: zone.zoneID) }

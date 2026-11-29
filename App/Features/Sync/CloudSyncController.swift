@@ -83,7 +83,7 @@ import SwiftUI
         phase = .syncing
         do {
             let transport = self.transport
-            let result = try await cycle.run(library: store, transport: transport, expected: enrollment.account)
+            let result = try await cycle.run(library: store, transport: transport, expected: enrollment.account, limits: .iCloud)
             try await preferences?.sync(configuration: config, account: enrollment.account, identity: transport, store: store)
             let completed = Date()
             schedule.succeeded(at: completed, confirmedRevisionCount: result.confirmedRevisionCount)
