@@ -3,6 +3,48 @@ import SQLite3
 @testable import ClipCore
 
 final class SQLiteNoteRepositoryTests: XCTestCase {
+    func testScopedRemoteProjectionMatchesFullProjection() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("notes.json")
+        let account = SyncAccount(provider: "icloud", namespace: "test", accountID: "scope")
+        let a = Note(title: "Edited", tags: ["Shared"], parts: [.init(text: "A")])
+        let b = Note(title: "Deleted", parts: [.init(text: "B")])
+        let untouched = Note(title: "Untouched", tags: ["Keep"], parts: [.init(html: String(repeating: "Z", count: 2_000_000))])
+        var initial = NoteLibrary(notes: [a,b,untouched])
+        initial.setColor(.blue, for: "Shared")
+        initial.setColor(.purple, for: "Keep")
+        try initial.enrollSync(account: account, replaceLocalHistory: true)
+        try initial.save(to: url)
+        let database = try SQLiteNoteRepository(legacyURL: url)
+        let before = try database.snapshot()
+        let journal = try XCTUnwrap(before.syncJournal)
+        let aRoot = try XCTUnwrap(journal.heads(for: .note(a.id)).first)
+        let bRoot = try XCTUnwrap(journal.heads(for: .note(b.id)).first)
+        let colorRoot = try XCTUnwrap(journal.heads(for: .tagColor("shared")).first)
+        var edited = a; edited.title = "Remote"
+        let c = Note(title: "New", parts: [.init(text: "C")])
+        let remote = Array(journal.revisions.values) + [
+            SyncRevision(key: aRoot.key, parents: [aRoot.id], value: .note(edited)),
+            SyncRevision(key: aRoot.key, parents: [aRoot.id], value: .deleted),
+            SyncRevision(key: bRoot.key, parents: [bRoot.id], value: .deleted),
+            SyncRevision(key: colorRoot.key, parents: [colorRoot.id], value: .tagColor(.gray)),
+            SyncRevision(key: .note(c.id), parents: [], value: .note(c))
+        ]
+        var expected = before
+        try expected.ingestSyncRevisions(remote)
+        let result = try SQLiteNoteRepository.prepareSync(legacyURL: url, remote: remote, account: account, limits: .review)
+        XCTAssertEqual(result.downloaded, 5)
+        XCTAssertEqual(try database.snapshot(), expected)
+        XCTAssertEqual(try database.note(untouched.id), untouched)
+        XCTAssertEqual(try database.metadata().conflictCount, 1)
+        XCTAssertNil(try database.note(b.id))
+        XCTAssertEqual(try database.colors()["keep"], .purple)
+        let retry = try SQLiteNoteRepository.prepareSync(legacyURL: url, remote: remote, account: account, limits: .review)
+        XCTAssertEqual(retry.downloaded, 0)
+        XCTAssertEqual(try database.snapshot(), expected)
+    }
+
     func testLegacyMigrationAndKeysetPagination() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

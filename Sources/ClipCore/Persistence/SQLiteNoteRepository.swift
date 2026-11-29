@@ -235,15 +235,32 @@ public final class SQLiteNoteRepository {
         guard prepared.downloaded > 0 else { return prepared }
 
         let writer = try Self(syncWriterAt: url)
-        return try writer.modify { library in
+        return try writer.transaction {
             // Re-read under the write lock so an intervening local edit or pause survives.
-            try library.requireSyncAccount(account)
-            guard let journal = library.syncJournal else { throw SyncSessionError.persistenceFailed }
+            guard let enrollment = try writer.enrollment else { throw SyncSessionError.notEnrolled }
+            guard enrollment.account == account else { throw SyncSessionError.accountMismatch }
+            guard !enrollment.isPaused else { throw SyncSessionError.paused }
+            let journal = try writer.readJournal()
             let latest = try SyncCycle.prepare(local: journal, remote: remote, limits: limits)
-            if latest.downloaded > 0 {
-                try Task.checkCancellation()
-                try library.ingestSyncRevisions(remote)
-            }
+            guard latest.downloaded > 0 else { return latest }
+            let affected = Set(remote.lazy.filter { journal.revisions[$0.id] == nil }.map(\.key))
+            let ids = Set(affected.compactMap { key -> UUID? in
+                if case .note(let id) = key { return id }; return nil
+            })
+            let colorKeys = Set(affected.compactMap { key -> String? in
+                if case .tagColor(let name) = key { return name }; return nil
+            })
+            let previous = try writer.selection(ids: ids, colorKeys: colorKeys, journal: journal, enrollment: enrollment)
+            var merged = journal
+            try merged.ingest(remote)
+            let projected = LibrarySyncProjection.project(notes: previous.notes, colors: previous.syncColors,
+                                                          journal: merged, keys: affected)
+            let next = NoteLibrary(storedNotes: projected.notes, colors: projected.colors,
+                                   journal: merged, enrollment: enrollment)
+            try Task.checkCancellation()
+            // Both projections have the same scope. write() sees the complete
+            // journals but never interprets unrelated notes as deleted.
+            try writer.write(next, previous: previous)
             return latest
         }
     }
@@ -293,16 +310,7 @@ public final class SQLiteNoteRepository {
             guard try state("initialized") == Data([1]) else {
                 throw SyncSessionError.persistenceFailed
             }
-            let notes = try ids.compactMap { try note($0) }.sorted {
-                $0.createdAt == $1.createdAt ? $0.id.uuidString < $1.id.uuidString : $0.createdAt > $1.createdAt
-            }
-            var palette: [String: TagColor] = [:]
-            for key in colorKeys {
-                if let color = try query("SELECT payload FROM colors WHERE key = ?", [.text(key)], row: {
-                    try decoder.decode(TagColor.self, from: blob($0, 0))
-                }).first { palette[key] = color }
-            }
-            let previous = NoteLibrary(storedNotes: notes, colors: palette, journal: try readJournal(), enrollment: nil)
+            let previous = try selection(ids: ids, colorKeys: colorKeys, journal: readJournal(), enrollment: nil)
             var next = previous
             let value = try mutation(&next)
             try next.recordLocalChanges(from: previous)
@@ -311,6 +319,24 @@ public final class SQLiteNoteRepository {
             if changed { try write(next, previous: previous) }
             return MutationResult(value: value, changed: changed)
         }
+    }
+
+    /// The journal is always complete; only materialized note/color rows are scoped.
+    private func selection(ids: Set<UUID>, colorKeys: Set<String>, journal: SyncJournal,
+                           enrollment: SyncEnrollment?) throws -> NoteLibrary {
+        let notes = try ids.compactMap { id -> Note? in
+            try Task.checkCancellation()
+            return try note(id)
+        }.sorted {
+            $0.createdAt == $1.createdAt ? $0.id.uuidString < $1.id.uuidString : $0.createdAt > $1.createdAt
+        }
+        var palette: [String: TagColor] = [:]
+        for key in colorKeys {
+            if let color = try query("SELECT payload FROM colors WHERE key = ?", [.text(key)], row: {
+                try decoder.decode(TagColor.self, from: blob($0, 0))
+            }).first { palette[key] = color }
+        }
+        return NoteLibrary(storedNotes: notes, colors: palette, journal: journal, enrollment: enrollment)
     }
 
     public func addClip(_ part: NotePart, title: String? = nil) throws -> MutationResult<UUID?> {
