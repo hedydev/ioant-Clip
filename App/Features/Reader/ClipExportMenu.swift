@@ -16,7 +16,6 @@ struct ClipExportMenu: View {
         Menu {
             Button { prepare(.pdf) } label: { Label("reader.export.pdf", systemImage: "doc.richtext") }
             Button { prepare(.html) } label: { Label("reader.export.html", systemImage: "globe") }
-                .disabled(note.parts.count != 1)
             Button { prepare(.png) } label: { Label("reader.export.image", systemImage: "photo") }
             Button { prepare(.pdf, share: true) } label: { Label("reader.export.sharePDF", systemImage: "square.and.arrow.up") }
         } label: {
@@ -52,7 +51,7 @@ struct ClipExportMenu: View {
                 let data: Data
                 switch format {
                 case .pdf: data = try await ClipPDFRenderer.render(note)
-                case .html: data = Data(note.htmlDocument.utf8)
+                case .html: data = Data(try await ClipHTMLRenderer.render(note).utf8)
                 case .png: data = try await ClipImageRenderer.render(note)
                 }
                 let file = ClipExportFile(data: data, format: format, title: note.title)

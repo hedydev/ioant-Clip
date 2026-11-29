@@ -18,26 +18,27 @@ import Foundation
             try await verifyThumbnails()
             try await verifyFullPDF()
             try await verifyLongPNG()
+            try await verifyMergedHTMLExport()
             print("WebKit real snapshot: single and merged rich content visible")
         } catch {
             fputs("WebKit render regression: \(error)\n", stderr)
             exit(1)
         }
     }
-    enum TestError: Error { case pixelsMissing(String,Int,Int), noBitmap, navigationTimeout, navigationFailed, thumbnailFailed, pdfIncomplete, pngIncomplete }
-    @MainActor static func verify(_ note: Note, red: Bool, green: Bool) async throws {
+    enum TestError: Error { case pixelsMissing(String,Int,Int), noBitmap, navigationTimeout, navigationFailed, thumbnailFailed, pdfIncomplete, pngIncomplete, htmlIncomplete }
+    @MainActor static func verify(_ note: Note, red: Bool, green: Bool, html: String? = nil, size: CGSize = CGSize(width: 680, height: 850)) async throws {
         let coordinator = PreviewCoordinator()
         let view = previewWebView(coordinator)
-        let window = NSWindow(contentRect: NSRect(x: 0,y: 0,width: 680,height: 850), styleMask: [.borderless], backing: .buffered, defer: false)
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = view
-        view.frame = NSRect(x:0,y:0,width:680,height:850)
+        view.frame = NSRect(origin: .zero, size: size)
         defer { window.contentView = nil; window.close() }
         // Wait for actual navigation completion, then bound compositor readiness.
         // Do not pass a test based on DOM or retry the entire fixture blindly.
         let observer = RenderNavigationObserver(policy: coordinator)
         view.navigationDelegate = observer
-        coordinator.render(note.htmlDocument, in: view)
+        coordinator.render(html ?? note.htmlDocument, in: view)
         let navigationDeadline = Date().addingTimeInterval(15)
         while !observer.finished && !observer.failed && Date() < navigationDeadline {
             try await Task.sleep(for: .milliseconds(100))
@@ -145,6 +146,24 @@ import Foundation
         print("PNG fixture: \(bitmap.pixelsWide)x\(bitmap.pixelsHigh) bytes=\(bytes.count), head blue=\(blue), tail SVG red=\(red), second green=\(green), positions=\(String(describing:firstBlue)),\(String(describing:firstRed)),\(String(describing:firstGreen))")
         guard blue > 20, red > 20, green > 20, let firstBlue, let firstRed, let firstGreen,
               firstBlue < firstRed, firstRed < firstGreen else { throw TestError.pngIncomplete }
+    }
+
+    @MainActor static func verifyMergedHTMLExport() async throws {
+        let svg = "<svg xmlns='http://www.w3.org/2000/svg' width='200' height='140'><rect width='200' height='140' fill='#e6283c'/></svg>"
+        let image = "<img src='data:image/svg+xml;base64,\(Data(svg.utf8).base64EncodedString())'>"
+        let first = NotePart(html: "<div style='height:430px;background:#eee'></div>" + image, sourceURL: "https://example.com/a")
+        let second = NotePart(html: "<div style='height:120px;background:#23b44b'>Second</div>")
+        let note = Note(title: "Merged & <fixture>", parts: [first, second])
+        let html = try await ClipHTMLRenderer.render(note)
+        guard html.contains("Merged &amp; &lt;fixture&gt;"),
+              html.components(separatedBy: "<iframe sandbox").count == 3,
+              html.contains("https://example.com/a"),
+              html.contains("default-src 'none'"), !html.contains("allow-scripts") else { throw TestError.htmlIncomplete }
+        // Snapshot the standalone document, not the independent source views.
+        // The red SVG is below the first fragment's initial viewport content;
+        // the green fragment must remain visible after the first full block.
+        try await verify(note, red: true, green: true, html: html, size: CGSize(width: 960, height: 1100))
+        print("Merged HTML export: independent offline frames, embedded artwork and subsequent block visible")
     }
 
     @MainActor static func verifyThumbnails() async throws {
