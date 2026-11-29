@@ -1,0 +1,54 @@
+{
+  "schema_version": 2,
+  "event_id": "44b4974c-2e04-4af0-8cef-3d8443405591",
+  "task_id": "c25ae6f8-cf69-46d0-b89a-9f65c5f755dc",
+  "event_type": "task_created",
+  "occurred_at": "2026-11-29T00:29:00Z",
+  "actor": {
+    "actor_type": "ai",
+    "ai_name": "ChatGPT",
+    "ai_session_id": "b489b0e3-66bc-43c2-8dba-186df15a74bf"
+  },
+  "ledger_branch": "main",
+  "development_branch": "main",
+  "observed_commit": "70f882a1e8d82d8f56e58c29e206dc5fd4972652",
+  "message": "Owner approved 1.0 product refinement. Start with reported generic Dock icon; inspect the actual daily bundle before changing packaging or caches.",
+  "changes": {
+    "display_id": {
+      "to": "CLIP-001"
+    },
+    "task_type": {
+      "to": "bug"
+    },
+    "module": {
+      "to": "macOS distribution"
+    },
+    "status": {
+      "to": "in_progress"
+    },
+    "priority": {
+      "to": "P1"
+    },
+    "current_ai_session_id": {
+      "to": "b489b0e3-66bc-43c2-8dba-186df15a74bf"
+    },
+    "verification_methods": {
+      "to": [
+        "static",
+        "mac",
+        "user-experience"
+      ]
+    },
+    "next_action": {
+      "to": "Run read-only icon inspection on exact daily build"
+    }
+  },
+  "evidence": [
+    {
+      "kind": "execution_receipt",
+      "operation_id": "clip_mac_icon_running_probe_20261129",
+      "summary": "Daily signed CloudKit Development bundle path confirmed"
+    }
+  ],
+  "supersedes_event_id": null
+}

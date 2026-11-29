@@ -1,0 +1,28 @@
+{
+  "schema_version": 2,
+  "task_id": "c25ae6f8-cf69-46d0-b89a-9f65c5f755dc",
+  "created_at": "2026-11-29T00:29:00Z",
+  "created_by": {
+    "actor_type": "ai",
+    "ai_name": "ChatGPT",
+    "ai_session_id": "b489b0e3-66bc-43c2-8dba-186df15a74bf"
+  },
+  "ledger_branch": "main",
+  "development_branch": "main",
+  "objective": "Diagnose and correct generic macOS Dock icon in the daily signed build",
+  "scope": [
+    "Resources/AppIcons",
+    "scripts/cloudkit",
+    "scripts/relaunch_mac.sh"
+  ],
+  "target_ids": [
+    "macos-client"
+  ],
+  "acceptance_criteria": [
+    "Actual daily bundle icon metadata and resource decode verified",
+    "Dock shows the approved brand icon after launch without changing data or signing identity"
+  ],
+  "deduplication_key": "macos-daily-dock-icon",
+  "parent_task_id": null,
+  "relations": []
+}

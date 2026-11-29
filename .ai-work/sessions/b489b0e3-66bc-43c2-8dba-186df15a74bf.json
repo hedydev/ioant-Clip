@@ -1,0 +1,10 @@
+{
+  "schema_version": 2,
+  "ai_session_id": "b489b0e3-66bc-43c2-8dba-186df15a74bf",
+  "ai_name": "ChatGPT",
+  "display_name": "Clip 1.0 release development",
+  "role": "writer",
+  "ledger_branch": "main",
+  "development_branch": "main",
+  "registered_at": "2026-11-29T00:29:00Z"
+}

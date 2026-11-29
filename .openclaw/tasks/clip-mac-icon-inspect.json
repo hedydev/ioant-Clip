@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Inspect daily Mac icon bundle without altering application or caches",
+  "steps": [
+    {
+      "name": "inspect_icon",
+      "runtime": "python",
+      "script": "scripts/cloudkit/inspect_mac_app_icon.py",
+      "timeoutSeconds": 60
+    }
+  ],
+  "artifacts": []
+}
