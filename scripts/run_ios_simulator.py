@@ -2,6 +2,7 @@
 """Launch one dedicated development simulator for interactive user review."""
 import json, os, pathlib, subprocess, sys
 from ios_library_migration import migrate_simulator
+from simulator_frontend import show_device
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 CACHE = pathlib.Path("/Volumes/LunaDrive/DeveloperCache")
@@ -48,17 +49,7 @@ try:
     migrate_simulator(udid,sim)
     print(sim("launch",udid,bundle,timeout=45),flush=True)
     app_launched=True
-    developer=pathlib.Path(run("/usr/bin/xcode-select","-p"))
-    simulator=developer / "Applications/Simulator.app"
-    if not simulator.is_dir():
-        raise RuntimeError("Simulator application missing: " + str(simulator))
-    try:
-        run("/usr/bin/open","-a",str(simulator),"--args","-CurrentDeviceUDID",udid,timeout=20)
-        print("Simulator UI open request succeeded (window visibility not independently verified).",flush=True)
-    except subprocess.CalledProcessError as e:
-        print("Simulator open with arguments failed:",e.output,flush=True)
-        run("/usr/bin/open","-a",str(simulator),timeout=20)
-        print("Simulator opened without arguments. Select the dedicated device in File > Open Simulator if needed.",flush=True)
+    show_device(udid)
     print("Interactive review device intentionally left booted; no other devices changed.",flush=True)
 except BaseException:
     if boot_requested and not app_launched:

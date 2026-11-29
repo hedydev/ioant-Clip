@@ -1,0 +1,29 @@
+{
+  "schema_version": 2,
+  "task_id": "a0f2ccde-5025-4a70-937b-a2e93c45c802",
+  "created_at": "2026-11-29T00:48:00Z",
+  "created_by": {
+    "actor_type": "ai",
+    "ai_name": "ChatGPT",
+    "ai_session_id": "b489b0e3-66bc-43c2-8dba-186df15a74bf"
+  },
+  "ledger_branch": "main",
+  "development_branch": "main",
+  "objective": "Launch the existing iPad review app in a visible window with Xcode 27 and preserve legacy simulator support",
+  "scope": [
+    "scripts/simulator_frontend.py",
+    "scripts/run_ipad_review.py",
+    "scripts/run_ios_simulator.py"
+  ],
+  "target_ids": [
+    "ios-client"
+  ],
+  "acceptance_criteria": [
+    "Exact device selected without changing other devices",
+    "Existing app launched with Device Hub exact device request",
+    "Visible iPad window confirmed by user"
+  ],
+  "deduplication_key": "ipad-visible-review-xcode27",
+  "parent_task_id": null,
+  "relations": []
+}
