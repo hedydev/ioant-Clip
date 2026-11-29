@@ -17,8 +17,7 @@ struct ClipExportMenu: View {
             Button { prepare(.pdf) } label: { Label("reader.export.pdf", systemImage: "doc.richtext") }
             Button { prepare(.html) } label: { Label("reader.export.html", systemImage: "globe") }
                 .disabled(note.parts.count != 1)
-            Button { prepare(.text) } label: { Label("reader.export.text", systemImage: "doc.plaintext") }
-            Button { prepare(.json) } label: { Label("reader.export.json", systemImage: "doc.badge.gearshape") }
+            Button { prepare(.png) } label: { Label("reader.export.image", systemImage: "photo") }
             Button { prepare(.pdf, share: true) } label: { Label("reader.export.sharePDF", systemImage: "square.and.arrow.up") }
         } label: {
             if busy { ProgressView().controlSize(.small) }
@@ -54,8 +53,7 @@ struct ClipExportMenu: View {
                 switch format {
                 case .pdf: data = try await ClipPDFRenderer.render(note)
                 case .html: data = Data(note.htmlDocument.utf8)
-                case .text: data = Data(note.plainText.utf8)
-                case .json: data = try JSONEncoder().encode(note)
+                case .png: data = try await ClipImageRenderer.render(note)
                 }
                 let file = ClipExportFile(data: data, format: format, title: note.title)
                 if share {
@@ -70,6 +68,8 @@ struct ClipExportMenu: View {
                     self.file = file
                     exporting = true
                 }
+            } catch ClipImageRenderer.ExportError.tooLarge {
+                store.error = LibraryIssue("reader.export.imageTooLarge")
             } catch { store.error = LibraryIssue(error) }
         }
     }
@@ -77,12 +77,12 @@ struct ClipExportMenu: View {
 
 private struct ClipExportFile: FileDocument {
     enum Format {
-        case pdf, html, text, json
+        case pdf, html, png
         var type: UTType {
-            switch self { case .pdf: .pdf; case .html: .html; case .text: .plainText; case .json: .json }
+            switch self { case .pdf: .pdf; case .html: .html; case .png: .png }
         }
     }
-    static let readableContentTypes: [UTType] = [.pdf, .html, .plainText, .json]
+    static let readableContentTypes: [UTType] = [.pdf, .html, .png]
     let data: Data
     let type: UTType
     let name: String

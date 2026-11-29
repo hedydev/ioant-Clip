@@ -17,13 +17,14 @@ import Foundation
             try await verify(merged, red: true, green: true)
             try await verifyThumbnails()
             try await verifyFullPDF()
+            try await verifyLongPNG()
             print("WebKit real snapshot: single and merged rich content visible")
         } catch {
             fputs("WebKit render regression: \(error)\n", stderr)
             exit(1)
         }
     }
-    enum TestError: Error { case pixelsMissing(String,Int,Int), noBitmap, navigationTimeout, navigationFailed, thumbnailFailed, pdfIncomplete }
+    enum TestError: Error { case pixelsMissing(String,Int,Int), noBitmap, navigationTimeout, navigationFailed, thumbnailFailed, pdfIncomplete, pngIncomplete }
     @MainActor static func verify(_ note: Note, red: Bool, green: Bool) async throws {
         let coordinator = PreviewCoordinator()
         let view = previewWebView(coordinator)
@@ -110,6 +111,40 @@ import Foundation
             throw TestError.pdfIncomplete
         }
         print("PDF export: \(pdf.pageCount) pages, ordered first/last/merged text and embedded SVG pixels preserved")
+    }
+
+    @MainActor static func verifyLongPNG() async throws {
+        let svg = "<svg xmlns='http://www.w3.org/2000/svg' width='180' height='120'><rect width='180' height='120' fill='#e02030'/></svg>"
+        let image = "<img src='data:image/svg+xml;base64,\(Data(svg.utf8).base64EncodedString())'>"
+        let a = NotePart(html: "<div style='height:100px;background:#2040e0'></div><div style='height:2700px;background:#ddd'></div>" + image, sourceURL: "https://example.com/first")
+        let b = NotePart(html: "<div style='height:160px;background:#20b030'>Second</div>")
+        let note = Note(title: "PNG & <fixture>", parts: [a,b])
+        let prepared = ClipImageRenderer.imageNote(note)
+        guard prepared.parts.count == 4, prepared.parts[0].html?.contains("PNG &amp; &lt;fixture&gt;") == true,
+              prepared.parts[1].html?.contains("https://example.com/first") == true,
+              prepared.parts[2] == a, prepared.parts[3] == b else { throw TestError.pngIncomplete }
+        let bytes = try await ClipImageRenderer.render(note)
+        guard let bitmap = NSBitmapImageRep(data: bytes), bitmap.pixelsWide == 1200,
+              bitmap.pixelsHigh > 3600 else { throw TestError.pngIncomplete }
+        var blue = 0, red = 0, green = 0
+        var firstBlue: Int?, firstRed: Int?, firstGreen: Int?
+        for y in stride(from: 0, to: bitmap.pixelsHigh, by: 8) {
+            for x in stride(from: 0, to: bitmap.pixelsWide, by: 8) {
+                guard let color = bitmap.colorAt(x:x,y:y)?.usingColorSpace(.deviceRGB) else { continue }
+                if color.blueComponent > 0.65 && color.redComponent < 0.35 && color.greenComponent < 0.4 {
+                    blue += 1; if firstBlue == nil { firstBlue = y }
+                }
+                if color.redComponent > 0.65 && color.greenComponent < 0.35 && color.blueComponent < 0.35 {
+                    red += 1; if firstRed == nil { firstRed = y }
+                }
+                if color.greenComponent > 0.5 && color.redComponent < 0.35 && color.blueComponent < 0.35 {
+                    green += 1; if firstGreen == nil { firstGreen = y }
+                }
+            }
+        }
+        print("PNG fixture: \(bitmap.pixelsWide)x\(bitmap.pixelsHigh) bytes=\(bytes.count), head blue=\(blue), tail SVG red=\(red), second green=\(green), positions=\(String(describing:firstBlue)),\(String(describing:firstRed)),\(String(describing:firstGreen))")
+        guard blue > 20, red > 20, green > 20, let firstBlue, let firstRed, let firstGreen,
+              firstBlue < firstRed, firstRed < firstGreen else { throw TestError.pngIncomplete }
     }
 
     @MainActor static func verifyThumbnails() async throws {
