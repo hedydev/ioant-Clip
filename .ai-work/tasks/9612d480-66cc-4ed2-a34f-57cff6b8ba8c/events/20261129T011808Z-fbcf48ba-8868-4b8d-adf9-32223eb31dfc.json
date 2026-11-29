@@ -1,0 +1,29 @@
+{
+  "schema_version": 2,
+  "event_id": "fbcf48ba-8868-4b8d-adf9-32223eb31dfc",
+  "task_id": "9612d480-66cc-4ed2-a34f-57cff6b8ba8c",
+  "event_type": "validation_recorded",
+  "occurred_at": "2026-11-29T01:18:08.195Z",
+  "actor": {
+    "actor_type": "ai",
+    "ai_name": "ChatGPT",
+    "ai_session_id": "b489b0e3-66bc-43c2-8dba-186df15a74bf"
+  },
+  "ledger_branch": "main",
+  "development_branch": "main",
+  "observed_commit": "61d8c5de7faf3a9099c33c7a5be9942174b93df0",
+  "message": "Signed Mac build and guarded relaunch passed. 46 prior note IDs retained, library bytes unchanged, CloudKit enrollment present. Manual screenshot and Dock icon appearance not independently verified.",
+  "changes": {
+    "next_action": {
+      "to": "User visual and permission/capture acceptance"
+    }
+  },
+  "evidence": [
+    {
+      "kind": "execution_receipt",
+      "operation_id": "clip_screenshot_signed_mac_20261129",
+      "sha256": "3d5337763fc037894a7ba059d8106d58cc2936db1690020ed762fd937e851edd"
+    }
+  ],
+  "supersedes_event_id": null
+}

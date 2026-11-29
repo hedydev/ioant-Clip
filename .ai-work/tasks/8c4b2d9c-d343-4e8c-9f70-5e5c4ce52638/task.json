@@ -1,0 +1,36 @@
+{
+  "schema_version": 2,
+  "task_id": "8c4b2d9c-d343-4e8c-9f70-5e5c4ce52638",
+  "created_at": "2026-11-29T01:20:00Z",
+  "created_by": {
+    "actor_type": "ai",
+    "ai_name": "ChatGPT",
+    "ai_session_id": "b489b0e3-66bc-43c2-8dba-186df15a74bf"
+  },
+  "ledger_branch": "main",
+  "development_branch": "main",
+  "objective": "Save a user-selected rectangular region of an explicitly captured Mac display",
+  "scope": [
+    "App/Platform/Capture",
+    "App/Features/Library",
+    "Sources/ClipCore/Capture"
+  ],
+  "target_ids": [
+    "macos-client",
+    "note-core"
+  ],
+  "acceptance_criteria": [
+    "Drag maps to actual source pixels including reversed/clamped Retina selections",
+    "Cancel creates nothing, save persists only selected region",
+    "Both native builds and regression pass",
+    "Actual region preview and save confirmed on Mac"
+  ],
+  "deduplication_key": "mac-region-screenshot",
+  "parent_task_id": null,
+  "relations": [
+    {
+      "type": "relates_to",
+      "task_id": "9612d480-66cc-4ed2-a34f-57cff6b8ba8c"
+    }
+  ]
+}

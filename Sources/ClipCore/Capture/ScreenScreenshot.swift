@@ -11,11 +11,24 @@ public enum ScreenScreenshot {
         guard width > 0, height > 0 else { throw Failure.invalidImage }
         guard width <= maxPixels / height else { throw Failure.tooLarge }
     }
-    public static func part(png: Data) throws -> NotePart {
+    /// Map a drag in a fitted image preview (top-left origin) to integral source pixels.
+    public static func cropRect(start: CGPoint, end: CGPoint, preview: CGSize, width: Int, height: Int) -> CGRect? {
+        guard preview.width.isFinite, preview.height.isFinite, preview.width > 0, preview.height > 0,
+              width > 0, height > 0, start.x.isFinite, start.y.isFinite, end.x.isFinite, end.y.isFinite else { return nil }
+        let w = CGFloat(width), h = CGFloat(height)
+        let x0 = floor(min(max(min(start.x, end.x), 0), preview.width) / preview.width * w)
+        let y0 = floor(min(max(min(start.y, end.y), 0), preview.height) / preview.height * h)
+        let x1 = ceil(min(max(max(start.x, end.x), 0), preview.width) / preview.width * w)
+        let y1 = ceil(min(max(max(start.y, end.y), 0), preview.height) / preview.height * h)
+        guard x1 - x0 >= 2, y1 - y0 >= 2 else { return nil }
+        return CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0)
+    }
+
+    public static func part(png: Data, region: Bool = false) throws -> NotePart {
         guard png.count <= maxBytes else { throw Failure.tooLarge }
         guard png.count > 8, png.prefix(8).elementsEqual([137,80,78,71,13,10,26,10]) else {
             throw Failure.invalidImage
         }
-        return NotePart(image: png, imageMIME: "image/png", captureMode: "screen-screenshot")
+        return NotePart(image: png, imageMIME: "image/png", captureMode: region ? "screen-region" : "screen-screenshot")
     }
 }

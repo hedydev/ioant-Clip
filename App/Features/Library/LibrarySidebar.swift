@@ -18,6 +18,7 @@ struct LibrarySidebar: View {
     let visibleTags: [String]
     let editVisibleTags: () -> Void
     let screenshot: (() -> Void)?
+    let screenshotRegion: (() -> Void)?
     let screenshotBusy: Bool
     private var compact: Bool {
         #if os(iOS)
@@ -129,13 +130,21 @@ struct LibrarySidebar: View {
         #endif
         .toolbar {
             ToolbarItemGroup {
-                if let screenshot {
-                    Button(action: screenshot) {
+                if let screenshot, let screenshotRegion {
+                    Menu {
+                        Button(action: screenshot) {
+                            Label("library.screenshot", systemImage: "camera.viewfinder")
+                        }
+                        .keyboardShortcut("s", modifiers: [.command, .shift])
+                        Button(action: screenshotRegion) {
+                            Label("library.screenshot.region", systemImage: "crop")
+                        }
+                        .keyboardShortcut("s", modifiers: [.command, .shift, .option])
+                    } label: {
                         Label("library.screenshot", systemImage: "camera.viewfinder")
                             .foregroundStyle(theme.action)
                     }
                     .disabled(screenshotBusy)
-                    .keyboardShortcut("s", modifiers: [.command, .shift])
                     .help("library.screenshot")
                     .accessibilityIdentifier("clip-screenshot")
                 }

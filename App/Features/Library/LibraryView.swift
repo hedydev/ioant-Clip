@@ -6,6 +6,7 @@ struct LibraryView: View {
     @EnvironmentObject private var language: LanguagePreferences
     #if os(macOS)
     @ObservedObject private var screenCapture = ScreenCaptureController.shared
+    @State private var regionRequested = false
     #endif
     @State private var selected: UUID?
     @State private var loaded: (id: UUID, note: Note?)?
@@ -65,7 +66,7 @@ struct LibraryView: View {
             LibrarySidebar(selected: $selected, compactColumn: $compactColumn, checked: $checked, selecting: $selecting, query: $query, appSettings: $appSettings, storageSettings: $storageSettings, requestConfirmation: { confirmation = $0 }, tagFilter: filterBinding, visibleTags: visibleTags, editVisibleTags: {
                 draftVisibleTags = Set(visibleTags.map(TagColor.key))
                 editingVisibleTags = true
-            }, screenshot: screenshotAction, screenshotBusy: screenshotBusy)
+            }, screenshot: screenshotAction, screenshotRegion: screenshotRegionAction, screenshotBusy: screenshotBusy)
         } detail: {
             ClipDetailView(current: current, loadingNote: selected != nil && loaded?.id != selected, sheetParentSize: sheetParentSize, tags: tags, plainPreview: $plainPreview, copiedID: $copiedID, editing: $editing, requestDelete: { confirmation = .delete([$0]) }, importing: $importing, paste: paste)
         }
@@ -113,6 +114,13 @@ struct LibraryView: View {
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
             switch result { case .success(let url): if let id = store.importFile(url) { selected = id; compactColumn = .detail; tagFilter = .all; query = "" }; case .failure(let error): store.error = LibraryIssue(error) }
         }
+        #if os(macOS)
+        .sheet(item: Binding(get: { regionRequested ? screenCapture.draft : nil }, set: { item in
+            if item == nil { screenCapture.cancelRegion() }
+        }), onDismiss: { regionRequested = false }) { draft in
+            ScreenshotRegionSheet(draft: draft, save: screenCapture.saveRegion, cancel: screenCapture.cancelRegion)
+        }
+        #endif
         .sheet(isPresented: $appSettings) {
             ClipSheet(title: "settings.title", size: .large, parentSize: sheetParentSize) {
                 AppSettingsView()
@@ -178,7 +186,15 @@ struct LibraryView: View {
 
     private var screenshotAction: (() -> Void)? {
         #if os(macOS)
-        captureScreenshot
+        { captureScreenshot(region: false) }
+        #else
+        nil
+        #endif
+    }
+
+    private var screenshotRegionAction: (() -> Void)? {
+        #if os(macOS)
+        { captureScreenshot(region: true) }
         #else
         nil
         #endif
@@ -193,12 +209,15 @@ struct LibraryView: View {
     }
 
     #if os(macOS)
-    private func captureScreenshot() {
-        screenCapture.start { result in
+    private func captureScreenshot(region: Bool) {
+        guard !screenCapture.isBusy else { return }
+        regionRequested = region
+        screenCapture.start(region: region) { result in
+            regionRequested = false
             guard let result else { return } // Cancel leaves the library untouched.
             switch result {
             case .success(let part):
-                if let id = store.change({ $0.add(part, title: language.localized("library.screenshot")) }) ?? nil {
+                if let id = store.change({ $0.add(part, title: language.localized(region ? "library.screenshot.region" : "library.screenshot")) }) ?? nil {
                     selected = id
                     compactColumn = .detail
                     tagFilter = .all

@@ -17,6 +17,16 @@ final class ScreenScreenshotTests: XCTestCase {
         XCTAssertEqual(restored, library)
     }
 
+    func testCropMappingReversedClampedAndRetina() throws {
+        let size = CGSize(width: 500, height: 300)
+        XCTAssertEqual(ScreenScreenshot.cropRect(start: CGPoint(x: 200, y: 150), end: CGPoint(x: 50, y: 25),
+            preview: size, width: 2000, height: 1200), CGRect(x: 200, y: 100, width: 600, height: 500))
+        XCTAssertEqual(ScreenScreenshot.cropRect(start: CGPoint(x: -10, y: -10), end: CGPoint(x: 520, y: 330),
+            preview: size, width: 2000, height: 1200), CGRect(x: 0, y: 0, width: 2000, height: 1200))
+        XCTAssertNil(ScreenScreenshot.cropRect(start: .zero, end: .zero, preview: size, width: 2000, height: 1200))
+        XCTAssertNil(ScreenScreenshot.cropRect(start: .zero, end: CGPoint(x: 5, y: 5), preview: .zero, width: 2000, height: 1200))
+    }
+
     func testBoundsAndInvalidInput() throws {
         XCTAssertNoThrow(try ScreenScreenshot.validateDimensions(width: 5120, height: 2880))
         XCTAssertThrowsError(try ScreenScreenshot.validateDimensions(width: 0, height: 10))

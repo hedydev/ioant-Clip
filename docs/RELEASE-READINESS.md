@@ -18,3 +18,6 @@ The daily signed Development app's Info.plist declares `CFBundleIconFile=AppIcon
 
 ## Screenshot first stage
 Mac toolbar action and Command-Shift-S open Apple's system picker for one display or window; capture uses ScreenCaptureKit, encodes PNG off the UI thread, and saves via existing NotePart/LibraryStore. Cancel creates nothing. Initial safety bounds: 16 MiB encoded PNG and 24 million pixels. iCloud follows existing explicit enrollment; no new background upload. Region selection, recording and iOS media import are separate tasks. Do not mark complete until signed client permission/picker, capture, cancellation, offline reading and sync have been verified on real Mac.
+
+### Region screenshot
+Choose a display with the system picker, then drag on a frozen preview and confirm Save. Source-pixel mapping clamps and handles reversed drags. No live overlay capture; cancel discards the in-memory image. Existing screenshot bounds apply to the selected display. Region crop and screenshot are separate choices in the toolbar menu. Recording remains out of scope.
