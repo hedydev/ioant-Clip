@@ -100,6 +100,7 @@ private struct ClipReaderContent: View {
 
     private enum Prepared: Sendable {
         case html(String)
+        case blocks([String])
         case plain(String)
         case media([ClipMediaSection])
         case links([NoteLink])
@@ -124,6 +125,8 @@ private struct ClipReaderContent: View {
                 switch content {
                 case .html(let html):
                     ReaderHTMLPreview(html: html)
+                case .blocks(let blocks):
+                    ClipOriginalBlocks(note: note, documents: blocks)
                 case .plain(let text):
                     ScrollView {
                         Text(text)
@@ -149,7 +152,7 @@ private struct ClipReaderContent: View {
             let mode = request.mode
             let content = await Task.detached(priority: .userInitiated) {
                 switch mode {
-                case .original: Prepared.html(note.htmlDocument)
+                case .original: Prepared.blocks(note.parts.map { Note.document(for: $0) })
                 case .media: Prepared.media(ClipMediaSection.group(note.media))
                 case .links: Prepared.links(note.links)
                 case .plain:

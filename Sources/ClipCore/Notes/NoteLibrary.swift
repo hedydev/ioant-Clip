@@ -116,6 +116,24 @@ public struct NoteLibrary: Codable, Equatable, Sendable {
         let note = Note(title: "Merged note (\(ordered.count))", tags: ordered.flatMap(\.tags), parts: ordered.flatMap(\.parts))
         notes.insert(note, at: 0); return note.id
     }
+    /// Copy source fragments into the existing target. Keep both identities.
+    public mutating func insertParts(from sourceID: UUID, into targetID: UUID, at position: Int, expected: [NotePart]) -> Bool {
+        guard sourceID != targetID, let source = notes.first(where: { $0.id == sourceID }),
+              let index = notes.firstIndex(where: { $0.id == targetID }),
+              notes[index].parts == expected, (0...expected.count).contains(position),
+              !source.parts.isEmpty else { return false }
+        notes[index].parts.insert(contentsOf: source.parts, at: position)
+        notes[index].tags = Note.normalizedTags(notes[index].tags + source.tags)
+        return true
+    }
+
+    public mutating func removePart(from id: UUID, at position: Int, expected: [NotePart]) -> Bool {
+        guard let index = notes.firstIndex(where: { $0.id == id }), notes[index].parts == expected,
+              expected.count > 1, expected.indices.contains(position) else { return false }
+        notes[index].parts.remove(at: position)
+        return true
+    }
+
     public mutating func delete(_ ids: Set<UUID>) { notes.removeAll { ids.contains($0.id) } }
     public mutating func setMarker(_ marker: ClipMarker?, for id: UUID) {
         guard let index = notes.firstIndex(where: { $0.id == id }) else { return }

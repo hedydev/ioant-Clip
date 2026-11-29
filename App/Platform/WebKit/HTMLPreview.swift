@@ -5,10 +5,14 @@ import WebKit
 struct HTMLPreview: NSViewRepresentable {
     let html: String
     var onLoad: ((Bool) -> Void)? = nil
+    var onLink: ((URL) -> Void)? = nil
+    var onSize: ((CGFloat) -> Void)? = nil
     func makeCoordinator() -> PreviewCoordinator { PreviewCoordinator() }
     func makeNSView(context: Context) -> WKWebView { previewWebView(context.coordinator) }
     func updateNSView(_ view: WKWebView, context: Context) {
         context.coordinator.onLoad = onLoad
+        context.coordinator.onLink = onLink
+        context.coordinator.onSize = onSize
         context.coordinator.render(html, in: view)
     }
 }
@@ -16,10 +20,14 @@ struct HTMLPreview: NSViewRepresentable {
 struct HTMLPreview: UIViewRepresentable {
     let html: String
     var onLoad: ((Bool) -> Void)? = nil
+    var onLink: ((URL) -> Void)? = nil
+    var onSize: ((CGFloat) -> Void)? = nil
     func makeCoordinator() -> PreviewCoordinator { PreviewCoordinator() }
     func makeUIView(context: Context) -> WKWebView { previewWebView(context.coordinator) }
     func updateUIView(_ view: WKWebView, context: Context) {
         context.coordinator.onLoad = onLoad
+        context.coordinator.onLink = onLink
+        context.coordinator.onSize = onSize
         context.coordinator.render(html, in: view)
     }
 }
@@ -27,6 +35,9 @@ struct HTMLPreview: UIViewRepresentable {
 
 struct ReaderHTMLPreview: View {
     let html: String
+    @Environment(\.openURL) private var openURL
+    @State private var pendingLink: URL?
+    var onSize: ((CGFloat) -> Void)? = nil
     @State private var loadedHTML: String?
     @State private var succeeded = false
 
@@ -35,9 +46,13 @@ struct ReaderHTMLPreview: View {
         HTMLPreview(html: html, onLoad: { success in
             loadedHTML = html
             succeeded = success
-        })
+        }, onLink: { pendingLink = $0 }, onSize: onSize)
         .opacity(finished && succeeded ? 1 : 0)
         .accessibilityHidden(!finished || !succeeded)
+        .alert("reader.links.confirm", isPresented: Binding(get: { pendingLink != nil }, set: { if !$0 { pendingLink = nil } }), presenting: pendingLink) { url in
+            Button("reader.links.open") { openURL(url) }
+            Button("common.cancel", role: .cancel) { }
+        } message: { url in Text(verbatim: url.absoluteString) }
         .overlay {
             if !finished {
                 ReaderLoadingView()

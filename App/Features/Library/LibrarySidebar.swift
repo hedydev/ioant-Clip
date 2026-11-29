@@ -109,6 +109,7 @@ struct LibrarySidebar: View {
                         ClipListRow(note: note, selecting: selecting, checked: checked.contains(note.id), color: store.color(for:))
                     }
                     .buttonStyle(.plain)
+                    .draggable(ClipDragReference(id: note.id))
                     .listRowInsets(clipRowInsets)
                     .listRowSeparator(.hidden)
                     .listRowBackground((selecting ? checked.contains(note.id) : selected == note.id) ? theme.selectedRow : Color.clear)

@@ -147,6 +147,13 @@ import OSLog
         selectedMutation { try $0.deleteClips(ids) } == true
     }
 
+    func insertParts(from source: UUID, into target: UUID, at position: Int, expected: [NotePart]) -> Bool {
+        selectedMutation { try $0.insertParts(from: source, into: target, at: position, expected: expected) } == true
+    }
+    func removePart(from target: UUID, at position: Int, expected: [NotePart]) -> Bool {
+        selectedMutation { try $0.removePart(from: target, at: position, expected: expected) } == true
+    }
+
     func mergeClips(_ ids: Set<UUID>) -> UUID? {
         selectedMutation { try $0.mergeClips(ids) } ?? nil
     }
