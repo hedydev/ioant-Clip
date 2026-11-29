@@ -1,0 +1,30 @@
+{
+  "schema_version": 2,
+  "event_id": "bd19d57f-0c07-490b-aece-b43867b24cf2",
+  "task_id": "e0fe1967-44e8-4ad4-b5ae-b0e7b79d65cd",
+  "event_type": "validation_recorded",
+  "occurred_at": "2026-11-29T02:46:20.478Z",
+  "actor": {
+    "actor_type": "ai",
+    "ai_name": "ChatGPT",
+    "ai_session_id": "b489b0e3-66bc-43c2-8dba-186df15a74bf"
+  },
+  "ledger_branch": "main",
+  "development_branch": "main",
+  "observed_commit": "577443c6ee05dbb8c01d01e48111fed64aa3c85d",
+  "message": "MediaFileStore passed native full regression; no live recording yet.",
+  "changes": {
+    "next_action": {
+      "to": "Continue device/feature integration separately; manual acceptance not claimed"
+    }
+  },
+  "evidence": [
+    {
+      "kind": "execution_receipt",
+      "operation_id": "clip_region_geometry_fix_validate_deploy_20261129",
+      "sha256": "94c56649483176ab73422593c94406f760ad2371d73a874f2d90d71e2f2cae75",
+      "summary": "71/71 core tests, native builds, signed Mac activation; 46 note IDs and bytes preserved"
+    }
+  ],
+  "supersedes_event_id": null
+}

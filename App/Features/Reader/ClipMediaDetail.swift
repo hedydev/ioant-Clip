@@ -16,6 +16,14 @@ struct ClipMediaDetail: View {
     private var audiovisual: Bool { media.kind == .video || media.kind == .audio }
 
     var body: some View {
+        if let reference = media.fileReference {
+            StoredMovieDetail(reference: reference)
+        } else {
+            embeddedContent
+        }
+    }
+
+    private var embeddedContent: some View {
         VStack(spacing: LayoutMetrics.small) {
             content.frame(maxWidth: .infinity, maxHeight: .infinity)
             if let file {

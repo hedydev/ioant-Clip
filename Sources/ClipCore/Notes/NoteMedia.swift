@@ -10,6 +10,12 @@ public struct NoteMedia: Equatable, Sendable {
     public let embedded: String?
     public let poster: String?
     public let source: URL?
+    public let fileReference: MediaFileStore.Reference?
+
+    init(kind: Kind, title: String, embedded: String?, poster: String?, source: URL?, fileReference: MediaFileStore.Reference? = nil) {
+        self.kind = kind; self.title = title; self.embedded = embedded
+        self.poster = poster; self.source = source; self.fileReference = fileReference
+    }
 
     public var previewDocument: String? {
         guard let embedded else { return nil }
@@ -58,6 +64,12 @@ public struct NoteMedia: Equatable, Sendable {
         var items: [Self] = []
         var seen: Set<String> = []
         for part in parts {
+            guard items.count < 256 else { break }
+            if let reference = part.mediaFile, reference.byteCount > 0,
+               seen.insert("file:" + reference.id.uuidString).inserted {
+                items.append(Self(kind: .video, title: "", embedded: nil, poster: nil, source: nil, fileReference: reference))
+            }
+            guard items.count < 256 else { break }
             let html = part.renderedHTML
             let document = html as NSString
             tags.enumerateMatches(in: html, range: NSRange(location: 0, length: document.length)) { match, _, stop in

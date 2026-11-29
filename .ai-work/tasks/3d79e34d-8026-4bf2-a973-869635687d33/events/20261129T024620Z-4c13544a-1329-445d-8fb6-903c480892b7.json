@@ -1,0 +1,48 @@
+{
+  "schema_version": 2,
+  "event_id": "4c13544a-1329-445d-8fb6-903c480892b7",
+  "task_id": "3d79e34d-8026-4bf2-a973-869635687d33",
+  "event_type": "task_created",
+  "occurred_at": "2026-11-29T02:46:20.478Z",
+  "actor": {
+    "actor_type": "ai",
+    "ai_name": "ChatGPT",
+    "ai_session_id": "b489b0e3-66bc-43c2-8dba-186df15a74bf"
+  },
+  "ledger_branch": "main",
+  "development_branch": "main",
+  "observed_commit": "577443c6ee05dbb8c01d01e48111fed64aa3c85d",
+  "message": "Implement dormant recording references and direct native file preview; no capture entry or cloud asset transfer.",
+  "changes": {
+    "display_id": {
+      "to": "CLIP-006"
+    },
+    "task_type": {
+      "to": "feature"
+    },
+    "module": {
+      "to": "Media persistence and reader"
+    },
+    "status": {
+      "to": "awaiting_automated_validation"
+    },
+    "priority": {
+      "to": "P1"
+    },
+    "current_ai_session_id": {
+      "to": "b489b0e3-66bc-43c2-8dba-186df15a74bf"
+    },
+    "verification_methods": {
+      "to": [
+        "unit",
+        "mac",
+        "simulator"
+      ]
+    },
+    "next_action": {
+      "to": "Run core and Apple build regression; stage 2 reference path remains dormant"
+    }
+  },
+  "evidence": [],
+  "supersedes_event_id": null
+}

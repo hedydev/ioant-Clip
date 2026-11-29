@@ -83,6 +83,43 @@ final class SQLiteNoteRepositoryTests: XCTestCase {
         XCTAssertEqual(try database.note(note.id), note)
     }
 
+    func testFileMediaReferencePersistsWithoutMovieBytes() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("notes.json")
+        let source = directory.appendingPathComponent("fixture.mp4")
+        let bytes = Data(repeating: 0xAB, count: 800_000)
+        try bytes.write(to: source)
+        let files = MediaFileStore(root: directory.appendingPathComponent("Media"))
+        let reference = try files.importMovie(from: source, maxBytes: 800_000)
+        let part = NotePart(captureMode: "screen-recording", mediaFile: reference)
+        XCTAssertFalse(part.isEmpty)
+        XCTAssertLessThan(try JSONEncoder().encode(part).count, 1024)
+        XCTAssertFalse(part.renderedHTML.contains("file:"))
+        XCTAssertFalse(part.renderedHTML.contains(reference.id.uuidString))
+        let database = try SQLiteNoteRepository(legacyURL: url)
+        let id = try database.modify { library in
+            let previous = library
+            let id = try XCTUnwrap(library.add(part, title: "Recording"))
+            try library.recordLocalChanges(from: previous)
+            return id
+        }
+        let restored = try XCTUnwrap(SQLiteNoteRepository.readNote(id, legacyURL: url))
+        XCTAssertEqual(restored.parts, [part])
+        XCTAssertEqual(restored.media.first?.fileReference, reference)
+        XCTAssertNil(restored.media.first?.embedded)
+        XCTAssertEqual(NoteMedia.extract(from: [part, part]).count, 1)
+        let journal = try XCTUnwrap(database.snapshot().syncJournal)
+        XCTAssertLessThan(try JSONEncoder().encode(journal).count, 4096)
+        XCTAssertEqual(try Data(contentsOf: files.file(for: reference)), bytes)
+        let old = try JSONDecoder().decode(NotePart.self, from: Data(#"{"text":"legacy"}"#.utf8))
+        XCTAssertNil(old.mediaFile)
+        XCTAssertEqual(old.text, "legacy")
+        let hostile = NotePart(html: "<video src='file:///etc/passwd'></video>")
+        XCTAssertTrue(NoteMedia.extract(from: [hostile]).isEmpty)
+    }
+
     func testBackgroundPagesAndSyncKeepLocalChanges() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

@@ -61,7 +61,7 @@ struct ClipMediaView: View {
                 MediaThumbnailView(media: item.media, id: item.id, thumbnails: thumbnails)
                     .frame(height: 100)
                     .overlay(alignment: .bottomTrailing) {
-                        if item.media.embedded != nil && (item.media.kind == .video || item.media.kind == .audio) {
+                        if (item.media.embedded != nil || item.media.fileReference != nil) && (item.media.kind == .video || item.media.kind == .audio) {
                             Image(systemName: "play.circle.fill")
                                 .font(.title2)
                                 .padding(4)
