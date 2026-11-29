@@ -31,7 +31,29 @@ final class NoteMediaTests: XCTestCase {
         let vector = try XCTUnwrap(items.first)
         XCTAssertTrue(vector.thumbnailDocument?.contains("background-color:#757575") == true)
         XCTAssertTrue(vector.previewDocument?.contains("background-color:#757575") == true)
+        XCTAssertTrue(vector.thumbnailDocument?.contains("width:min(88vw,480px)") == true)
+        XCTAssertFalse(items.last?.thumbnailDocument?.contains("width:min(88vw,480px)") == true)
         XCTAssertFalse(items.last?.thumbnailDocument?.contains("background-color:#757575") == true)
+    }
+
+    func testVectorNamesPreserveSourceAndRecoverLegacyLabels() {
+        func encoded(_ xml: String) -> String {
+            "data:image/svg+xml;base64," + Data(xml.utf8).base64EncodedString()
+        }
+        let named = encoded("<svg><title>Settings &amp; Tools</title></svg>")
+        let symbol = encoded("<svg><use href='#icon-search'/></svg>")
+        let unnamed = encoded("<svg><circle r='1'/></svg>")
+        let explicit = encoded("<svg><rect width='1'/></svg>")
+        let remote = encoded("<svg><path d='M0 0'/></svg>")
+        let html = """
+            <img alt="Diagram" src="\(named)">
+            <img alt="Diagram" src="\(symbol)">
+            <img alt="Diagram" src="\(unnamed)">
+            <img data-ioant-media-name="Preferences" src="\(explicit)">
+            <img alt="[Image unavailable offline]" data-ioant-image-origin="https://example.com/icons/download.svg" src="\(remote)">
+            """
+        let items = NoteMedia.extract(from: [NotePart(html: html)])
+        XCTAssertEqual(items.map(\.title), ["Settings & Tools", "icon-search", "", "Preferences", "download.svg"])
     }
 
     func testSavedVideoFileUsesLocalPlaybackAndKeepsItsSource() throws {

@@ -52,7 +52,7 @@
     state.imageBytes += data.length; dst.src = data; return true;
   }
   function snapshotImage(src, dst) {
-    dst.alt = src.alt || '[Image unavailable offline]';
+    dst.alt = src.alt || src.getAttribute('aria-label') || src.title || '[Image unavailable offline]';
     dst.style.imageRendering = 'auto';
     const url = src.currentSrc || src.src || '';
     // Preserve original encoded bytes when available locally. In particular,

@@ -41,7 +41,22 @@
     svg.setAttribute('height', String(Math.ceil(r.height)));
     if (!svg.hasAttribute('viewBox')) svg.setAttribute('viewBox','0 0 '+r.width+' '+r.height);
     const xml = new XMLSerializer().serializeToString(svg);
-    dst.alt = src.getAttribute('aria-label') || svg.querySelector('title')?.textContent || 'Diagram';
+    // The label belongs to this icon, not arbitrary surrounding page text.
+    const label = node => {
+      if (!node) return '';
+      const references = (node.getAttribute('aria-labelledby') || '').trim().split(/\s+/).slice(0,8);
+      return references.map(id => document.getElementById(id)?.textContent || '').join(' ').trim() ||
+        node.getAttribute('aria-label') || node.getAttribute('title') || '';
+    };
+    const use = src.querySelector('use');
+    const symbol = use?.getAttribute('href') || use?.getAttribute('xlink:href') || '';
+    const control = src.closest('button,a,[role="button"],[role="menuitem"]');
+    const candidates = [label(src), src.querySelector(':scope > title')?.textContent,
+      src.getAttribute('data-icon'), label(control),
+      /^#[\w:.-]+$/.test(symbol) ? symbol.slice(1) : '', src.id];
+    const name = candidates.map(value => (value || '').replace(/\s+/g,' ').trim()).find(Boolean) || '';
+    dst.alt = name.slice(0,200);
+    if (name) dst.setAttribute('data-ioant-media-name',name.slice(0,200));
     dst.style.width = Math.ceil(r.width) + 'px';
     dst.style.maxWidth = '100%'; dst.style.height = 'auto';
     attachData(dst,'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml));

@@ -37,13 +37,14 @@ public struct NoteMedia: Equatable, Sendable {
     public var thumbnailDocument: String? {
         guard let source = thumbnailSource else { return nil }
         return Self.document("<img src=\"\(NotePart.escape(source))\" alt=\"\(NotePart.escape(title))\">",
-                             vectorBackground: source.prefix(100).lowercased().hasPrefix("data:image/svg+xml"))
+                             vectorBackground: source.prefix(100).lowercased().hasPrefix("data:image/svg+xml"),
+                             enlargeVector: source.prefix(100).lowercased().hasPrefix("data:image/svg+xml"))
     }
 
     private static func document(_ markup: String, vectorBackground: Bool, enlargeVector: Bool = false) -> String {
         // This gray provides contrast for both black and white transparent artwork.
         let background = vectorBackground ? "background-color:#757575" : ""
-        let vectorSize = enlargeVector ? "img{width:min(76vw,480px);height:min(72vh,380px)}" : ""
+        let vectorSize = enlargeVector ? "img{width:min(88vw,480px);height:min(84vh,380px);object-fit:contain}" : ""
         return """
         <!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
         <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; media-src data:; style-src 'unsafe-inline'; base-uri 'none'">
@@ -104,7 +105,9 @@ public struct NoteMedia: Equatable, Sendable {
                 guard embedded != nil || source != nil else { return }
                 if let key = explicitSource?.absoluteString ?? embedded,
                    !seen.insert(kind.rawValue + key).inserted { return }
-                let title = values["alt"] ?? values["title"] ?? ""
+                let title = kind == .svg
+                    ? vectorTitle(values: values, embedded: embedded, relativeTo: part.sourceURL)
+                    : values["alt"] ?? values["title"] ?? ""
                 let poster = (values["data-ioant-media-poster"] ?? values["poster"]).flatMap {
                     $0.prefix(11).lowercased() == "data:image/" ? $0 : nil
                 }
@@ -112,6 +115,50 @@ public struct NoteMedia: Equatable, Sendable {
             }
         }
         return items
+    }
+
+    // Recover source metadata from old snapshots without executing SVG or
+    // fetching network resources. Limit work on large embedded diagrams.
+    private static let svgRoot = try! NSRegularExpression(
+        pattern: #"<svg\b((?:"[^"]*"|'[^']*'|[^'">])*)>"#, options: .caseInsensitive)
+    private static let svgTitle = try! NSRegularExpression(
+        pattern: #"<title\b[^>]*>([^<]{1,500})</title\s*>"#, options: .caseInsensitive)
+    private static let svgUse = try! NSRegularExpression(
+        pattern: #"<use\b((?:"[^"]*"|'[^']*'|[^'">])*)>"#, options: .caseInsensitive)
+
+    private static func vectorTitle(values: [String: String], embedded: String?, relativeTo base: String?) -> String {
+        func clean(_ raw: String?) -> String? {
+            guard let raw else { return nil }
+            let name = raw.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            guard !name.isEmpty, name.lowercased() != "diagram", name != "[Image unavailable offline]" else { return nil }
+            return String(name.prefix(200))
+        }
+        for key in ["data-ioant-media-name", "alt", "aria-label", "title", "data-icon"] {
+            if let name = clean(values[key]) { return name }
+        }
+        if let embedded, embedded.utf8.count <= 1024 * 1024,
+           let data = MediaData(url: embedded), let xml = String(data: data.bytes, encoding: .utf8) {
+            let ns = xml as NSString
+            let range = NSRange(location: 0, length: ns.length)
+            if let match = svgTitle.firstMatch(in: xml, range: range),
+               let name = clean(decode(ns.substring(with: match.range(at: 1)))) { return name }
+            if let match = svgRoot.firstMatch(in: xml, range: range) {
+                let attrs = parseAttributes(ns.substring(with: match.range(at: 1)))
+                for key in ["aria-label", "title", "data-icon", "id"] {
+                    if let name = clean(attrs[key]) { return name }
+                }
+            }
+            if let match = svgUse.firstMatch(in: xml, range: range) {
+                let attrs = parseAttributes(ns.substring(with: match.range(at: 1)))
+                if let href = attrs["href"] ?? attrs["xlink:href"], href.hasPrefix("#"),
+                   let name = clean(String(href.dropFirst())) { return name }
+            }
+        }
+        for key in ["data-ioant-image-origin", "src"] {
+            if let raw = values[key], let url = webURL(raw, relativeTo: base),
+               url.pathExtension.lowercased() == "svg", let name = clean(url.lastPathComponent) { return name }
+        }
+        return ""
     }
 
     static func parseAttributes(_ raw: String) -> [String: String] {
