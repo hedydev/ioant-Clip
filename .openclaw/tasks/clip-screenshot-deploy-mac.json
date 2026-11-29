@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "title": "Build signed Mac screenshot update and relaunch exact daily client",
+  "steps": [
+    {
+      "name": "build_signed_mac",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/build_capture_extensions_mac.sh",
+      "timeoutSeconds": 300
+    },
+    {
+      "name": "relaunch_mac",
+      "runtime": "bash",
+      "script": "scripts/relaunch_mac.sh",
+      "timeoutSeconds": 120
+    },
+    {
+      "name": "inspect_icon",
+      "runtime": "python",
+      "script": "scripts/cloudkit/inspect_mac_app_icon.py",
+      "timeoutSeconds": 60
+    }
+  ],
+  "artifacts": []
+}
