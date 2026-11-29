@@ -13,6 +13,8 @@ import OSLog
     @Published private(set) var libraryWriteBusy = false
     @Published private(set) var captureInboxIssue: String?
     @Published var error: LibraryIssue?
+    @Published private(set) var cleanupScheduled = false
+    private static let cleanupKey = "storage.v2.cleanupNextLaunch"
     private var colors: [String:TagColor] = [:]
     private var repository: ClipLocalRepository?
     private var inboxHealth = InboxHealth()
@@ -23,11 +25,30 @@ import OSLog
 
     init(root: URL = LibraryLocation.v2Root) {
         self.root = root
+        // Only the daily root can consume a user-confirmed maintenance request.
+        // This occurs before any repository, reader or capture worker opens.
+        if root == LibraryLocation.v2Root {
+            let defaults = ClipPreferencesScope.defaults
+            cleanupScheduled = defaults.bool(forKey: Self.cleanupKey)
+            if cleanupScheduled {
+                do {
+                    _ = try ClipLocalRepository.reclaimUnusedAssets(root:root)
+                    defaults.removeObject(forKey:Self.cleanupKey)
+                    cleanupScheduled = false
+                } catch { self.error = LibraryIssue("sync.v2.cleanupFailed",detail:error.localizedDescription) }
+            }
+        }
         do {
             let db = try ClipLocalRepository(root: root)
             try refresh(db)
             repository = db
         } catch { self.error = LibraryIssue("error.library.open", detail: error.localizedDescription) }
+    }
+
+    func setCleanupScheduled(_ value: Bool) {
+        guard root == LibraryLocation.v2Root, repository != nil else { return }
+        ClipPreferencesScope.defaults.set(value,forKey:Self.cleanupKey)
+        cleanupScheduled = value
     }
 
     private func refresh(_ db: ClipLocalRepository) throws {

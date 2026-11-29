@@ -69,6 +69,22 @@ public struct ClipAssetStore: Sendable {
         return try Data(contentsOf: url, options: .mappedIfSafe)
     }
 
+    /// Only the exclusive V2 repository maintenance transaction may call this.
+    /// A missing previously registered file is safe to reconcile; a corrupt
+    /// file, invalid directory or symbolic link is not.
+    func removeUnreferencedFile(_ reference: ClipAssetReference) throws -> Bool {
+        let url = try location(reference)
+        do {
+            try Self.requireDirectory(root)
+            try Self.requireDirectory(url.deletingLastPathComponent())
+            let verified = try file(for:reference)
+            try FileManager.default.removeItem(at:verified)
+            return true
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
+            return false
+        }
+    }
+
     private func location(_ reference: ClipAssetReference) throws -> URL {
         guard reference.byteCount >= 0, reference.sha256.utf8.count == 64,
               reference.sha256.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) })

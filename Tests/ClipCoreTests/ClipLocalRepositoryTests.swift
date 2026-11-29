@@ -3,6 +3,33 @@ import XCTest
 @testable import ClipCore
 
 final class ClipLocalRepositoryTests: XCTestCase {
+    func testExclusiveCleanupPreservesSharedAssetsAndRetries() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at:root) }
+        let shared = NotePart(text:"shared",image:Data(repeating:21,count:8192))
+        let unique = NotePart(text:"unique",image:Data(repeating:22,count:4096))
+        let a = Note(title:"A",parts:[shared,unique])
+        let b = Note(title:"B",parts:[shared])
+        var retained: Int64 = 0
+        do {
+            let db = try ClipLocalRepository(root:root)
+            try db.insert(a)
+            try db.insert(b)
+            try db.delete([a.id])
+            retained = try db.usage().retainedUnreferencedBytes
+            XCTAssertGreaterThan(retained,0)
+            XCTAssertThrowsError(try ClipLocalRepository.reclaimUnusedAssets(root:root))
+            XCTAssertEqual(try db.note(b.id),b)
+        }
+        let result = try ClipLocalRepository.reclaimUnusedAssets(root:root)
+        XCTAssertEqual(result.removedBytes,retained)
+        XCTAssertEqual(result.removedAssets,2)
+        XCTAssertEqual(try ClipLocalRepository.reclaimUnusedAssets(root:root).removedAssets,0)
+        let db = try ClipLocalRepository(root:root,create:false)
+        XCTAssertEqual(try db.usage().retainedUnreferencedBytes,0)
+        XCTAssertEqual(try db.note(b.id),b)
+    }
+
     func testMovieReferencesAndMetadataWithoutReadingPayloads() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at:root) }

@@ -4,6 +4,7 @@ struct LocalStorageSection: View {
     @EnvironmentObject private var store: LocalLibraryStore
     @EnvironmentObject private var language: LanguagePreferences
     @State private var expanded = false
+    @State private var confirmCleanup = false
 
     var body: some View {
         let root = store.root
@@ -21,6 +22,18 @@ struct LocalStorageSection: View {
                     }
                 }
             } label: { Text(verbatim: language.localized("sync.usage.details")) }
+            if store.cleanupScheduled {
+                ModalDescription(key: "sync.v2.cleanupScheduled")
+                Button("sync.v2.cleanupCancel") { store.setCleanupScheduled(false) }
+            } else {
+                Button("sync.v2.cleanup") { confirmCleanup = true }
+            }
+        }
+        .confirmationDialog(Text("sync.v2.cleanup"),isPresented:$confirmCleanup,titleVisibility:.visible) {
+            Button("sync.v2.cleanup",role:.destructive) { store.setCleanupScheduled(true) }
+            Button("common.cancel",role:.cancel) {}
+        } message: {
+            Text("sync.v2.cleanupDescription")
         }
     }
 }

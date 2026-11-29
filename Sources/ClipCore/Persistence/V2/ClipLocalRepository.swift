@@ -44,12 +44,18 @@ public final class ClipLocalRepository {
     }
     public let assets: ClipAssetStore
     private let db: OpaquePointer
+    private let lease: ClipLibraryLease
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
 
-    public init(root: URL, create: Bool = true) throws {
+    public convenience init(root: URL, create: Bool = true) throws {
+        try self.init(root: root, create: create, exclusive: false)
+    }
+
+    private init(root: URL, create: Bool, exclusive: Bool) throws {
         let fm = FileManager.default
         if create { try fm.createDirectory(at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700]) }
+        lease = try ClipLibraryLease(root: root, exclusive: exclusive)
         assets = ClipAssetStore(root: root.appendingPathComponent("assets", isDirectory: true))
         var handle: OpaquePointer?
         guard sqlite3_open_v2(root.appendingPathComponent("library-v2.sqlite3").path, &handle,
@@ -351,6 +357,57 @@ public final class ClipLocalRepository {
                 sqlite3_column_int64($0,0)
             }.first ?? 0
             return Usage(clips: clips, referencedAssets: live.0, referencedBytes: live.1, retainedUnreferencedBytes: retained)
+        }
+    }
+
+    public struct CleanupResult: Equatable, Sendable {
+        public let removedAssets: Int
+        public let removedBytes: Int64
+    }
+
+    /// Only before opening the app's long-lived repository. Never delete while
+    /// another repository (including a reader or staging writer) is active.
+    /// This deliberately does not scan/delete unknown or unregistered files.
+    public static func reclaimUnusedAssets(root: URL) throws -> CleanupResult {
+        let db = try ClipLocalRepository(root:root,create:false,exclusive:true)
+        return try db.reclaimRegisteredAssets()
+    }
+
+    private func reclaimRegisteredAssets() throws -> CleanupResult {
+        try transaction {
+            let candidates = try query("SELECT hash,byte_count FROM assets a WHERE NOT EXISTS(SELECT 1 FROM part_assets p WHERE p.hash=a.hash)") {
+                ClipAssetReference(sha256:string($0,0),byteCount:sqlite3_column_int64($0,1))
+            }
+            guard !candidates.isEmpty else { return CleanupResult(removedAssets:0,removedBytes:0) }
+            // Cross-check the actual stored envelopes against the reference
+            // index before unlinking anything. Any inconsistency fails closed.
+            let violations = try query("PRAGMA foreign_key_check") { _ in true }
+            guard violations.isEmpty else { throw Error(errorDescription:"Invalid V2 reference index.") }
+            let _: [Void] = try query("SELECT note_id,position,payload FROM clip_parts") { cursor in
+                try Task.checkCancellation()
+                let part = try decoder.decode(StoredClipPart.self,from:blob(cursor,2))
+                let refs = try query("""
+                    SELECT a.hash,a.byte_count FROM part_assets p JOIN assets a ON a.hash=p.hash
+                    WHERE p.note_id=? AND p.position=?
+                    """,[.text(string(cursor,0)),.integer(Int(sqlite3_column_int64(cursor,1)))]) {
+                    ClipAssetReference(sha256:string($0,0),byteCount:sqlite3_column_int64($0,1))
+                }
+                guard Set(refs) == part.assets else { throw Error(errorDescription:"V2 asset references disagree.") }
+            }
+            var removed = 0
+            var bytes: Int64 = 0
+            for ref in candidates {
+                try Task.checkCancellation()
+                // File first, row second. A crash can leave a registered
+                // unreferenced missing file; retry handles that safely.
+                if try assets.removeUnreferencedFile(ref) {
+                    removed += 1
+                    bytes += ref.byteCount
+                }
+                try execute("DELETE FROM assets WHERE hash=? AND NOT EXISTS(SELECT 1 FROM part_assets WHERE hash=?)",
+                            [.text(ref.sha256),.text(ref.sha256)])
+            }
+            return CleanupResult(removedAssets:removed,removedBytes:bytes)
         }
     }
 
