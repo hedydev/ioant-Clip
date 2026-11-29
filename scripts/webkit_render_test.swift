@@ -216,7 +216,22 @@ import Foundation
             print("SVG thumbnail artwork coverage: \(redSamples)/\(samples)")
             guard redSamples * 5 > samples else { throw TestError.thumbnailFailed }
         }
-        print("Media thumbnails: bounded raster, cache reuse, and serial SVG snapshots passed")
+        // The reader reuses the cache while switching tabs and invalidates
+        // it only when its stored fragment sequence changes.
+        store.invalidate()
+        guard let refreshed = await store.image(for: id, media: item),
+              refreshed !== thumb, refreshed.width == thumb.width else { throw TestError.thumbnailFailed }
+        let invalidatedID = UUID()
+        store.isScrolling = true
+        let queued = Task { await store.image(for: invalidatedID, media: vector) }
+        try await Task.sleep(for: .milliseconds(300))
+        store.invalidate()
+        let discarded = await queued.value
+        guard discarded == nil, let restored = await store.image(for: invalidatedID, media: vector) else {
+            throw TestError.thumbnailFailed
+        }
+        guard restored.width > 0 else { throw TestError.thumbnailFailed }
+        print("Media thumbnails: bounded raster, cache reuse, invalidation, stale work rejection and serial SVG snapshots passed")
     }
 
 }

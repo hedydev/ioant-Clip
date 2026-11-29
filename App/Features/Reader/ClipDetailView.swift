@@ -115,6 +115,7 @@ private struct ClipReaderContent: View {
     let note: Note
     let mode: Mode
     let sheetParentSize: CGSize
+    @StateObject private var thumbnails = MediaThumbnailStore()
     @State private var preparedParts: [NotePart]?
     @State private var cache: [Mode: Prepared] = [:]
 
@@ -136,9 +137,9 @@ private struct ClipReaderContent: View {
                             .padding(LayoutMetrics.large)
                     }
                 case .media(let sections):
-                    ClipMediaView(sections: sections, parentSize: sheetParentSize)
+                    ClipMediaView(sections: sections, parentSize: sheetParentSize, thumbnails: thumbnails)
                 case .links(let links):
-                    ClipLinksView(links: links, parentSize: sheetParentSize)
+                    ClipLinksView(links: links, parentSize: sheetParentSize, thumbnails: thumbnails)
                 }
             } else {
                 ReaderLoadingView()
@@ -148,6 +149,7 @@ private struct ClipReaderContent: View {
             if preparedParts != request.parts {
                 preparedParts = request.parts
                 cache.removeAll()
+                thumbnails.invalidate()
             }
             guard !Task.isCancelled, cache[request.mode] == nil else { return }
             let mode = request.mode

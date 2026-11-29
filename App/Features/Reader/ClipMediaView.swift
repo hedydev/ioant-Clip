@@ -21,7 +21,7 @@ struct ClipMediaView: View {
     let sections: [ClipMediaSection]
     let parentSize: CGSize
     @State private var preview: ClipMediaSection.Item?
-    @StateObject private var thumbnails = MediaThumbnailStore()
+    let thumbnails: MediaThumbnailStore
 
     var body: some View {
         if sections.isEmpty {

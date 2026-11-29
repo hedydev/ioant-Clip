@@ -4,7 +4,7 @@ struct ClipLinksView: View {
     let links: [NoteLink]
     let parentSize: CGSize
     @State private var selectedLink: NoteLink?
-    @StateObject private var thumbnails = MediaThumbnailStore()
+    let thumbnails: MediaThumbnailStore
 
     var body: some View {
         if links.isEmpty {

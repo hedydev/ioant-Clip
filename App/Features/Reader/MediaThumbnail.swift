@@ -16,6 +16,7 @@ import AppKit
     private let decoder = MediaThumbnailDecoder()
     private let vectorRenderer = MediaVectorThumbnailRenderer()
     private var pendingVector: Task<CGImage?, Never>?
+    private var generation = UUID()
     var isScrolling = false
 
     init() {
@@ -23,21 +24,34 @@ import AppKit
         cache.totalCostLimit = 16 * 1024 * 1024
     }
 
+    /// A reader owns this store for the lifetime of its selected clip, not
+    /// the lifetime of an individual tab. A changed fragment sequence
+    /// invalidates old identifiers and in-flight results.
+    func invalidate() {
+        generation = UUID()
+        cache.removeAllObjects()
+        pendingVector?.cancel()
+        isScrolling = false
+    }
+
     func image(for id: UUID, media: NoteMedia) async -> CGImage? {
+        let requestedGeneration = generation
         if let entry = cache.object(forKey: id as NSUUID) { return entry.image }
         guard let source = media.thumbnailSource, !Task.isCancelled else { return nil }
         let image: CGImage?
         if source.prefix(100).lowercased().hasPrefix("data:image/svg+xml") {
             try? await Task.sleep(for: .milliseconds(220))
-            guard !Task.isCancelled else { return nil }
+            guard !Task.isCancelled, generation == requestedGeneration else { return nil }
             if let entry = cache.object(forKey: id as NSUUID) { return entry.image }
             let previous = pendingVector
             let work = Task {
                 _ = await previous?.value
-                while isScrolling, !Task.isCancelled {
+                while isScrolling, !Task.isCancelled, generation == requestedGeneration {
                     try? await Task.sleep(for: .milliseconds(120))
                 }
-                guard !Task.isCancelled, let html = media.thumbnailDocument else { return nil as CGImage? }
+                guard !Task.isCancelled, generation == requestedGeneration else { return nil as CGImage? }
+                if let entry = cache.object(forKey: id as NSUUID) { return entry.image }
+                guard let html = media.thumbnailDocument else { return nil as CGImage? }
                 return await vectorRenderer.image(for: html)
             }
             pendingVector = work
@@ -49,9 +63,10 @@ import AppKit
         } else {
             image = await decoder.image(for: source)
         }
-        guard !Task.isCancelled else { return nil }
-        let cost = image.map { $0.bytesPerRow * $0.height } ?? 1
-        cache.setObject(Entry(image), forKey: id as NSUUID, cost: cost)
+        guard !Task.isCancelled, generation == requestedGeneration, let image else { return nil }
+        // A cancelled or timed-out WebKit render is transient; do not cache
+        // a nil result and permanently hide the thumbnail for this clip.
+        cache.setObject(Entry(image), forKey: id as NSUUID, cost: image.bytesPerRow * image.height)
         return image
     }
 }
