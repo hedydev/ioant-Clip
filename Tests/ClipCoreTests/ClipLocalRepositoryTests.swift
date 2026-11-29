@@ -3,6 +3,34 @@ import XCTest
 @testable import ClipCore
 
 final class ClipLocalRepositoryTests: XCTestCase {
+    func testMovieReferencesAndMetadataWithoutReadingPayloads() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at:root) }
+        XCTAssertThrowsError(try ClipLocalRepository(root:root,create:false))
+        let db = try ClipLocalRepository(root:root)
+        let input = root.appendingPathComponent("source.mp4")
+        let bytes = Data(repeating: 7,count: 700_000)
+        try bytes.write(to:input)
+        let ref = MediaFileReference(id:UUID(),kind:.movie,byteCount:Int64(bytes.count))
+        let a = Note(title:"Movie",tags:["Shared"],parts:[.init(mediaFile:ref)])
+        let b = Note(title:"Target",parts:[.init(text:"body")])
+        try db.insert(a,mediaFiles:[0:input])
+        try db.insert(b)
+        let worker = try ClipLocalRepository(root:root,create:false)
+        let restored = try XCTUnwrap(worker.note(a.id)?.parts.first?.mediaFile)
+        XCTAssertEqual(restored.id,ref.id)
+        XCTAssertEqual(try db.assets.data(for:XCTUnwrap(restored.asset)),bytes)
+        XCTAssertTrue(try worker.insertParts(from:a.id,into:b.id,expectedGeneration:0,at:1))
+        XCTAssertFalse(try db.insertParts(from:a.id,into:b.id,expectedGeneration:0,at:0))
+        XCTAssertEqual(try db.note(b.id)?.parts.last?.mediaFile,restored)
+        XCTAssertTrue(try worker.appendTag("Other",to:b.id))
+        XCTAssertEqual(try db.metadata().tagCounts,["Shared":2,"Other":1])
+        XCTAssertEqual(try db.readPage(filter:.tag("Shared")).total,2)
+        XCTAssertTrue(try db.matchesFilter(.tag("Other"),note:b.id))
+        try db.delete([a.id])
+        XCTAssertEqual(try db.assets.data(for:XCTUnwrap(restored.asset)),bytes)
+    }
+
     func testOfflineCRUDAndDeduplicatedReferencesAcrossReopen() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

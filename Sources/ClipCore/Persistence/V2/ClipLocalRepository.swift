@@ -21,6 +21,16 @@ public final class ClipLocalRepository {
         public let parts: [StoredClipPart]
         public let generation: Int
     }
+    public struct Metadata: Equatable, Sendable {
+        public let totalCount: Int
+        public let untaggedCount: Int
+        public let tagCounts: [String: Int]
+        public let colors: [String: TagColor]
+    }
+    public struct Page: Sendable {
+        public let rows: [Row]
+        public let total: Int?
+    }
     public struct Usage: Equatable, Sendable {
         public let clips: Int
         public let referencedAssets: Int
@@ -37,13 +47,13 @@ public final class ClipLocalRepository {
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
 
-    public init(root: URL) throws {
+    public init(root: URL, create: Bool = true) throws {
         let fm = FileManager.default
-        try fm.createDirectory(at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        if create { try fm.createDirectory(at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700]) }
         assets = ClipAssetStore(root: root.appendingPathComponent("assets", isDirectory: true))
         var handle: OpaquePointer?
         guard sqlite3_open_v2(root.appendingPathComponent("library-v2.sqlite3").path, &handle,
-                              SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX, nil) == SQLITE_OK,
+                              SQLITE_OPEN_READWRITE | (create ? SQLITE_OPEN_CREATE : 0) | SQLITE_OPEN_FULLMUTEX, nil) == SQLITE_OK,
               let handle else {
             sqlite3_close(handle)
             throw Error(errorDescription: "Unable to open V2 library.")
@@ -51,10 +61,16 @@ public final class ClipLocalRepository {
         db = handle
         sqlite3_busy_timeout(db, 3000)
         try execute("PRAGMA foreign_keys = ON")
+        if !create {
+            let version = try query("PRAGMA user_version") { sqlite3_column_int($0, 0) }.first ?? 0
+            guard version == 2 else { throw Error(errorDescription: "Unsupported V2 library schema.") }
+            return
+        }
         try transaction {
             let version = try query("PRAGMA user_version") { sqlite3_column_int($0, 0) }.first ?? 0
             guard version == 0 || version == 2 else { throw Error(errorDescription: "Unsupported V2 library schema.") }
             if version == 0 {
+                guard create else { throw Error(errorDescription: "V2 library is not initialized.") }
                 try execute("""
                     CREATE TABLE clips (
                         id TEXT PRIMARY KEY, title TEXT NOT NULL, title_search TEXT NOT NULL,
@@ -82,6 +98,7 @@ public final class ClipLocalRepository {
                         FOREIGN KEY(note_id,position) REFERENCES clip_parts(note_id,position) ON DELETE CASCADE
                     );
                     CREATE INDEX part_assets_hash ON part_assets(hash);
+                    CREATE TABLE capture_receipts (id TEXT PRIMARY KEY);
                     PRAGMA user_version = 2;
                     """)
             }
@@ -96,17 +113,45 @@ public final class ClipLocalRepository {
               mediaFiles.keys.allSatisfy({ note.parts.indices.contains($0) }) else {
             throw Error(errorDescription: "Invalid clip content.")
         }
-        let parts = try note.parts.enumerated().map { index, part in
-            try Task.checkCancellation()
-            return IndexedPart(part: try StoredClipPart(part: part, store: assets, resolvedMediaFile: mediaFiles[index]),
-                               search: Self.searchKey(part.text),
-                               summary: String(part.text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(500)))
-        }
+        let parts = try stageParts(note, mediaFiles: mediaFiles)
         try transaction {
             try insertRecord(id: note.id, title: note.title, created: note.createdAt,
                              marker: note.marker, tags: note.tags, parts: parts)
         }
         return note.id
+    }
+
+    private func stageParts(_ note: Note, mediaFiles: [Int: URL] = [:]) throws -> [IndexedPart] {
+        try note.parts.enumerated().map { index, part in
+            try Task.checkCancellation()
+            return IndexedPart(part: try StoredClipPart(part: part, store: assets, resolvedMediaFile: mediaFiles[index]),
+                               search: Self.searchKey(part.text),
+                               summary: String(part.text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(500)))
+        }
+    }
+
+    /// Durable receipt and clip commit share one transaction. A retried
+    /// inbox file cannot recreate a clip the user has since deleted.
+    public func drainInbox(_ directory: URL) throws -> CaptureInbox.Result {
+        try CaptureInbox.drain(directory: directory) { id, read in
+            if try hasReceipt(id) { return false }
+            let capture = try read()
+            var library = NoteLibrary()
+            guard library.add(capture.part, title: capture.title, id: id) != nil,
+                  let note = library.notes.first else { throw WebCapture.ImportError.empty }
+            let parts = try stageParts(note)
+            return try transaction {
+                guard try !hasReceipt(id) else { return false }
+                try insertRecord(id: id, title: note.title, created: note.createdAt, marker: note.marker,
+                                 tags: note.tags, parts: parts)
+                try execute("INSERT INTO capture_receipts VALUES (?)", [.text(id.uuidString)])
+                return true
+            }
+        }
+    }
+
+    private func hasReceipt(_ id: UUID) throws -> Bool {
+        try query("SELECT 1 FROM capture_receipts WHERE id=?", [.text(id.uuidString)]) { _ in true }.first ?? false
     }
 
     public func record(_ id: UUID) throws -> Record? {
@@ -120,7 +165,7 @@ public final class ClipLocalRepository {
     }
 
     /// In-memory Note is the existing renderer DTO, not the V1 storage.
-    /// Movie playback is wired in the next stage.
+    /// Movie references retain their typed identity and V2 asset hash.
     public func note(_ id: UUID) throws -> Note? {
         guard let record = try record(id) else { return nil }
         let row = record.row
@@ -151,6 +196,32 @@ public final class ClipLocalRepository {
                 guard !key.isEmpty else { continue }
                 try execute("INSERT OR REPLACE INTO tag_colors VALUES (?,?)", [.text(key), .blob(try encoder.encode(color))])
             }
+            return true
+        }
+    }
+
+    public func appendTag(_ tag: String, to id: UUID) throws -> Bool {
+        try transaction {
+            guard let current = try row(id) else { return false }
+            let tags = Note.normalizedTags(current.tags + [tag])
+            if tags != current.tags {
+                try replaceTags(id,tags)
+                try execute("UPDATE clips SET generation=generation+1 WHERE id=?", [.text(id.uuidString)])
+            }
+            return true
+        }
+    }
+
+    public func insertParts(from source: UUID, into target: UUID, expectedGeneration: Int, at index: Int) throws -> Bool {
+        try transaction {
+            guard source != target, try generation(target) == expectedGeneration,
+                  let sourceRow = try row(source), let targetRow = try row(target) else { return false }
+            var parts = try indexedParts(target)
+            let incoming = try indexedParts(source)
+            guard (0...parts.count).contains(index), !incoming.isEmpty else { return false }
+            parts.insert(contentsOf: incoming, at: index)
+            try replaceParts(target,parts)
+            try replaceTags(target,targetRow.tags + sourceRow.tags)
             return true
         }
     }
@@ -207,30 +278,60 @@ public final class ClipLocalRepository {
     }
 
     public func page(query text: String = "", filter: TagFilter = .all, after: Row? = nil, limit: Int = 40) throws -> [Row] {
+        try readPage(query: text, filter: filter, after: after, limit: limit).rows
+    }
+
+    public func readPage(query text: String = "", filter: TagFilter = .all, after: Row? = nil, limit: Int = 40) throws -> Page {
         try transaction(begin: "BEGIN") {
-            var sql = "SELECT c.id FROM clips c WHERE 1=1"
-            var args: [Value] = []
-            if !text.isEmpty {
-                let key = Value.text(Self.searchKey(text))
-                sql += " AND (instr(c.title_search,?)>0 OR EXISTS(SELECT 1 FROM clip_parts p WHERE p.note_id=c.id AND instr(p.search,?)>0) OR EXISTS(SELECT 1 FROM clip_tags t WHERE t.note_id=c.id AND instr(t.key,?)>0))"
-                args += [key,key,key]
-            }
-            switch filter {
-            case .all: break
-            case .untagged: sql += " AND NOT EXISTS(SELECT 1 FROM clip_tags t WHERE t.note_id=c.id)"
-            case .tag(let name):
-                sql += " AND EXISTS(SELECT 1 FROM clip_tags t WHERE t.note_id=c.id AND t.key=?)"
-                args.append(.text(TagColor.key(name)))
-            }
+            var (condition,args) = predicate(text,filter)
+            let total = after == nil ? try count(where: condition,args: args) : nil
             if let after {
                 let time = after.createdAt.timeIntervalSinceReferenceDate
-                sql += " AND (c.created < ? OR (c.created = ? AND c.id > ?))"
+                condition += " AND (c.created < ? OR (c.created = ? AND c.id > ?))"
                 args += [.real(time),.real(time),.text(after.id.uuidString)]
             }
-            sql += " ORDER BY c.created DESC,c.id ASC LIMIT ?"
             args.append(.integer(max(1,min(limit,100))))
-            let ids = try query(sql,args) { try uuid($0,0) }
-            return try ids.compactMap(row)
+            let ids = try query("SELECT c.id FROM clips c" + condition + " ORDER BY c.created DESC,c.id ASC LIMIT ?",args) { try uuid($0,0) }
+            return Page(rows:try ids.compactMap(row),total:total)
+        }
+    }
+
+    private func predicate(_ text: String, _ filter: TagFilter) -> (String,[Value]) {
+        var sql = " WHERE 1=1"
+        var args: [Value] = []
+        if !text.isEmpty {
+            let key = Value.text(Self.searchKey(text))
+            sql += " AND (instr(c.title_search,?)>0 OR EXISTS(SELECT 1 FROM clip_parts p WHERE p.note_id=c.id AND instr(p.search,?)>0) OR EXISTS(SELECT 1 FROM clip_tags t WHERE t.note_id=c.id AND instr(t.key,?)>0))"
+            args += [key,key,key]
+        }
+        switch filter {
+        case .all: break
+        case .untagged: sql += " AND NOT EXISTS(SELECT 1 FROM clip_tags t WHERE t.note_id=c.id)"
+        case .tag(let name):
+            sql += " AND EXISTS(SELECT 1 FROM clip_tags t WHERE t.note_id=c.id AND t.key=?)"
+            args.append(.text(TagColor.key(name)))
+        }
+        return (sql,args)
+    }
+
+    private func count(where condition: String, args: [Value]) throws -> Int {
+        try query("SELECT COUNT(*) FROM clips c" + condition,args) { Int(sqlite3_column_int64($0,0)) }.first ?? 0
+    }
+
+    public func matchesFilter(_ filter: TagFilter, note id: UUID) throws -> Bool {
+        let (condition,args) = predicate("",filter)
+        return try query("SELECT 1 FROM clips c" + condition + " AND c.id=?",args + [.text(id.uuidString)]) { _ in true }.first ?? false
+    }
+
+    public func metadata() throws -> Metadata {
+        try transaction(begin: "BEGIN") {
+            let (all,args) = predicate("",.all)
+            let (untagged,untaggedArgs) = predicate("",.untagged)
+            let tags = try query("SELECT MIN(name),COUNT(DISTINCT note_id) FROM clip_tags GROUP BY key") {
+                (string($0,0),Int(sqlite3_column_int64($0,1)))
+            }.reduce(into: [String:Int]()) { $0[$1.0] = $1.1 }
+            return Metadata(totalCount:try count(where:all,args:args),untaggedCount:try count(where:untagged,args:untaggedArgs),
+                            tagCounts:tags,colors:try colors())
         }
     }
 
