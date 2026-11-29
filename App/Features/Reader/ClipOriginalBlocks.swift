@@ -22,10 +22,13 @@ struct ClipOriginalBlocks: View {
     }
     @State private var removal: Removal?
     @State private var dragSession = UUID()
+    @State private var pendingWrite = false
+    private var busy: Bool { pendingWrite || store.libraryWriteBusy }
 
     var body: some View {
         ScrollView {
             LazyVStack(spacing: LayoutMetrics.small) {
+                if busy { ProgressView().controlSize(.small) }
                 insertion(at: 0)
                 ForEach(documents.indices, id: \.self) { index in
                     VStack(alignment: .leading, spacing: 0) {
@@ -43,20 +46,20 @@ struct ClipOriginalBlocks: View {
                                 }
                                 Spacer()
                                 Button {
-                                    _ = store.movePart(in: note.id, from: index, to: index - 1, expected: note.parts)
+                                    _ = submit { await store.movePart(in: note.id, from: index, to: index - 1, expected: note.parts) }
                                 } label: {
                                     Label("reader.part.up", systemImage: "chevron.up").labelStyle(.iconOnly)
-                                }.buttonStyle(.borderless).disabled(index == 0)
+                                }.buttonStyle(.borderless).disabled(busy || index == 0)
                                 Button {
-                                    _ = store.movePart(in: note.id, from: index, to: index + 2, expected: note.parts)
+                                    _ = submit { await store.movePart(in: note.id, from: index, to: index + 2, expected: note.parts) }
                                 } label: {
                                     Label("reader.part.down", systemImage: "chevron.down").labelStyle(.iconOnly)
-                                }.buttonStyle(.borderless).disabled(index == documents.count - 1)
+                                }.buttonStyle(.borderless).disabled(busy || index == documents.count - 1)
                                 Button(role: .destructive) {
                                     removal = Removal(id: note.id, index: index, expected: note.parts)
                                 } label: {
                                     Label("reader.part.remove", systemImage: "trash").labelStyle(.iconOnly)
-                                }.buttonStyle(.borderless)
+                                }.buttonStyle(.borderless).disabled(busy)
                             }.padding(LayoutMetrics.small)
                         }
                         ClipOriginalBlock(html: documents[index])
@@ -71,27 +74,43 @@ struct ClipOriginalBlocks: View {
         .onChange(of: note.parts) { _, _ in dragSession = UUID() }
         .alert("reader.part.confirm", isPresented: Binding(get: { removal != nil }, set: { if !$0 { removal = nil } }), presenting: removal) { request in
             Button("common.delete", role: .destructive) {
-                _ = store.removePart(from: request.id, at: request.index, expected: request.expected)
+                _ = submit { await store.removePart(from: request.id, at: request.index, expected: request.expected) }
                 removal = nil
             }
             Button("common.cancel", role: .cancel) { removal = nil }
         }
     }
 
+    /// DropDestination reports acceptance synchronously, not persistence.
+    /// Reserve locally before launching work; the store reports a failed
+    /// transaction via its existing error alert. Never optimistically edit.
+    private func submit(_ operation: @escaping @MainActor () async -> Bool) -> Bool {
+        guard !busy else { return false }
+        pendingWrite = true
+        dragSession = UUID()
+        Task {
+            defer { pendingWrite = false }
+            _ = await operation()
+        }
+        return true
+    }
+
     private func insertion(at index: Int) -> some View {
-        ClipInsertionZone { source in
+        ClipInsertionZone(enabled: !busy) { source in
+            guard !busy, (0...note.parts.count).contains(index) else { return false }
             if let part = source.partIndex {
-                guard source.id == note.id, source.session == dragSession else { return false }
-                let moved = store.movePart(in: note.id, from: part, to: index, expected: note.parts)
-                if moved { dragSession = UUID() }
-                return moved
+                guard source.id == note.id, source.session == dragSession,
+                      note.parts.indices.contains(part), index != part, index != part + 1 else { return false }
+                return submit { await store.movePart(in: note.id, from: part, to: index, expected: note.parts) }
             }
-            return store.insertParts(from: source.id, into: note.id, at: index, expected: note.parts)
+            guard source.id != note.id else { return false }
+            return submit { await store.insertParts(from: source.id, into: note.id, at: index, expected: note.parts) }
         }
     }
 }
 
 private struct ClipInsertionZone: View {
+    let enabled: Bool
     let insert: (ClipDragReference) -> Bool
     @State private var targeted = false
     var body: some View {
@@ -101,9 +120,10 @@ private struct ClipInsertionZone: View {
             .frame(height: 16)
             .contentShape(Rectangle())
             .dropDestination(for: ClipDragReference.self) { items, _ in
-                guard items.count == 1, let source = items.first else { return false }
+                guard enabled, items.count == 1, let source = items.first else { return false }
                 return insert(source)
-            } isTargeted: { targeted = $0 }
+            } isTargeted: { targeted = enabled && $0 }
+            .onChange(of: enabled) { _, value in if !value { targeted = false } }
             .accessibilityLabel(Text("reader.part.insert"))
     }
 }

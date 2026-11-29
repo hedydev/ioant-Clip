@@ -179,14 +179,20 @@ import OSLog
         await backgroundMutation { try $0.deleteClips(ids) } == true
     }
 
-    func insertParts(from source: UUID, into target: UUID, at position: Int, expected: [NotePart]) -> Bool {
-        selectedMutation { try $0.insertParts(from: source, into: target, at: position, expected: expected) } == true
+    func insertParts(from source: UUID, into target: UUID, at position: Int, expected: [NotePart]) async -> Bool {
+        let result = await backgroundMutation { try $0.insertParts(from: source, into: target, at: position, expected: expected) }
+        if result == false { error = LibraryIssue("error.reader.partsChanged") }
+        return result == true
     }
-    func movePart(in target: UUID, from source: Int, to gap: Int, expected: [NotePart]) -> Bool {
-        selectedMutation { try $0.movePart(in: target, from: source, to: gap, expected: expected) } == true
+    func movePart(in target: UUID, from source: Int, to gap: Int, expected: [NotePart]) async -> Bool {
+        let result = await backgroundMutation { try $0.movePart(in: target, from: source, to: gap, expected: expected) }
+        if result == false { error = LibraryIssue("error.reader.partsChanged") }
+        return result == true
     }
-    func removePart(from target: UUID, at position: Int, expected: [NotePart]) -> Bool {
-        selectedMutation { try $0.removePart(from: target, at: position, expected: expected) } == true
+    func removePart(from target: UUID, at position: Int, expected: [NotePart]) async -> Bool {
+        let result = await backgroundMutation { try $0.removePart(from: target, at: position, expected: expected) }
+        if result == false { error = LibraryIssue("error.reader.partsChanged") }
+        return result == true
     }
 
     func mergeClips(_ ids: Set<UUID>) async -> UUID? {

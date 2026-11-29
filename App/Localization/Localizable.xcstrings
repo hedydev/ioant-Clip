@@ -8085,6 +8085,41 @@
           }
         }
       }
+    },
+    "error.reader.partsChanged": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The clip content changed or the operation is no longer valid. Reopen the clip and try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收藏内容已变化或操作已失效，请重新打开收藏后重试。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收藏內容已變更或操作已失效，請重新開啟收藏後重試。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリップの内容が変更されたか、操作が無効になりました。開き直して再試行してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "클립 내용이 변경되었거나 작업이 유효하지 않습니다. 클립을 다시 열고 시도하세요."
+          }
+        }
+      }
     }
   },
   "version": "1.0"
