@@ -49,7 +49,7 @@ import SwiftUI
                 guard let event, let context else { return OSStatus(eventNotHandledErr) }
                 var key = EventHotKeyID()
                 let status = GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
-                    nil, UInt32(MemoryLayout<EventHotKeyID>.size), nil, &key)
+                    nil, MemoryLayout<EventHotKeyID>.size, nil, &key)
                 guard status == noErr, key.signature == 0x434c4950 else { return OSStatus(eventNotHandledErr) }
                 let owner = Unmanaged<ScreenshotShortcuts>.fromOpaque(context).takeUnretainedValue()
                 let index = Int(key.id) - 1
