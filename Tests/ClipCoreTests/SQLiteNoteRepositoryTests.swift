@@ -1,4 +1,5 @@
 import XCTest
+import SQLite3
 @testable import ClipCore
 
 final class SQLiteNoteRepositoryTests: XCTestCase {
@@ -157,6 +158,46 @@ final class SQLiteNoteRepositoryTests: XCTestCase {
         XCTAssertEqual(try db.metadata(), current)
         XCTAssertFalse(try db.appendTag("Missing", to: UUID()).value)
         XCTAssertEqual(try db.metadata(), current)
+    }
+
+    func testExistingSQLiteSchemaMigratesWithoutChangingNotesOrHistory() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("notes.json")
+        let original = Note(title: "Existing", tags: ["Work"],
+                            parts: [.init(html: "<svg></svg>", text: "Body", image: Data([1, 2, 3]))])
+        var legacy = NoteLibrary(notes: [original])
+        legacy.setColor(.purple, for: "Work")
+        let account = SyncAccount(provider: "icloud", namespace: "test", accountID: "migration")
+        try legacy.enrollSync(account: account, replaceLocalHistory: true)
+        try legacy.save(to: url)
+        let before: NoteLibrary
+        do {
+            let database = try SQLiteNoteRepository(legacyURL: url)
+            before = try database.snapshot()
+        }
+        // Recreate the previous SQLite schema on this disposable fixture.
+        // No live library is read or modified.
+        do {
+            var handle: OpaquePointer?
+            let path = url.deletingPathExtension().appendingPathExtension("sqlite3").path
+            XCTAssertEqual(sqlite3_open_v2(path, &handle, SQLITE_OPEN_READWRITE, nil), SQLITE_OK)
+            guard let handle else { return XCTFail("Fixture database unavailable") }
+            defer { sqlite3_close(handle) }
+            XCTAssertEqual(sqlite3_exec(handle, "ALTER TABLE notes DROP COLUMN marker", nil, nil, nil), SQLITE_OK)
+        }
+        let upgraded = try SQLiteNoteRepository(legacyURL: url)
+        XCTAssertEqual(try upgraded.snapshot(), before)
+        XCTAssertEqual(try upgraded.page(query: "", filter: .all, after: nil, limit: 40).first?.id, original.id)
+        XCTAssertNil(try upgraded.note(original.id)?.marker)
+        XCTAssertEqual(try upgraded.enrollment, before.syncEnrollment)
+        XCTAssertEqual(try upgraded.colors()["work"], .purple)
+        let marker = ClipMarker(kind: .important, color: try XCTUnwrap(TagColor(rawValue: "#123456")))
+        _ = try upgraded.editClip(original.id, title: original.title, tags: original.tags, colors: [:], marker: marker, updateMarker: true)
+        let reopened = try SQLiteNoteRepository(legacyURL: url)
+        XCTAssertEqual(try reopened.note(original.id)?.marker, marker)
+        XCTAssertEqual(try reopened.note(original.id)?.parts, original.parts)
+        XCTAssertEqual(try reopened.enrollment, before.syncEnrollment)
     }
 
     func testCustomColorsAndMarkerRoundTripAndSync() throws {

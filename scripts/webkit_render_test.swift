@@ -84,7 +84,9 @@ import Foundation
               let reused = await store.image(for: id, media: item), reused === thumb
         else { throw TestError.thumbnailFailed }
 
-        let svg = "<svg xmlns='http://www.w3.org/2000/svg' width='80' height='60'><rect width='80' height='60' fill='red'/></svg>"
+        // Tiny source icon, matching captured inline SVG geometry. A center
+        // pixel alone can pass even when the artwork is unusably small.
+        let svg = "<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'><rect width='16' height='16' fill='red'/></svg>"
         let source = "<img src='data:image/svg+xml;base64,\(Data(svg.utf8).base64EncodedString())'>"
         guard let vector = Note(title: "SVG fixture", parts: [NotePart(html: source)]).media.first else {
             throw TestError.thumbnailFailed
@@ -97,6 +99,20 @@ import Foundation
             let bitmap = NSBitmapImageRep(cgImage: image)
             guard let color = bitmap.colorAt(x: bitmap.pixelsWide / 2, y: bitmap.pixelsHigh / 2)?.usingColorSpace(.deviceRGB),
                   color.redComponent > 0.7, color.greenComponent < 0.35 else { throw TestError.thumbnailFailed }
+            var redSamples = 0, samples = 0
+            for y in stride(from: 0, to: bitmap.pixelsHigh, by: 4) {
+                for x in stride(from: 0, to: bitmap.pixelsWide, by: 4) {
+                    samples += 1
+                    if let sample = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB),
+                       sample.redComponent > 0.7 && sample.greenComponent < 0.35 && sample.blueComponent < 0.35 {
+                        redSamples += 1
+                    }
+                }
+            }
+            // 16x16 native rendering occupies <1% of this canvas; contain
+            // sizing should occupy comfortably more than 20%.
+            print("SVG thumbnail artwork coverage: \(redSamples)/\(samples)")
+            guard redSamples * 5 > samples else { throw TestError.thumbnailFailed }
         }
         print("Media thumbnails: bounded raster, cache reuse, and serial SVG snapshots passed")
     }
