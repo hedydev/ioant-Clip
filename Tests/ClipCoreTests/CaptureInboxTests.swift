@@ -38,6 +38,53 @@ final class CaptureInboxTests: XCTestCase {
         XCTAssertEqual(library.notes.count, 1)
         XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
     }
+    func testSQLiteDrainCommitsBeforeRemovalAndDeduplicatesAcrossInboxes() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let libraryURL = root.appendingPathComponent("notes.json")
+        let local = root.appendingPathComponent("Local")
+        let shared = root.appendingPathComponent("Shared")
+        try FileManager.default.createDirectory(at: local, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: shared, withIntermediateDirectories: true)
+        let id = UUID()
+        let first = local.appendingPathComponent(id.uuidString + ".json")
+        let replay = shared.appendingPathComponent(id.uuidString + ".json")
+        try Data(fixture.utf8).write(to: first)
+        try Data(fixture.utf8).write(to: replay)
+
+        // The background adapter must never create an uninitialized library.
+        let failed = try SQLiteNoteRepository.drainCaptureInbox(directory: local, legacyURL: libraryURL)
+        XCTAssertEqual(failed.failures.count, 1)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: first.path))
+        let db = try SQLiteNoteRepository(legacyURL: libraryURL)
+        let account = SyncAccount(provider: "icloud", namespace: "test", accountID: "test")
+        try db.modify { library in
+            _ = library.add(NotePart(text: "Existing"))
+            try library.enrollSync(account: account, replaceLocalHistory: true)
+        }
+        let original = try db.snapshot()
+        let imported = try SQLiteNoteRepository.drainCaptureInbox(directory: local, legacyURL: libraryURL)
+        XCTAssertEqual(imported.imported, [id])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: first.path))
+        XCTAssertEqual(try db.note(id)?.parts.first?.text, "Hello")
+        let after = try db.snapshot()
+        XCTAssertEqual(after.notes.count, 2)
+        XCTAssertEqual(after.syncEnrollment, original.syncEnrollment)
+        XCTAssertEqual(after.syncJournal?.revisions.count, (original.syncJournal?.revisions.count ?? 0) + 1)
+
+        let replayed = try SQLiteNoteRepository.drainCaptureInbox(directory: shared, legacyURL: libraryURL)
+        XCTAssertTrue(replayed.imported.isEmpty)
+        XCTAssertTrue(replayed.failures.isEmpty)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: replay.path))
+        XCTAssertEqual(try db.snapshot(), after)
+
+        let invalid = shared.appendingPathComponent(UUID().uuidString + ".json")
+        try Data("bad".utf8).write(to: invalid)
+        XCTAssertEqual(try SQLiteNoteRepository.drainCaptureInbox(directory: shared, legacyURL: libraryURL).failures.count, 1)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: invalid.path))
+        XCTAssertEqual(try db.snapshot(), after)
+    }
+
     func testMissingAndNonDirectoryInbox() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

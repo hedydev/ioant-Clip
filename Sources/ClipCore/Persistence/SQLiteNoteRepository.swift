@@ -248,6 +248,31 @@ public final class SQLiteNoteRepository {
         try execute("PRAGMA foreign_keys = ON")
     }
 
+    /// Drain one inbox on a caller-owned background worker. Open a writer
+    /// only for a valid candidate; recheck identity inside the write
+    /// transaction so a concurrent sync cannot cause a duplicate revision.
+    /// CaptureInbox removes a file only after the transaction commits.
+    public static func drainCaptureInbox(directory: URL, legacyURL: URL) throws -> CaptureInbox.Result {
+        var connection: SQLiteNoteRepository?
+        return try CaptureInbox.drain(directory: directory) { id, read in
+            if connection == nil {
+                connection = try Self(syncWriterAt: databaseURL(for: legacyURL))
+            }
+            guard let writer = connection else { throw SyncSessionError.persistenceFailed }
+            if try writer.contains(id) { return false }
+            let capture = try read()
+            return try writer.modify { next in
+                if next.notes.contains(where: { $0.id == id }) { return false }
+                let previous = next
+                guard next.add(capture.part, title: capture.title, id: id) != nil else {
+                    throw WebCapture.ImportError.empty
+                }
+                try next.recordLocalChanges(from: previous)
+                return true
+            }
+        }
+    }
+
     public func revisionCount() throws -> Int {
         try query("SELECT COUNT(*) FROM revisions") { Int(sqlite3_column_int64($0, 0)) }.first ?? 0
     }

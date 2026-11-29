@@ -142,43 +142,70 @@ import OSLog
         catch { self.error = LibraryIssue(error) }
     }
 
+    // One worker per library, even when multiple windows poll. The worker
+    // outlives a window's polling task so a committed import is always
+    // published to the UI, and a file is never removed before commit.
+    private var captureDrainRunning = false
+    private var captureRefreshPending = false
+
     func receivePendingCaptures() {
-        guard repository != nil else { return }
+        guard repository != nil, !captureDrainRunning else { return }
+        var pending: [(URL, InboxHealth.Source)] = []
         #if os(macOS)
-        drainCaptureInbox(url.deletingLastPathComponent().appending(path: "CaptureInbox"), source: .local)
+        if inboxHealth.isDue(.local) {
+            pending.append((url.deletingLastPathComponent().appending(path: "CaptureInbox"), .local))
+        }
         #endif
         #if CLIP_CAPTURE_EXTENSIONS
-        if !LibraryLocation.isCloudReview {
+        if !LibraryLocation.isCloudReview, inboxHealth.isDue(.shared) {
             if let inbox = SharedCaptureInbox.directory {
-                drainCaptureInbox(inbox, source: .shared)
-            } else if inboxHealth.isDue(.shared) {
+                pending.append((inbox, .shared))
+            } else {
                 updateInboxHealth(.shared, state: .unreadable(domain: "AppGroupUnavailable", code: 1))
             }
         }
         #endif
-    }
-    private func drainCaptureInbox(_ inbox: URL, source: InboxHealth.Source) {
-        guard inboxHealth.isDue(source), let repository else { return }
-        do {
-            let result = try CaptureInbox.drain(directory: inbox) { id, read in
-                if try repository.contains(id) { return false }
-                let capture = try read()
-                return try update { next in
-                    let previous = next
-                    guard next.add(capture.part, title: capture.title, id: id) != nil else {
-                        throw WebCapture.ImportError.empty
+        guard !pending.isEmpty || captureRefreshPending else { return }
+        captureDrainRunning = true
+        let directories = pending
+        let libraryURL = url
+        Task {
+            defer { captureDrainRunning = false }
+            let outcomes = await Task.detached(priority: .utility) {
+                directories.map { directory, source -> CaptureDrainOutcome in
+                    do {
+                        let result = try SQLiteNoteRepository.drainCaptureInbox(directory: directory, legacyURL: libraryURL)
+                        return CaptureDrainOutcome(source: source, state: result.failures.isEmpty ? .healthy : .partial(result.failures.count), imported: result.imported)
+                    } catch {
+                        let failure = error as NSError
+                        return CaptureDrainOutcome(source: source, state: .unreadable(domain: failure.domain, code: failure.code), imported: [])
                     }
-                    try next.recordLocalChanges(from: previous)
-                    return true
+                }
+            }.value
+            var newest: UUID?
+            for outcome in outcomes {
+                updateInboxHealth(outcome.source, state: outcome.state)
+                if let id = outcome.imported.last { newest = id }
+            }
+            if newest != nil { captureRefreshPending = true }
+            if captureRefreshPending, let repository {
+                do {
+                    try refresh(repository)
+                    captureRefreshPending = false
+                } catch {
+                    self.error = LibraryIssue(error)
                 }
             }
-            if let id = result.imported.last { lastIncoming = id }
-            updateInboxHealth(source, state: result.failures.isEmpty ? .healthy : .partial(result.failures.count))
-        } catch {
-            let failure = error as NSError
-            updateInboxHealth(source, state: .unreadable(domain: failure.domain, code: failure.code))
+            if let newest { lastIncoming = newest }
         }
     }
+
+    private struct CaptureDrainOutcome: Sendable {
+        let source: InboxHealth.Source
+        let state: InboxHealth.State
+        let imported: [UUID]
+    }
+
     private func updateInboxHealth(_ source: InboxHealth.Source, state: InboxHealth.State) {
         let changed = inboxHealth.update(source, state: state)
         if changed {

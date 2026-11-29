@@ -3,7 +3,7 @@ import Foundation
 /// Durable handoff from the local browser host. Only UUID-named regular files
 /// are consumed, and files remain until the library has been saved.
 public enum CaptureInbox {
-    public struct Result: Equatable {
+    public struct Result: Equatable, Sendable {
         public var imported: [UUID] = []
         public var failures: [String] = []
     }
