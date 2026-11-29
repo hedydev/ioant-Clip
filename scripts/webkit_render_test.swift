@@ -67,24 +67,49 @@ import Foundation
         throw TestError.pixelsMissing(note.title, reds, greens)
     }
     @MainActor static func verifyFullPDF() async throws {
-        let first = NotePart(html: "<p>CLIP_HEAD_FIXTURE</p><div style='height:2700px;background:#ddd'></div><p>CLIP_TAIL_FIXTURE</p>")
+        // PDFKit may insert layout whitespace around glyphs. Compare exact
+        // non-whitespace characters, in their expected page order, and
+        // independently check an embedded SVG's actual rendered pixels.
+        let svg = "<svg xmlns='http://www.w3.org/2000/svg' width='180' height='120' viewBox='0 0 180 120'><rect width='180' height='120' fill='#e02030'/></svg>"
+        let image = "<img src='data:image/svg+xml;base64,\(Data(svg.utf8).base64EncodedString())'>"
+        let first = NotePart(html: "<p>CLIP_HEAD_FIXTURE</p><div style='height:2700px;background:#ddd'></div><p>CLIP_TAIL_FIXTURE</p>" + image)
         let second = NotePart(html: "<h2>CLIP_SECOND_FIXTURE</h2>")
         let note = Note(title: "PDF fixture", parts: [first, second])
         let data = try await ClipPDFRenderer.render(note)
         guard let pdf = PDFDocument(data: data) else { throw TestError.pdfIncomplete }
         print("PDF fixture: bytes=\(data.count), pages=\(pdf.pageCount)")
+        var head: Int?, tail: Int?, secondPage: Int?
+        var artworkPage: Int?
         for i in 0..<pdf.pageCount {
-            guard let page = pdf.page(at: i) else { continue }
+            guard let page = pdf.page(at: i) else { throw TestError.pdfIncomplete }
+            let raw = page.string ?? ""
+            let text = raw.filter { !$0.isWhitespace }
             let bounds = page.bounds(for: .mediaBox)
-            let text = page.string ?? ""
-            print("PDF fixture page \(i + 1): \(bounds.width)x\(bounds.height) chars=\(text.count) head=\(text.contains("CLIP_HEAD_FIXTURE")) tail=\(text.contains("CLIP_TAIL_FIXTURE")) second=\(text.contains("CLIP_SECOND_FIXTURE"))")
+            print("PDF fixture page \(i + 1): \(bounds.width)x\(bounds.height) extracted=\(String(reflecting: raw))")
+            if text.contains("CLIP_HEAD_FIXTURE") { head = i }
+            if text.contains("CLIP_TAIL_FIXTURE") { tail = i }
+            if text.contains("CLIP_SECOND_FIXTURE") { secondPage = i }
+            let thumbnail = page.thumbnail(of: NSSize(width: 400, height: 400), for: .mediaBox)
+            if let bytes = thumbnail.tiffRepresentation, let bitmap = NSBitmapImageRep(data: bytes) {
+                var reds = 0
+                for y in stride(from: 0, to: bitmap.pixelsHigh, by: 2) {
+                    for x in stride(from: 0, to: bitmap.pixelsWide, by: 2) {
+                        if let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB),
+                           color.redComponent > 0.65 && color.greenComponent < 0.35 && color.blueComponent < 0.35 {
+                            reds += 1
+                        }
+                    }
+                }
+                if reds >= 20 { artworkPage = i }
+                print("PDF fixture page \(i + 1): red artwork samples=\(reds)")
+            }
         }
-        guard pdf.pageCount >= 4,
-              let text = pdf.string, text.contains("CLIP_HEAD_FIXTURE"),
-              text.contains("CLIP_TAIL_FIXTURE"), text.contains("CLIP_SECOND_FIXTURE") else {
+        guard pdf.pageCount >= 4, let head, let tail, let secondPage, let artworkPage,
+              head == 0, tail > head, secondPage == pdf.pageCount - 1,
+              tail < secondPage, artworkPage >= tail, artworkPage < secondPage else {
             throw TestError.pdfIncomplete
         }
-        print("PDF export: \(pdf.pageCount) pages, first/last/merged text preserved")
+        print("PDF export: \(pdf.pageCount) pages, ordered first/last/merged text and embedded SVG pixels preserved")
     }
 
     @MainActor static func verifyThumbnails() async throws {
