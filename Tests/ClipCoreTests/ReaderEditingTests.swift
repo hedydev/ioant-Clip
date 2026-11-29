@@ -2,6 +2,21 @@ import XCTest
 @testable import ClipCore
 
 final class ReaderEditingTests: XCTestCase {
+    func testLargeArchivedHTMLRestoresLinksWithoutChangingMediaOrUnicode() {
+        let embedded = String(repeating: "ABcd0123", count: 4000)
+        let fragment = "<div>中文🙂日本語<img src='data:image/png;base64,\(embedded)'><a data-source-href='/docs?x=1&amp;y=2'>連結</a></div>"
+        let html = "<!-- <a data-source-href='/hidden'> -->" + String(repeating: fragment, count: 428) + "<a href='javascript:alert(1)'>bad</a>"
+        let clock = ContinuousClock()
+        let start = clock.now
+        let rewritten = Note.clickableAnchors(in: html, relativeTo: "https://example.com/")
+        print("Large HTML rewrite: \(html.utf8.count) bytes, \(start.duration(to: clock.now))")
+        XCTAssertEqual(rewritten.components(separatedBy: "href=\"https://example.com/docs?x=1&amp;y=2\"").count - 1, 428)
+        XCTAssertEqual(rewritten.components(separatedBy: embedded).count - 1, 428)
+        XCTAssertEqual(rewritten.components(separatedBy: "中文🙂日本語").count - 1, 428)
+        XCTAssertTrue(rewritten.hasPrefix("<!-- <a data-source-href='/hidden'> -->"))
+        XCTAssertTrue(rewritten.hasSuffix("<a href='javascript:alert(1)'>bad</a>"))
+    }
+
     func testRestoredArchivedLinks() {
         let html = "<a data-source-href='/docs?a=1&amp;b=2'>Docs</a><a href='javascript:alert(1)'>Bad</a><!-- <a data-source-href='/hidden'> -->"
         let rendered = Note.document(for: NotePart(html: html, sourceURL: "https://example.com/page"))

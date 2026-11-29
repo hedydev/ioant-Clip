@@ -38,17 +38,30 @@ extension Note {
     // original captured markup remains unchanged. The first attributes win
     // over existing duplicate href/target attributes in HTML parsing.
     static func clickableAnchors(in html: String, relativeTo base: String?) -> String {
-        var result = html
-        for match in archivedAnchors.matches(in: html, range: NSRange(html.startIndex..., in: html)).reversed() {
-            guard let raw = Range(match.range(at: 2), in: html),
-                  let full = Range(match.range, in: result) else { continue }
-            let attrs = NoteMedia.parseAttributes(String(html[raw]))
+        // Regex ranges are UTF-16 offsets into the immutable source. Build
+        // the result once in source order rather than repeatedly converting
+        // ranges through a growing Swift String and copying megabytes.
+        let source = html as NSString
+        let range = NSRange(location: 0, length: source.length)
+        var cursor = 0
+        var result = ""
+        result.reserveCapacity(html.utf8.count)
+        archivedAnchors.enumerateMatches(in: html, range: range) { match, _, _ in
+            guard let match, match.range(at: 2).location != NSNotFound else { return }
+            let raw = source.substring(with: match.range(at: 2))
+            let attrs = NoteMedia.parseAttributes(raw)
             guard let href = attrs["data-source-href"] ?? attrs["href"],
                   let url = NoteMedia.webURL(href, relativeTo: base),
-                  url.user == nil, url.password == nil else { continue }
-            let replacement = "<a href=\"\(NotePart.escape(url.absoluteString))\" target=\"_self\" " + String(html[raw]) + ">"
-            result.replaceSubrange(full, with: replacement)
+                  url.user == nil, url.password == nil else { return }
+            let gap = NSRange(location: cursor, length: match.range.location - cursor)
+            result.append(source.substring(with: gap))
+            result.append("<a href=\"\(NotePart.escape(url.absoluteString))\" target=\"_self\" ")
+            result.append(raw)
+            result.append(">")
+            cursor = NSMaxRange(match.range)
         }
+        if cursor == 0 { return html }
+        result.append(source.substring(from: cursor))
         return result
     }
 
