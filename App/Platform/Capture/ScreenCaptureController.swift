@@ -1,5 +1,6 @@
 #if os(macOS)
 import AppKit
+import Combine
 import ImageIO
 import ScreenCaptureKit
 import UniformTypeIdentifiers
@@ -20,7 +21,7 @@ import UniformTypeIdentifiers
         let picker = SCContentSharingPicker.shared
         var configuration = SCContentSharingPickerConfiguration()
         configuration.allowedPickerModes = [.singleDisplay, .singleWindow]
-        picker.configuration = configuration
+        picker.defaultConfiguration = configuration
         picker.add(self)
         picker.isActive = true
         picker.present()
