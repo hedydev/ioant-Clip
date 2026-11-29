@@ -11,3 +11,7 @@ Owner-approved direction: local-first collection app for Mac, iPhone and iPad, w
 Current known issue: daily macOS Dock icon appears generic. Inspect actual running bundle before replacing assets or clearing cache. The read-only task `.openclaw/tasks/clip-mac-icon-inspect.json` checks bundle icon metadata, compiled file and decode; it is not visual acceptance. Existing `scripts/test_app_icons.py` validates source dimensions and embedded assets. No rebuild or cache deletion in the inspection.
 
 Release evidence must identify exact source commit, build version, signed archive and platform; development and production environments are not interchangeable.
+
+## Mac icon evidence (2026-11-29)
+
+The daily signed Development app's Info.plist declares `CFBundleIconFile=AppIcon` and `CFBundleIconName=AppIcon`. The compiled `AppIcon.icns` (9,713 bytes) and `Assets.car` (61,640 bytes) exist; source and bundle validation and `sips` decoding passed in operation `clip_release_icon_inspect_20261129`, source `26a599f259b155e8183d7e7b90d5f5752db915f5`. The observed icon issue remains open: file presence and decode do not prove brand artwork is shown by Dock or that the running process uses a fresh icon. Compare actual rendered icon and test graceful relaunch before any cache mutation. Future relaunches verify embedded icon resources before terminating the existing client.
