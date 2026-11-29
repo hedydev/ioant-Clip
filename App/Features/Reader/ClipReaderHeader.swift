@@ -18,7 +18,7 @@ struct ClipReaderHeader: View {
         }
     }
     private var date: some View {
-        Text(note.createdAt, style: .date).font(.caption).foregroundStyle(.secondary)
+        ClipTimestampView(date: note.createdAt).font(.caption).foregroundStyle(.secondary)
     }
     private var controls: some View {
         HStack(spacing: LayoutMetrics.small) {

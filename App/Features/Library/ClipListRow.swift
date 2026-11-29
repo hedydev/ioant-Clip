@@ -64,7 +64,7 @@ struct ClipListRow: View {
         .accessibilityElement(children: .combine)
     }
     @ViewBuilder private var metadata: some View {
-        Text(note.createdAt, style: .date)
+        ClipTimestampView(date: note.createdAt)
         if let source { Text(verbatim: source).lineLimit(1).truncationMode(.middle) }
     }
 }
