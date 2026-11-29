@@ -72,8 +72,8 @@ public struct ClipHTMLSegments: Codable, Equatable, Sendable {
                 throw ClipAssetStore.Failure.corruptAsset
             }
             if segment.base64 {
-                let encodedSize = ((count + 2) / 3) * 4
-                guard encodedSize <= Int64(byteCount - result.count) else { throw ClipAssetStore.Failure.corruptAsset }
+                let availableGroups = Int64((byteCount - result.count) / 4)
+                guard count / 3 + (count % 3 == 0 ? 0 : 1) <= availableGroups else { throw ClipAssetStore.Failure.corruptAsset }
             }
             let data = try store.data(for: segment.asset)
             let payload = segment.base64 ? data.base64EncodedData() : data
