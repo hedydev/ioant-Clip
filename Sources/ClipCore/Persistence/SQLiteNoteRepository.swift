@@ -261,15 +261,32 @@ public final class SQLiteNoteRepository {
             guard let writer = connection else { throw SyncSessionError.persistenceFailed }
             if try writer.contains(id) { return false }
             let capture = try read()
-            return try writer.modify { next in
-                if next.notes.contains(where: { $0.id == id }) { return false }
-                let previous = next
-                guard next.add(capture.part, title: capture.title, id: id) != nil else {
-                    throw WebCapture.ImportError.empty
-                }
-                try next.recordLocalChanges(from: previous)
-                return true
+            return try writer.insertCapture(capture, id: id)
+        }
+    }
+
+    /// Insert only the new clip and its journal delta. The journal is still
+    /// fully read and validated; unrelated note bodies and tag palettes are
+    /// not loaded. Never pass a partial projection to the public save API.
+    private func insertCapture(_ capture: WebCapture, id: UUID) throws -> Bool {
+        try transaction {
+            guard try state("initialized") == Data([1]) else {
+                throw SyncSessionError.persistenceFailed
             }
+            if try contains(id) { return false }
+            let journal = try readJournal()
+            // Both sides intentionally contain only the touched note subset.
+            // The diff writer therefore cannot delete other notes, colors or
+            // enrollment. The complete journal preserves conflict semantics.
+            let previous = NoteLibrary(storedNotes: [], colors: [:], journal: journal, enrollment: nil)
+            var next = previous
+            guard next.add(capture.part, title: capture.title, id: id) != nil else {
+                throw WebCapture.ImportError.empty
+            }
+            try next.recordLocalChanges(from: previous)
+            try Task.checkCancellation()
+            try write(next, previous: previous)
+            return true
         }
     }
 

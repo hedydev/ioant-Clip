@@ -85,6 +85,54 @@ final class CaptureInboxTests: XCTestCase {
         XCTAssertEqual(try db.snapshot(), after)
     }
 
+    func testTargetedCapturePreservesUnrelatedNotesColorsAndConflicts() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let url = root.appendingPathComponent("notes.json")
+        let inbox = root.appendingPathComponent("Inbox")
+        try FileManager.default.createDirectory(at: inbox, withIntermediateDirectories: true)
+        let notes = (0..<120).map { index in
+            Note(title: "Existing \(index)", tags: ["Work"],
+                 parts: [.init(text: "Body \(index)", image: Data(repeating: UInt8(index), count: 4096))])
+        }
+        var library = NoteLibrary(notes: notes)
+        library.setColor(.purple, for: "Work")
+        let account = SyncAccount(provider: "icloud", namespace: "test", accountID: "test")
+        try library.enrollSync(account: account, replaceLocalHistory: true)
+        let original = notes[0]
+        let key = SyncKey.note(original.id)
+        let parent = try XCTUnwrap(library.syncJournal?.heads(for: key).first)
+        var edited = original
+        edited.title = "Concurrent edit"
+        try library.ingestSyncRevisions([
+            SyncRevision(key: key, parents: [parent.id], value: .note(edited)),
+            SyncRevision(key: key, parents: [parent.id], value: .deleted)
+        ])
+        try library.setSyncPaused(true, account: account)
+        try library.save(to: url)
+        let database = try SQLiteNoteRepository(legacyURL: url)
+        let before = try database.snapshot()
+        XCTAssertEqual(try database.conflictCount, 1)
+        let id = UUID()
+        let file = inbox.appendingPathComponent(id.uuidString + ".json")
+        try Data(fixture.utf8).write(to: file)
+        XCTAssertEqual(try SQLiteNoteRepository.drainCaptureInbox(directory: inbox, legacyURL: url).imported, [id])
+        let after = try database.snapshot()
+        XCTAssertEqual(after.notes.filter { $0.id != id }, before.notes)
+        XCTAssertEqual(after.syncColors, before.syncColors)
+        XCTAssertEqual(after.syncEnrollment, before.syncEnrollment)
+        XCTAssertEqual(after.syncJournal?.conflictKeys, before.syncJournal?.conflictKeys)
+        XCTAssertEqual(try database.conflictCount, 1)
+        let oldHistory = try XCTUnwrap(before.syncJournal)
+        let newHistory = try XCTUnwrap(after.syncJournal)
+        for (revisionID, revision) in oldHistory.revisions {
+            XCTAssertEqual(newHistory.revisions[revisionID], revision)
+        }
+        XCTAssertEqual(newHistory.revisions.count, oldHistory.revisions.count + 1)
+        XCTAssertEqual(newHistory.heads(for: .note(id)).first?.value, after.notes.first(where: { $0.id == id }).map(SyncValue.note))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+    }
+
     func testMissingAndNonDirectoryInbox() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
