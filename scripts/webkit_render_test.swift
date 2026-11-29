@@ -1,6 +1,7 @@
 import AppKit
 import WebKit
 import ImageIO
+import PDFKit
 import Foundation
 
 @main struct RenderTest {
@@ -15,13 +16,14 @@ import Foundation
             try await verify(single, red: true, green: false)
             try await verify(merged, red: true, green: true)
             try await verifyThumbnails()
+            try await verifyFullPDF()
             print("WebKit real snapshot: single and merged rich content visible")
         } catch {
             fputs("WebKit render regression: \(error)\n", stderr)
             exit(1)
         }
     }
-    enum TestError: Error { case pixelsMissing(String,Int,Int), noBitmap, navigationTimeout, navigationFailed, thumbnailFailed }
+    enum TestError: Error { case pixelsMissing(String,Int,Int), noBitmap, navigationTimeout, navigationFailed, thumbnailFailed, pdfIncomplete }
     @MainActor static func verify(_ note: Note, red: Bool, green: Bool) async throws {
         let coordinator = PreviewCoordinator()
         let view = previewWebView(coordinator)
@@ -64,6 +66,19 @@ import Foundation
         } while Date() < deadline
         throw TestError.pixelsMissing(note.title, reds, greens)
     }
+    @MainActor static func verifyFullPDF() async throws {
+        let first = NotePart(html: "<p>CLIP_HEAD_FIXTURE</p><div style='height:2700px;background:#ddd'></div><p>CLIP_TAIL_FIXTURE</p>")
+        let second = NotePart(html: "<h2>CLIP_SECOND_FIXTURE</h2>")
+        let note = Note(title: "PDF fixture", parts: [first, second])
+        let data = try await ClipPDFRenderer.render(note)
+        guard let pdf = PDFDocument(data: data), pdf.pageCount >= 4,
+              let text = pdf.string, text.contains("CLIP_HEAD_FIXTURE"),
+              text.contains("CLIP_TAIL_FIXTURE"), text.contains("CLIP_SECOND_FIXTURE") else {
+            throw TestError.pdfIncomplete
+        }
+        print("PDF export: \(pdf.pageCount) pages, first/last/merged text preserved")
+    }
+
     @MainActor static func verifyThumbnails() async throws {
         guard let graphics = CGContext(data: nil, width: 1600, height: 800, bitsPerComponent: 8, bytesPerRow: 0,
                                        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)

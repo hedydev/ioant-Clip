@@ -38,15 +38,26 @@ final class PreviewCoordinator: NSObject, WKNavigationDelegate {
         onLoad?(false)
     }
 
-    // Evaluate only a fixed, app-owned geometry query in an isolated world;
-    // archived page scripts remain disabled.
+    // Only app-owned geometry queries run in the isolated content world.
+    // Measure again on width changes, never on height-only layout passes.
+    private var measuredWidth: CGFloat = 0
+    private var measureGeneration = 0
+
+    func layoutChanged(_ view: WKWebView) {
+        guard onSize != nil, abs(view.bounds.width - measuredWidth) > 0.5 else { return }
+        measure(view)
+    }
+
     func measure(_ view: WKWebView) {
-        guard onSize != nil, pendingNavigation == nil else { return }
+        guard onSize != nil, pendingNavigation == nil, view.bounds.width > 0 else { return }
+        measuredWidth = view.bounds.width
+        measureGeneration += 1
+        let generation = measureGeneration
         let expected = loadedHTML
-        view.evaluateJavaScript("Math.max(document.body?.scrollHeight || 0, (document.body?.getBoundingClientRect().bottom || 0) + 16)", in: nil, in: .defaultClient) { [weak self] result in
-            guard let self, self.loadedHTML == expected, case .success(let value) = result,
-                  let number = value as? NSNumber, number.doubleValue.isFinite else { return }
-            self.onSize?(CGFloat(max(80, min(100000, number.doubleValue))))
+        Task { @MainActor [weak self, weak view] in
+            guard let self, let view, let size = try? await PreviewGeometry.contentSize(of: view),
+                  self.loadedHTML == expected, self.measureGeneration == generation else { return }
+            self.onSize?(max(80, min(100000, size.height)))
         }
     }
 
@@ -71,5 +82,49 @@ final class PreviewCoordinator: NSObject, WKNavigationDelegate {
 }
 func previewWebView(_ coordinator: PreviewCoordinator) -> WKWebView {
     let config = WKWebViewConfiguration(); config.websiteDataStore = .nonPersistent(); config.defaultWebpagePreferences.allowsContentJavaScript = false
-    let view = WKWebView(frame: .zero, configuration: config); view.navigationDelegate = coordinator; return view
+    let view = LayoutAwarePreviewWebView(frame: .zero, configuration: config)
+    view.navigationDelegate = coordinator
+    view.layoutCoordinator = coordinator
+    return view
+}
+
+private final class LayoutAwarePreviewWebView: WKWebView {
+    weak var layoutCoordinator: PreviewCoordinator?
+    #if os(macOS)
+    override func layout() {
+        super.layout()
+        layoutCoordinator?.layoutChanged(self)
+    }
+    #else
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        layoutCoordinator?.layoutChanged(self)
+    }
+    #endif
+}
+
+/// Use the same geometry for fitted reader blocks and export. Scroll width
+/// includes captured desktop layouts wider than the current viewport.
+@MainActor enum PreviewGeometry {
+    static func contentSize(of view: WKWebView) async throws -> CGSize {
+        let value: Any = try await withCheckedThrowingContinuation { continuation in
+            view.evaluateJavaScript("""
+            (() => {
+              const body = document.body;
+              const root = document.documentElement;
+              if (!body || !root) return null;
+              const rect = body.getBoundingClientRect();
+              const margin = parseFloat(getComputedStyle(body).marginBottom) || 0;
+              return [Math.max(root.scrollWidth, body.scrollWidth, rect.right),
+                      Math.max(body.scrollHeight + Math.max(0, rect.top) + margin,
+                               rect.bottom + margin)];
+            })()
+            """, in: nil, in: .defaultClient) { result in continuation.resume(with: result) }
+        }
+        guard let values = value as? [NSNumber], values.count == 2,
+              values.allSatisfy({ $0.doubleValue.isFinite && $0.doubleValue > 0 }) else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        return CGSize(width: ceil(values[0].doubleValue), height: ceil(values[1].doubleValue))
+    }
 }

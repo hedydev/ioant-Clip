@@ -101,31 +101,3 @@ private struct ClipExportFile: FileDocument {
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: data) }
 }
 
-/// Render each original independently to avoid the merged sandbox-frame issue.
-/// WebKit retains the original layout and vector content in the PDF.
-@MainActor private enum ClipPDFRenderer {
-    static func render(_ note: Note) async throws -> Data {
-        let result = PDFDocument()
-        for part in note.parts {
-            try Task.checkCancellation()
-            let coordinator = PreviewCoordinator()
-            let view = previewWebView(coordinator)
-            view.frame = CGRect(x: 0, y: 0, width: 900, height: 700)
-            var loaded: Bool?
-            coordinator.onLoad = { loaded = $0 }
-            coordinator.render(Note.document(for: part), in: view)
-            let deadline = Date().addingTimeInterval(15)
-            while loaded == nil && Date() < deadline {
-                try await Task.sleep(for: .milliseconds(50))
-            }
-            guard loaded == true else { throw CocoaError(.fileReadCorruptFile) }
-            let data = try await view.pdf(configuration: WKPDFConfiguration())
-            guard let pdf = PDFDocument(data: data), pdf.pageCount > 0 else { throw CocoaError(.fileReadCorruptFile) }
-            for index in 0..<pdf.pageCount {
-                if let page = pdf.page(at: index) { result.insert(page, at: result.pageCount) }
-            }
-        }
-        guard let data = result.dataRepresentation(), result.pageCount > 0 else { throw CocoaError(.fileWriteUnknown) }
-        return data
-    }
-}

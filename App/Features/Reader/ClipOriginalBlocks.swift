@@ -79,7 +79,9 @@ private struct ClipOriginalBlock: View {
     let html: String
     @State private var height: CGFloat = 320
     var body: some View {
-        ReaderHTMLPreview(html: html, onSize: { height = max(80, $0) })
+        ReaderHTMLPreview(html: html, onSize: { value in
+            if abs(height - value) > 0.5 { height = value }
+        })
             .frame(height: height)
     }
 }
