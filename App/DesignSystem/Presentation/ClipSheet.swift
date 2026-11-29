@@ -11,6 +11,7 @@ struct ClipSheet<Content: View>: View {
     let parentSize: CGSize
     var confirmTitle: String = "common.done"
     var showsCancel = false
+    var confirmEnabled = true
     var onConfirm: () -> Bool = { true }
     @ViewBuilder let content: () -> Content
 
@@ -29,6 +30,7 @@ struct ClipSheet<Content: View>: View {
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         Button { if onConfirm() { dismiss() } } label: { Text(verbatim: language.localized(confirmTitle)) }
+                            .disabled(!confirmEnabled)
                     }
                 }
         }

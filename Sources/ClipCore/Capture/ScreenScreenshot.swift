@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// Bounded screenshot payloads use the existing image-note format and sync path.
 public enum ScreenScreenshot {
@@ -16,10 +19,10 @@ public enum ScreenScreenshot {
         guard preview.width.isFinite, preview.height.isFinite, preview.width > 0, preview.height > 0,
               width > 0, height > 0, start.x.isFinite, start.y.isFinite, end.x.isFinite, end.y.isFinite else { return nil }
         let w = CGFloat(width), h = CGFloat(height)
-        let x0 = floor(min(max(min(start.x, end.x), 0), preview.width) / preview.width * w)
-        let y0 = floor(min(max(min(start.y, end.y), 0), preview.height) / preview.height * h)
-        let x1 = ceil(min(max(max(start.x, end.x), 0), preview.width) / preview.width * w)
-        let y1 = ceil(min(max(max(start.y, end.y), 0), preview.height) / preview.height * h)
+        let x0 = (min(max(min(start.x, end.x), 0), preview.width) / preview.width * w).rounded(.down)
+        let y0 = (min(max(min(start.y, end.y), 0), preview.height) / preview.height * h).rounded(.down)
+        let x1 = (min(max(max(start.x, end.x), 0), preview.width) / preview.width * w).rounded(.up)
+        let y1 = (min(max(max(start.y, end.y), 0), preview.height) / preview.height * h).rounded(.up)
         guard x1 - x0 >= 2, y1 - y0 >= 2 else { return nil }
         return CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0)
     }

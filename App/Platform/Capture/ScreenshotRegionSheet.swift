@@ -6,7 +6,7 @@ import CoreGraphics
 struct ScreenshotRegionSheet: View {
     let draft: ScreenshotDraft
     let save: (CGRect) -> Void
-    let cancel: () -> Void
+    let parentSize: CGSize
     @State private var start: CGPoint?
     @State private var end: CGPoint?
     @State private var preview = CGSize.zero
@@ -18,8 +18,12 @@ struct ScreenshotRegionSheet: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("library.screenshot.region").font(.headline)
+        ClipSheet(title: "library.screenshot.region", size: .large, parentSize: parentSize, confirmTitle: "common.save", showsCancel: true, confirmEnabled: pixelRect != nil, onConfirm: {
+            guard let rect = pixelRect else { return false }
+            save(rect)
+            return true
+        }) {
+            VStack(alignment: .leading, spacing: LayoutMetrics.medium) {
             Text("library.screenshot.drag").foregroundStyle(.secondary)
             GeometryReader { geometry in
                 let scale = min(geometry.size.width / CGFloat(draft.image.width),
@@ -56,13 +60,10 @@ struct ScreenshotRegionSheet: View {
                         .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button("common.cancel", action: cancel).keyboardShortcut(.cancelAction)
-                Button("common.save") { if let rect = pixelRect { save(rect) } }
-                    .keyboardShortcut(.defaultAction).disabled(pixelRect == nil)
             }
+            }
+            .padding(PresentationMetrics.desktopPadding)
         }
-        .padding(20)
-        .frame(minWidth: 520, idealWidth: 880, minHeight: 360, idealHeight: 600)
     }
 
     private func clamp(_ p: CGPoint, _ size: CGSize) -> CGPoint {

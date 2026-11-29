@@ -1,0 +1,34 @@
+{
+  "schema_version": 2,
+  "event_id": "62f9b9cc-99fa-4d56-9a53-5b204ecfd269",
+  "task_id": "8c4b2d9c-d343-4e8c-9f70-5e5c4ce52638",
+  "event_type": "validation_recorded",
+  "occurred_at": "2026-11-29T02:40:00Z",
+  "actor": {
+    "actor_type": "ai",
+    "ai_name": "ChatGPT",
+    "ai_session_id": "b489b0e3-66bc-43c2-8dba-186df15a74bf"
+  },
+  "ledger_branch": "main",
+  "development_branch": "main",
+  "observed_commit": "4f94d51b2b78406abf8b34ee23858e25f5549e76",
+  "message": "Combined regression failed standalone Swift compilation at CGRect initializer in ScreenScreenshot.swift:24. Native Xcode Mac/iOS builds separately passed. Explicit conditional CoreGraphics import and CGFloat rounding; region dialog now uses shared ClipSheet. Retain failure evidence; verify fixed source before activation.",
+  "changes": {
+    "status": {
+      "from": "awaiting_automated_validation",
+      "to": "automated_validation_failed"
+    },
+    "next_action": {
+      "to": "Run full validation of corrected source, then signed Mac activation only on success"
+    }
+  },
+  "evidence": [
+    {
+      "kind": "execution_receipt",
+      "operation_id": "clip_region_media_combined_validate_20261129",
+      "sha256": "2faafdbbcc92a7b48f54be8de9ee829a34f78ce0e2e8a7b92a377d6a53f1363b",
+      "summary": "Swift core CGRect initializer compile error; macOS/iOS app builds passed but full validation exit 1"
+    }
+  ],
+  "supersedes_event_id": null
+}

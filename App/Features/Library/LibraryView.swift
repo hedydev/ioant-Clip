@@ -118,7 +118,7 @@ struct LibraryView: View {
         .sheet(item: Binding(get: { regionRequested ? screenCapture.draft : nil }, set: { item in
             if item == nil { screenCapture.cancelRegion() }
         }), onDismiss: { regionRequested = false }) { draft in
-            ScreenshotRegionSheet(draft: draft, save: screenCapture.saveRegion, cancel: screenCapture.cancelRegion)
+            ScreenshotRegionSheet(draft: draft, save: screenCapture.saveRegion, parentSize: sheetParentSize)
         }
         #endif
         .sheet(isPresented: $appSettings) {
