@@ -4,9 +4,9 @@
   "steps": [
     {
       "name": "inspect_apps",
-      "runtime": "swift",
-      "script": "scripts/inspect_clip_apps.swift",
-      "timeoutSeconds": 60
+      "runtime": "bash",
+      "script": "scripts/inspect_clip_apps.sh",
+      "timeoutSeconds": 90
     }
   ],
   "artifacts": []

@@ -40,6 +40,25 @@ import ImageIO
         }
     }
 
+    /// Single capture and persistence path for the toolbar, menu bar and registered hotkeys.
+    func capture(mode: ScreenScreenshot.Mode, store: LibraryStore, language: LanguagePreferences) {
+        start(mode: mode) { result in
+            guard let result else { return }
+            switch result {
+            case .success(let part):
+                store.saveScreenshot(part, title: language.localized(mode.titleKey))
+            case .failure(let error):
+                if let failure = error as? ScreenScreenshot.Failure, failure == .tooLarge {
+                    store.error = LibraryIssue("error.screenshot.large")
+                } else if let failure = error as? CaptureError, case .permission = failure {
+                    store.error = LibraryIssue("screenshot.permission.denied")
+                } else {
+                    store.error = LibraryIssue("error.screenshot.failed", detail: error.localizedDescription)
+                }
+            }
+        }
+    }
+
     private enum CaptureError: LocalizedError {
         case permission, noOutput, process(Int32, String)
         var errorDescription: String? {

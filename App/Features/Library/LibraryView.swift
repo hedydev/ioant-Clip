@@ -194,27 +194,7 @@ struct LibraryView: View {
 
     #if os(macOS)
     private func captureScreenshot(mode: ScreenScreenshot.Mode) {
-        guard !screenCapture.isBusy else { return }
-        screenCapture.start(mode: mode) { result in
-            guard let result else { return } // Cancel leaves the library untouched.
-            switch result {
-            case .success(let part):
-                if let id = store.change({ $0.add(part, title: language.localized(mode == .region ? "library.screenshot.region" : mode == .window ? "library.screenshot.window" : "library.screenshot.full")) }) ?? nil {
-                    selected = id
-                    compactColumn = .detail
-                    tagFilter = .all
-                    query = ""
-                    checked.removeAll()
-                    selecting = false
-                }
-            case .failure(let error):
-                if let failure = error as? ScreenScreenshot.Failure, failure == .tooLarge {
-                    store.error = LibraryIssue("error.screenshot.large")
-                } else {
-                    store.error = LibraryIssue("error.screenshot.failed", detail: error.localizedDescription)
-                }
-            }
-        }
+        screenCapture.capture(mode: mode, store: store, language: language)
     }
     #endif
 

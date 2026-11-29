@@ -61,6 +61,11 @@ import OSLog
         guard !enrollment.isPaused else { throw SyncSessionError.paused }
     }
     @Published private(set) var lastIncoming: UUID?
+    #if os(macOS)
+    func saveScreenshot(_ part: NotePart, title: String) {
+        if let id = change({ $0.add(part, title: title) }) ?? nil { lastIncoming = id }
+    }
+    #endif
     private var inboxHealth = InboxHealth()
     @Published private(set) var captureInboxIssue: String?
     private let inboxLogger = Logger(subsystem: "com.ioant.clip.capture", category: "inbox")
