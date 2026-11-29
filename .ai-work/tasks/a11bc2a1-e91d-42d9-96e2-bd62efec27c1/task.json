@@ -1,0 +1,32 @@
+{
+  "schema_version": 2,
+  "task_id": "a11bc2a1-e91d-42d9-96e2-bd62efec27c1",
+  "created_at": "2026-11-29T18:20:00Z",
+  "created_by": {
+    "actor_type": "ai",
+    "ai_name": "ChatGPT",
+    "ai_session_id": "2795857c-adf2-489f-a229-3aa6b44af88a"
+  },
+  "ledger_branch": "main",
+  "development_branch": "main",
+  "objective": "Implement explicit durable account-scoped V2 cloud intents with asset retention before transport",
+  "scope": [
+    "Sources/ClipCore/Sync/V2",
+    "Sources/ClipCore/Persistence/V2",
+    "Tests/ClipCoreTests"
+  ],
+  "target_ids": [
+    "note-core",
+    "macos-client",
+    "ios-client"
+  ],
+  "acceptance_criteria": [
+    "Local writes create no cloud intents; explicit publish snapshots generation atomically",
+    "Queue survives restart and is isolated by account; duplicate intent rejected",
+    "Cleanup protects pending snapshot assets even after local clip deletion",
+    "Withdrawal and deletion intent leave local content unchanged; Apple builds pass"
+  ],
+  "deduplication_key": "storage-v2-cloud-explicit-intent-queue",
+  "parent_task_id": null,
+  "relations": []
+}

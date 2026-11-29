@@ -1,0 +1,48 @@
+{
+  "schema_version": 2,
+  "event_id": "c09949d0-30d5-4bc8-8cdf-39f86cbe82d5",
+  "task_id": "a11bc2a1-e91d-42d9-96e2-bd62efec27c1",
+  "event_type": "task_created",
+  "occurred_at": "2026-11-29T18:20:00Z",
+  "actor": {
+    "actor_type": "ai",
+    "ai_name": "ChatGPT",
+    "ai_session_id": "2795857c-adf2-489f-a229-3aa6b44af88a"
+  },
+  "ledger_branch": "main",
+  "development_branch": "main",
+  "observed_commit": "5040b9579010caa314f5961096d21351524bc000",
+  "message": "Implement S4b1 before enabling cloud transport.",
+  "changes": {
+    "display_id": {
+      "to": "CLIP-007"
+    },
+    "task_type": {
+      "to": "feature"
+    },
+    "module": {
+      "to": "Storage V2 / iCloud"
+    },
+    "status": {
+      "to": "awaiting_automated_validation"
+    },
+    "priority": {
+      "to": "P1"
+    },
+    "current_ai_session_id": {
+      "to": "2795857c-adf2-489f-a229-3aa6b44af88a"
+    },
+    "verification_methods": {
+      "to": [
+        "unit",
+        "mac",
+        "simulator"
+      ]
+    },
+    "next_action": {
+      "to": "Run exact-commit regression; then design dispatch/ack recovery and account enrollment"
+    }
+  },
+  "evidence": [],
+  "supersedes_event_id": null
+}

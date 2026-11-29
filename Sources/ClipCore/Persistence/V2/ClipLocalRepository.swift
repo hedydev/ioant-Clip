@@ -108,6 +108,20 @@ public final class ClipLocalRepository {
                     PRAGMA user_version = 2;
                     """)
             }
+            // Additive V2 schema: existing clips stay local-only. Workers
+            // never create tables or change schema.
+            try execute("""
+                CREATE TABLE IF NOT EXISTS cloud_intents (
+                    id TEXT PRIMARY KEY, account BLOB NOT NULL, clip_id TEXT NOT NULL,
+                    payload BLOB NOT NULL, UNIQUE(account,clip_id)
+                );
+                CREATE TABLE IF NOT EXISTS cloud_intent_assets (
+                    intent_id TEXT NOT NULL REFERENCES cloud_intents(id) ON DELETE CASCADE,
+                    hash TEXT NOT NULL REFERENCES assets(hash),
+                    PRIMARY KEY(intent_id,hash)
+                );
+                CREATE INDEX IF NOT EXISTS cloud_intent_assets_hash ON cloud_intent_assets(hash);
+                """)
         }
     }
     deinit { sqlite3_close(db) }
@@ -360,6 +374,79 @@ public final class ClipLocalRepository {
         }
     }
 
+    // Explicit cloud intents are independent of ordinary local writes.
+    // No transport may consume them yet; cancellation is safe only in this
+    // pre-dispatch stage. Account is part of every lookup and mutation.
+    private func accountKey(_ account: SyncAccount) throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        return try encoder.encode(account)
+    }
+
+    public func enqueueCloudPublish(account: SyncAccount, clipID: UUID,
+                                    expectedGeneration: Int, expectedVersion: UUID?,
+                                    explicitlyRestore: Bool = false) throws -> ClipCloudIntent {
+        try transaction {
+            guard let row = try row(clipID), try generation(clipID) == expectedGeneration else {
+                throw ClipCloudQueueError.staleLocalClip
+            }
+            let record = Record(row:row,parts:try indexedParts(clipID).map(\.part),generation:expectedGeneration)
+            let item = ClipCloudIntent(account:account,clipID:clipID,kind:.publish,
+                                       expectedVersion:expectedVersion,payload:ClipCloudPayload(record:record),
+                                       explicitlyRestore:explicitlyRestore)
+            try saveCloudIntent(item)
+            return item
+        }
+    }
+
+    public func enqueueCloudRemoval(account: SyncAccount, clipID: UUID,
+                                    expectedVersion: UUID, delete: Bool = false) throws -> ClipCloudIntent {
+        try transaction {
+            let item = ClipCloudIntent(account:account,clipID:clipID,kind:delete ? .delete : .withdraw,
+                                       expectedVersion:expectedVersion,payload:nil,explicitlyRestore:false)
+            try saveCloudIntent(item)
+            return item
+        }
+    }
+
+    private func saveCloudIntent(_ item: ClipCloudIntent) throws {
+        let key = try accountKey(item.account)
+        guard try query("SELECT 1 FROM cloud_intents WHERE account=? AND clip_id=?",
+                        [.blob(key),.text(item.clipID.uuidString)],row:{ _ in true }).isEmpty else {
+            throw ClipCloudQueueError.pendingIntentExists
+        }
+        try execute("INSERT INTO cloud_intents(id,account,clip_id,payload) VALUES (?,?,?,?)",
+                    [.text(item.id.uuidString),.blob(key),.text(item.clipID.uuidString),.blob(try encoder.encode(item))])
+        for ref in item.payload?.assets ?? [] {
+            let count = try query("SELECT byte_count FROM assets WHERE hash=?", [.text(ref.sha256)]) {
+                sqlite3_column_int64($0,0)
+            }.first
+            guard count == ref.byteCount else { throw ClipCloudQueueError.invalidReferenceIndex }
+            try execute("INSERT INTO cloud_intent_assets VALUES (?,?)",[.text(item.id.uuidString),.text(ref.sha256)])
+        }
+    }
+
+    public func pendingCloudIntents(account: SyncAccount, limit: Int = 40) throws -> [ClipCloudIntent] {
+        let key = try accountKey(account)
+        return try query("SELECT id,clip_id,payload FROM cloud_intents WHERE account=? ORDER BY rowid LIMIT ?",
+                         [.blob(key),.integer(max(1,min(limit,100)))]) {
+            let item = try decoder.decode(ClipCloudIntent.self,from:blob($0,2))
+            guard item.account == account, item.id == (try uuid($0,0)), item.clipID == (try uuid($0,1)),
+                  item.isValid else { throw ClipCloudQueueError.invalidReferenceIndex }
+            return item
+        }
+    }
+
+    @discardableResult public func cancelUndispatchedCloudIntent(account: SyncAccount, id: UUID) throws -> Bool {
+        try transaction {
+            let key = try accountKey(account)
+            guard try !query("SELECT 1 FROM cloud_intents WHERE account=? AND id=?",
+                             [.blob(key),.text(id.uuidString)],row:{ _ in true }).isEmpty else { return false }
+            try execute("DELETE FROM cloud_intents WHERE account=? AND id=?",[.blob(key),.text(id.uuidString)])
+            return true
+        }
+    }
+
     public struct CleanupResult: Equatable, Sendable {
         public let removedAssets: Int
         public let removedBytes: Int64
@@ -375,7 +462,26 @@ public final class ClipLocalRepository {
 
     private func reclaimRegisteredAssets() throws -> CleanupResult {
         try transaction {
-            let candidates = try query("SELECT hash,byte_count FROM assets a WHERE NOT EXISTS(SELECT 1 FROM part_assets p WHERE p.hash=a.hash)") {
+            // Maintenance may precede first open of an older V2 database.
+            // Once the queue exists, validate its pin index before unlinking.
+            let hasQueue = try !query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='cloud_intents'",row:{ _ in true }).isEmpty
+            let hasPins = try !query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='cloud_intent_assets'",row:{ _ in true }).isEmpty
+            guard hasQueue == hasPins else { throw ClipCloudQueueError.invalidReferenceIndex }
+            let pinGuard = hasQueue ? " AND NOT EXISTS(SELECT 1 FROM cloud_intent_assets q WHERE q.hash=assets.hash)" : ""
+            if hasQueue {
+                let _: [Void] = try query("SELECT id,account,clip_id,payload FROM cloud_intents") { cursor in
+                    try Task.checkCancellation()
+                    let item = try decoder.decode(ClipCloudIntent.self,from:blob(cursor,3))
+                    guard item.isValid, item.id == (try uuid(cursor,0)), item.clipID == (try uuid(cursor,2)),
+                          try accountKey(item.account) == blob(cursor,1) else { throw ClipCloudQueueError.invalidReferenceIndex }
+                    let refs = try query("SELECT a.hash,a.byte_count FROM cloud_intent_assets q JOIN assets a ON a.hash=q.hash WHERE q.intent_id=?",
+                                         [.text(item.id.uuidString)]) {
+                        ClipAssetReference(sha256:string($0,0),byteCount:sqlite3_column_int64($0,1))
+                    }
+                    guard Set(refs) == (item.payload?.assets ?? []) else { throw ClipCloudQueueError.invalidReferenceIndex }
+                }
+            }
+            let candidates = try query("SELECT hash,byte_count FROM assets WHERE NOT EXISTS(SELECT 1 FROM part_assets p WHERE p.hash=assets.hash)" + pinGuard) {
                 ClipAssetReference(sha256:string($0,0),byteCount:sqlite3_column_int64($0,1))
             }
             guard !candidates.isEmpty else { return CleanupResult(removedAssets:0,removedBytes:0) }
@@ -404,7 +510,7 @@ public final class ClipLocalRepository {
                     removed += 1
                     bytes += ref.byteCount
                 }
-                try execute("DELETE FROM assets WHERE hash=? AND NOT EXISTS(SELECT 1 FROM part_assets WHERE hash=?)",
+                try execute("DELETE FROM assets WHERE hash=? AND NOT EXISTS(SELECT 1 FROM part_assets WHERE hash=?)" + pinGuard,
                             [.text(ref.sha256),.text(ref.sha256)])
             }
             return CleanupResult(removedAssets:removed,removedBytes:bytes)
