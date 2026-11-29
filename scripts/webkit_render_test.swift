@@ -71,7 +71,15 @@ import Foundation
         let second = NotePart(html: "<h2>CLIP_SECOND_FIXTURE</h2>")
         let note = Note(title: "PDF fixture", parts: [first, second])
         let data = try await ClipPDFRenderer.render(note)
-        guard let pdf = PDFDocument(data: data), pdf.pageCount >= 4,
+        guard let pdf = PDFDocument(data: data) else { throw TestError.pdfIncomplete }
+        print("PDF fixture: bytes=\(data.count), pages=\(pdf.pageCount)")
+        for i in 0..<pdf.pageCount {
+            guard let page = pdf.page(at: i) else { continue }
+            let bounds = page.bounds(for: .mediaBox)
+            let text = page.string ?? ""
+            print("PDF fixture page \(i + 1): \(bounds.width)x\(bounds.height) chars=\(text.count) head=\(text.contains("CLIP_HEAD_FIXTURE")) tail=\(text.contains("CLIP_TAIL_FIXTURE")) second=\(text.contains("CLIP_SECOND_FIXTURE"))")
+        }
+        guard pdf.pageCount >= 4,
               let text = pdf.string, text.contains("CLIP_HEAD_FIXTURE"),
               text.contains("CLIP_TAIL_FIXTURE"), text.contains("CLIP_SECOND_FIXTURE") else {
             throw TestError.pdfIncomplete

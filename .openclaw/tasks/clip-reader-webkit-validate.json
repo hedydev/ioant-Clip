@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Focused WebKit reader and PDF fixture regression",
+  "steps": [
+    {
+      "name": "webkit_render",
+      "runtime": "bash",
+      "script": "scripts/test_webkit_render.sh",
+      "timeoutSeconds": 180
+    }
+  ],
+  "artifacts": []
+}
