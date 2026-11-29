@@ -40,7 +40,7 @@ struct ClipDetailView: View {
                                     Text("tags.suggested").font(.caption).foregroundStyle(.secondary)
                                     ForEach(suggestions, id: \.self) { tag in
                                         Button {
-                                            _ = store.change { $0.update(note.id, title: note.title, tags: note.tags + [tag]) }
+                                            _ = store.appendTag(tag, to: note.id)
                                         } label: {
                                             Label(tag, systemImage: "plus").font(.caption)
                                         }.buttonStyle(.bordered)

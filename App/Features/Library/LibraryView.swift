@@ -99,7 +99,7 @@ struct LibraryView: View {
             do {
                 let note = try await store.loadNote(id)
                 guard !Task.isCancelled, request == detailRequest else { return }
-                loaded = (id, note)
+                if loaded?.id != id || loaded?.note != note { loaded = (id, note) }
             } catch {
                 guard !Task.isCancelled, request == detailRequest else { return }
                 loaded = (id, nil)

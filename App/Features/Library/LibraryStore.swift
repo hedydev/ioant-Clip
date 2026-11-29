@@ -79,13 +79,16 @@ import OSLog
     }
 
     private func refresh(_ database: SQLiteNoteRepository) throws {
-        enrollment = try database.enrollment
-        tagCounts = try database.tagCounts()
-        colors = try database.colors()
-        syncConflictCount = try database.conflictCount
-        totalCount = try database.count()
-        untaggedCount = try database.count(filter: .untagged)
-        revisionCount = try database.revisionCount()
+        let metadata = try database.metadata()
+        if enrollment != metadata.enrollment { enrollment = metadata.enrollment }
+        if tagCounts != metadata.tagCounts { tagCounts = metadata.tagCounts }
+        if colors != metadata.colors { colors = metadata.colors }
+        if syncConflictCount != metadata.conflictCount { syncConflictCount = metadata.conflictCount }
+        if totalCount != metadata.totalCount { totalCount = metadata.totalCount }
+        if untaggedCount != metadata.untaggedCount { untaggedCount = metadata.untaggedCount }
+        if revisionCount != metadata.revisionCount { revisionCount = metadata.revisionCount }
+        // Counts can stay identical after a real note edit. Do not infer
+        // unchanged content from metadata equality.
         listRevision += 1
     }
 
@@ -134,6 +137,10 @@ import OSLog
 
     func editClip(_ id: UUID, title: String, tags: [String], colors: [String: TagColor]) -> Bool {
         selectedMutation { try $0.editClip(id, title: title, tags: tags, colors: colors) } == true
+    }
+
+    func appendTag(_ tag: String, to id: UUID) -> Bool {
+        selectedMutation { try $0.appendTag(tag, to: id) } == true
     }
 
     func deleteClips(_ ids: Set<UUID>) -> Bool {

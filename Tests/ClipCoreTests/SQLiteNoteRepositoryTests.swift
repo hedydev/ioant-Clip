@@ -132,6 +132,33 @@ final class SQLiteNoteRepositoryTests: XCTestCase {
         XCTAssertEqual(try database.snapshot(), conflicted)
     }
 
+    func testMetadataAndAppendTagFromLatestStoredNote() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("notes.json")
+        let db = try SQLiteNoteRepository(legacyURL: url)
+        let id = try XCTUnwrap(db.addClip(.init(text: "Body"), title: "Original").value)
+        let first = try db.metadata()
+        XCTAssertEqual(first.totalCount, 1)
+        XCTAssertEqual(first.untaggedCount, 1)
+        XCTAssertTrue(first.tagCounts.isEmpty)
+        let secondWriter = try SQLiteNoteRepository(legacyURL: url)
+        _ = try secondWriter.editClip(id, title: "Latest", tags: ["Existing"], colors: ["Existing": .purple])
+        XCTAssertTrue(try db.appendTag("Suggested", to: id).changed)
+        XCTAssertEqual(try db.note(id)?.title, "Latest")
+        XCTAssertEqual(try db.note(id)?.tags, ["Existing", "Suggested"])
+        let current = try db.metadata()
+        XCTAssertEqual(current.totalCount, 1)
+        XCTAssertEqual(current.untaggedCount, 0)
+        XCTAssertEqual(current.tagCounts, ["Existing": 1, "Suggested": 1])
+        XCTAssertEqual(current.colors["existing"], .purple)
+        XCTAssertEqual(current.revisionCount, first.revisionCount + 3)
+        XCTAssertFalse(try db.appendTag("suggested", to: id).changed)
+        XCTAssertEqual(try db.metadata(), current)
+        XCTAssertFalse(try db.appendTag("Missing", to: UUID()).value)
+        XCTAssertEqual(try db.metadata(), current)
+    }
+
     func testStorageUsageSeparatesEmbeddedMediaFromDocuments() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

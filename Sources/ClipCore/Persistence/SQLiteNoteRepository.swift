@@ -334,6 +334,34 @@ public final class SQLiteNoteRepository {
         try modifySelection(ids: ids) { $0.merge(ids) }
     }
 
+    public struct Metadata: Equatable, Sendable {
+        public let enrollment: SyncEnrollment?
+        public let tagCounts: [String: Int]
+        public let colors: [String: TagColor]
+        public let conflictCount: Int
+        public let totalCount: Int
+        public let untaggedCount: Int
+        public let revisionCount: Int
+    }
+
+    /// A coherent read snapshot even when sync or the inbox writes through
+    /// another connection. A failed read publishes no partial metadata.
+    public func metadata() throws -> Metadata {
+        try transaction(begin: "BEGIN") {
+            try Metadata(enrollment: enrollment, tagCounts: tagCounts(), colors: colors(),
+                         conflictCount: conflictCount, totalCount: count(),
+                         untaggedCount: count(filter: .untagged), revisionCount: revisionCount())
+        }
+    }
+
+    public func appendTag(_ tag: String, to id: UUID) throws -> MutationResult<Bool> {
+        try modifySelection(ids: [id]) { library in
+            guard let current = library.notes.first(where: { $0.id == id }) else { return false }
+            library.update(id, title: current.title, tags: current.tags + [tag])
+            return true
+        }
+    }
+
     public func revisionCount() throws -> Int {
         try query("SELECT COUNT(*) FROM revisions") { Int(sqlite3_column_int64($0, 0)) }.first ?? 0
     }
