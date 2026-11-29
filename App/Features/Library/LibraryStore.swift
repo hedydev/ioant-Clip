@@ -135,8 +135,8 @@ import OSLog
         selectedMutation { try $0.addClip(part, title: title) } ?? nil
     }
 
-    func editClip(_ id: UUID, title: String, tags: [String], colors: [String: TagColor]) -> Bool {
-        selectedMutation { try $0.editClip(id, title: title, tags: tags, colors: colors) } == true
+    func editClip(_ id: UUID, title: String, tags: [String], colors: [String: TagColor], marker: ClipMarker?) -> Bool {
+        selectedMutation { try $0.editClip(id, title: title, tags: tags, colors: colors, marker: marker, updateMarker: true) } == true
     }
 
     func appendTag(_ tag: String, to id: UUID) -> Bool {

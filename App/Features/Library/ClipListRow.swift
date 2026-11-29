@@ -17,7 +17,15 @@ struct ClipListRow: View {
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: LayoutMetrics.chipSpacing) {
-                Text(verbatim: note.title).font(.headline).lineLimit(2)
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    if let marker = note.marker {
+                        Image(systemName: marker.kind.symbol)
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(marker.color.swiftUIColor)
+                            .accessibilityLabel(Text(marker.kind.label))
+                    }
+                    Text(verbatim: note.title).font(.headline).lineLimit(2)
+                }
                 let summary = note.summary
                 if !summary.isEmpty { Text(verbatim: summary).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
                 ViewThatFits(in: .horizontal) {

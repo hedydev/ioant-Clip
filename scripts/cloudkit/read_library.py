@@ -15,6 +15,7 @@ def library_bytes(legacy):
         if "initialized" not in state:
             return legacy.read_bytes()
         notes = []
+        has_marker = any(row[1] == 'marker' for row in connection.execute('PRAGMA table_info(notes)'))
         for identifier, created, title in connection.execute(
             "SELECT id, created, title FROM notes ORDER BY created DESC, id"
         ):
@@ -24,7 +25,12 @@ def library_bytes(legacy):
             tags = [row[0] for row in connection.execute(
                 "SELECT name FROM tags WHERE note_id = ? ORDER BY position", (identifier,)
             )]
-            notes.append(dict(id=identifier, createdAt=created, title=title, tags=tags, parts=parts))
+            note = dict(id=identifier, createdAt=created, title=title, tags=tags, parts=parts)
+            if has_marker:
+                marker = connection.execute('SELECT marker FROM notes WHERE id = ?', (identifier,)).fetchone()[0]
+                if marker is not None:
+                    note['marker'] = json.loads(marker)
+            notes.append(note)
         revisions = []
         for identifier, payload in connection.execute("SELECT id, payload FROM revisions ORDER BY id"):
             # Swift encodes dictionaries with UUID keys as alternating keys and values.

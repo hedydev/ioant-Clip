@@ -117,6 +117,10 @@ public struct NoteLibrary: Codable, Equatable, Sendable {
         notes.insert(note, at: 0); return note.id
     }
     public mutating func delete(_ ids: Set<UUID>) { notes.removeAll { ids.contains($0.id) } }
+    public mutating func setMarker(_ marker: ClipMarker?, for id: UUID) {
+        guard let index = notes.firstIndex(where: { $0.id == id }) else { return }
+        notes[index].marker = marker
+    }
     public mutating func update(_ id: UUID, title: String, tags: [String]) {
         guard let index = notes.firstIndex(where: { $0.id == id }) else { return }
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)

@@ -159,6 +159,38 @@ final class SQLiteNoteRepositoryTests: XCTestCase {
         XCTAssertEqual(try db.metadata(), current)
     }
 
+    func testCustomColorsAndMarkerRoundTripAndSync() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("notes.json")
+        let color = try XCTUnwrap(TagColor(rawValue: "#12abEF"))
+        XCTAssertEqual(color.rawValue, "#12ABEF")
+        XCTAssertNil(TagColor(rawValue: "#BAD"))
+        XCTAssertEqual(try JSONDecoder().decode(TagColor.self, from: Data("\"purple\"".utf8)), .purple)
+        XCTAssertEqual(String(decoding: try JSONEncoder().encode(TagColor.blue), as: UTF8.self), "\"blue\"")
+        let original = Note(title: "Legacy", parts: [.init(text: "Content")])
+        try NoteLibrary(notes: [original]).save(to: url)
+        let db = try SQLiteNoteRepository(legacyURL: url)
+        XCTAssertNil(try db.note(original.id)?.marker)
+        let before = try db.snapshot()
+        let mark = ClipMarker(kind: .favorite, color: color)
+        XCTAssertTrue(try db.editClip(original.id, title: "Legacy", tags: ["Work"], colors: ["Work": color], marker: mark, updateMarker: true).changed)
+        XCTAssertEqual(try db.note(original.id)?.marker, mark)
+        XCTAssertEqual(try db.page(query: "", filter: .all, after: nil, limit: 40).first?.marker, mark)
+        XCTAssertEqual(try db.colors()["work"], color)
+        let after = try db.snapshot()
+        var remote = before
+        try remote.ingestSyncRevisions(Array(try XCTUnwrap(after.syncJournal).revisions.values))
+        XCTAssertEqual(remote.notes.first?.marker, mark)
+        XCTAssertEqual(remote.color(for: "Work"), color)
+        let reopened = try SQLiteNoteRepository(legacyURL: url)
+        XCTAssertEqual(try reopened.note(original.id)?.marker, mark)
+        _ = try reopened.editClip(original.id, title: "Edited", tags: ["Work"], colors: [:])
+        XCTAssertEqual(try reopened.note(original.id)?.marker, mark)
+        _ = try reopened.editClip(original.id, title: "Edited", tags: ["Work"], colors: [:], updateMarker: true)
+        XCTAssertNil(try reopened.note(original.id)?.marker)
+    }
+
     func testStorageUsageSeparatesEmbeddedMediaFromDocuments() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

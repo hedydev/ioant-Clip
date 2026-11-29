@@ -10,6 +10,7 @@ public final class SQLiteNoteRepository {
         public let summary: String
         public let sourceURL: String?
         public let tags: [String]
+        public let marker: ClipMarker?
     }
 
     public struct Error: LocalizedError {
@@ -46,6 +47,10 @@ public final class SQLiteNoteRepository {
                 CREATE TABLE IF NOT EXISTS revisions (id TEXT PRIMARY KEY, payload BLOB NOT NULL);
                 CREATE TABLE IF NOT EXISTS library_state (key TEXT PRIMARY KEY, payload BLOB NOT NULL);
                 """)
+            let columns = try query("PRAGMA table_info(notes)") { string($0, 1) }
+            if !columns.contains("marker") {
+                try execute("ALTER TABLE notes ADD COLUMN marker BLOB")
+            }
             if try state("initialized") == nil {
                 var legacy = try NoteLibrary.load(from: legacyURL)
                 try legacy.initializeSyncJournal()
@@ -137,7 +142,7 @@ public final class SQLiteNoteRepository {
 
     public func page(query text: String, filter: TagFilter, after: Row?, limit: Int) throws -> [Row] {
         let (condition, filters) = predicate(text, filter)
-        var sql = "SELECT n.id, n.created, n.title, n.summary, n.source FROM notes n" + condition
+        var sql = "SELECT n.id, n.created, n.title, n.summary, n.source, n.marker FROM notes n" + condition
         var args = filters
         if let after {
             sql += " AND (n.created < ? OR (n.created = ? AND n.id > ?))"
@@ -150,7 +155,7 @@ public final class SQLiteNoteRepository {
             try Task.checkCancellation()
             return Row(id: try uuid(row, 0), title: string(row, 2),
                        createdAt: Date(timeIntervalSinceReferenceDate: sqlite3_column_double(row, 1)),
-                       summary: string(row, 3), sourceURL: optionalString(row, 4), tags: [])
+                       summary: string(row, 3), sourceURL: optionalString(row, 4), tags: [], marker: try marker(row, 5))
         }
         guard !rows.isEmpty else { return [] }
         try Task.checkCancellation()
@@ -168,7 +173,7 @@ public final class SQLiteNoteRepository {
         for (id, tag) in pairs { tagsByID[id, default: []].append(tag) }
         return rows.map { row in
             Row(id: row.id, title: row.title, createdAt: row.createdAt, summary: row.summary,
-                sourceURL: row.sourceURL, tags: tagsByID[row.id] ?? [])
+                sourceURL: row.sourceURL, tags: tagsByID[row.id] ?? [], marker: row.marker)
         }
     }
 
@@ -184,13 +189,13 @@ public final class SQLiteNoteRepository {
     }
 
     public func note(_ id: UUID) throws -> Note? {
-        try query("SELECT created, title FROM notes WHERE id = ?", [.text(id.uuidString)]) { row in
+        try query("SELECT created, title, marker FROM notes WHERE id = ?", [.text(id.uuidString)]) { row in
             let parts = try query("SELECT payload FROM parts WHERE note_id = ? ORDER BY position", [.text(id.uuidString)]) {
                 try decoder.decode(NotePart.self, from: blob($0, 0))
             }
             return Note(id: id, title: string(row, 1),
                         createdAt: Date(timeIntervalSinceReferenceDate: sqlite3_column_double(row, 0)),
-                        tags: try tags(id), parts: parts)
+                        tags: try tags(id), parts: parts, marker: try marker(row, 2))
         }.first
     }
 
@@ -313,11 +318,12 @@ public final class SQLiteNoteRepository {
         return try modifySelection(ids: [id]) { $0.add(part, title: title, id: id) }
     }
 
-    public func editClip(_ id: UUID, title: String, tags: [String], colors: [String: TagColor]) throws -> MutationResult<Bool> {
+    public func editClip(_ id: UUID, title: String, tags: [String], colors: [String: TagColor], marker: ClipMarker? = nil, updateMarker: Bool = false) throws -> MutationResult<Bool> {
         let keys = Set(colors.keys.map(TagColor.key)).filter { !$0.isEmpty }
         return try modifySelection(ids: [id], colorKeys: keys) { library in
             guard library.notes.contains(where: { $0.id == id }) else { return false }
             library.update(id, title: title, tags: tags)
+            if updateMarker { library.setMarker(marker, for: id) }
             for (tag, color) in colors { library.setColor(color, for: tag) }
             return true
         }
@@ -396,11 +402,12 @@ public final class SQLiteNoteRepository {
             let summary = String((firstPart?.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).prefix(500))
             let search = ([note.title] + note.tags + note.parts.map(\.text)).map(Self.searchKey).joined(separator: "\u{1F}")
             try execute("""
-                INSERT INTO notes(id, created, title, summary, source, search) VALUES (?, ?, ?, ?, ?, ?)
+                INSERT INTO notes(id, created, title, summary, source, search, marker) VALUES (?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(id) DO UPDATE SET created=excluded.created, title=excluded.title,
-                    summary=excluded.summary, source=excluded.source, search=excluded.search
+                    summary=excluded.summary, source=excluded.source, search=excluded.search, marker=excluded.marker
                 """, [id, .real(note.createdAt.timeIntervalSinceReferenceDate), .text(note.title), .text(summary),
-                       firstPart?.sourceURL.map(Value.text) ?? .null, .text(search)])
+                       firstPart?.sourceURL.map(Value.text) ?? .null, .text(search),
+                       try note.marker.map { .blob(try encoder.encode($0)) } ?? .null])
             if old[note.id]?.parts != note.parts {
                 try execute("DELETE FROM parts WHERE note_id = ?", [id])
                 for (index, part) in note.parts.enumerated() {
@@ -437,6 +444,11 @@ public final class SQLiteNoteRepository {
             if let enrollment = library.syncEnrollment { try saveState("enrollment", encoder.encode(enrollment)) }
             else { try execute("DELETE FROM library_state WHERE key = 'enrollment'") }
         }
+    }
+
+    private func marker(_ row: OpaquePointer, _ column: Int32) throws -> ClipMarker? {
+        guard sqlite3_column_type(row, column) != SQLITE_NULL else { return nil }
+        return try decoder.decode(ClipMarker.self, from: blob(row, column))
     }
 
     private func tags(_ id: UUID) throws -> [String] {

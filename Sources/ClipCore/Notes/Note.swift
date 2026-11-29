@@ -6,8 +6,9 @@ public struct Note: Codable, Identifiable, Equatable, Sendable {
     public var createdAt: Date
     public var tags: [String]
     public var parts: [NotePart]
-    public init(id: UUID = UUID(), title: String, createdAt: Date = Date(), tags: [String] = [], parts: [NotePart]) {
-        self.id = id; self.title = title; self.createdAt = createdAt; self.tags = Self.normalizedTags(tags); self.parts = parts
+    public var marker: ClipMarker?
+    public init(id: UUID = UUID(), title: String, createdAt: Date = Date(), tags: [String] = [], parts: [NotePart], marker: ClipMarker? = nil) {
+        self.id = id; self.title = title; self.createdAt = createdAt; self.tags = Self.normalizedTags(tags); self.parts = parts; self.marker = marker
     }
     public static func normalizedTags(_ tags: [String]) -> [String] {
         var seen = Set<String>()

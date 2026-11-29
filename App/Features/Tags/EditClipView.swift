@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct EditClipView: View {
+    @State private var marker: ClipMarker?
     @State private var title: String
     @State private var tags: [String]
     @State private var newTag = ""
@@ -9,10 +10,10 @@ struct EditClipView: View {
     let note: Note
     let parentSize: CGSize
     let store: LibraryStore
-    let save: (String, [String], [String: TagColor]) -> Bool
-    init(note: Note, store: LibraryStore, parentSize: CGSize, save: @escaping (String, [String], [String: TagColor]) -> Bool) {
+    let save: (String, [String], [String: TagColor], ClipMarker?) -> Bool
+    init(note: Note, store: LibraryStore, parentSize: CGSize, save: @escaping (String, [String], [String: TagColor], ClipMarker?) -> Bool) {
         self.note = note; self.store = store; self.parentSize = parentSize; self.save = save
-        _title = State(initialValue: note.title); _tags = State(initialValue: note.tags)
+        _marker = State(initialValue: note.marker); _title = State(initialValue: note.title); _tags = State(initialValue: note.tags)
     }
     private var name: String { newTag.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var available: [String] { store.allTags.filter { candidate in !tags.contains { TagColor.key($0) == TagColor.key(candidate) } } }
@@ -37,6 +38,8 @@ struct EditClipView: View {
                 .autocorrectionDisabled()
         }
         Divider()
+        markerSection
+        Divider()
         VStack(alignment: .leading, spacing: 8) {
             Text("tags.title").font(.headline)
             if tags.isEmpty { Text("tags.empty").font(.subheadline).foregroundStyle(.secondary) }
@@ -44,18 +47,7 @@ struct EditClipView: View {
                 HStack {
                     TagChip(tag: tag, color: color(tag))
                     Spacer()
-                    Menu {
-                        ForEach(TagColor.allCases, id: \.self) { item in
-                            Button { changes[TagColor.key(tag)] = item } label: {
-                                Label(item.label, systemImage: color(tag) == item ? "checkmark.circle.fill" : "circle.fill")
-                            }
-                        }
-                    } label: {
-                        HStack(spacing: 5) {
-                            Circle().fill(color(tag).swiftUIColor).frame(width: 14, height: 14)
-                            Text("tags.color")
-                        }
-                    }
+                    ClipCustomColorPicker(selection: Binding(get: { color(tag) }, set: { changes[TagColor.key(tag)] = $0 }))
                     Button {
                         tags.removeAll { TagColor.key($0) == TagColor.key(tag) }
                     } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
@@ -76,17 +68,7 @@ struct EditClipView: View {
                     .onSubmit { add(name, chosen: store.allTags.contains { TagColor.key($0) == TagColor.key(name) } ? nil : newColor) }
                 Button("common.add") { add(name, chosen: store.allTags.contains { TagColor.key($0) == TagColor.key(name) } ? nil : newColor) }.disabled(name.isEmpty)
             }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 44, maximum: 48), spacing: 7)], alignment: .leading, spacing: 8) {
-                ForEach(TagColor.allCases, id: \.self) { item in
-                    Button { newColor = item } label: {
-                        ZStack {
-                            Circle().fill(item.swiftUIColor).frame(width: 25, height: 25)
-                            if newColor == item { Image(systemName: "checkmark").font(.caption.bold()).foregroundStyle(.white) }
-                        }.frame(width: 44, height: 44).contentShape(Rectangle())
-                    }.buttonStyle(.plain).accessibilityLabel(Text(item.label))
-                    .accessibilityAddTraits(newColor == item ? [.isSelected] : [])
-                }
-            }
+            ClipColorPalette(selection: $newColor)
         }
         if !suggestions.isEmpty {
             choices("tags.suggested", values: suggestions)
@@ -97,11 +79,39 @@ struct EditClipView: View {
             }
         }
     }
+    private var markerSection: some View {
+        VStack(alignment: .leading, spacing: LayoutMetrics.small) {
+            Text("editor.marker").font(.headline)
+            HStack(spacing: LayoutMetrics.small) {
+                Button { marker = nil } label: {
+                    Label("editor.marker.none", systemImage: "circle.slash")
+                }
+                .buttonStyle(.bordered)
+                .tint(marker == nil ? .accentColor : .secondary)
+                .accessibilityAddTraits(marker == nil ? [.isSelected] : [])
+                ForEach(ClipMarker.Kind.allCases, id: \.self) { kind in
+                    Button {
+                        if marker?.kind != kind { marker = ClipMarker(kind: kind, color: kind.defaultColor) }
+                    } label: {
+                        Label(kind.label, systemImage: kind.symbol)
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(marker?.kind == kind ? marker?.color.swiftUIColor ?? .accentColor : .secondary)
+                    .accessibilityAddTraits(marker?.kind == kind ? [.isSelected] : [])
+                }
+            }
+            if let current = marker {
+                ClipColorPalette(selection: Binding(get: { marker?.color ?? current.color }, set: {
+                    if marker?.kind == current.kind { marker?.color = $0 }
+                }))
+            }
+        }
+    }
     private func commit() -> Bool {
         if !name.isEmpty {
             add(name, chosen: store.allTags.contains { TagColor.key($0) == TagColor.key(name) } ? nil : newColor)
         }
-        return save(title, tags, changes.filter { key, _ in tags.contains { TagColor.key($0) == key } })
+        return save(title, tags, changes.filter { key, _ in tags.contains { TagColor.key($0) == key } }, marker)
     }
     private func choices(_ heading: LocalizedStringKey, values: [String]) -> some View {
         VStack(alignment: .leading, spacing: 8) {

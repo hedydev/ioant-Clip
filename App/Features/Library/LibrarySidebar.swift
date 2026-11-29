@@ -112,6 +112,8 @@ struct LibrarySidebar: View {
                     }
                     .buttonStyle(.plain)
                     .listRowInsets(clipRowInsets)
+                    .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+                    .alignmentGuide(.listRowSeparatorTrailing) { dimensions in dimensions.width }
                     .listRowBackground((selecting ? checked.contains(note.id) : selected == note.id) ? theme.selectedRow : Color.clear)
                     .accessibilityAddTraits((selecting ? checked.contains(note.id) : selected == note.id) ? [.isSelected] : [])
                     .onAppear { loadMore(after: note.id) }

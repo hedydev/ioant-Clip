@@ -1,10 +1,54 @@
 import Foundation
 
-public enum TagColor: String, Codable, CaseIterable, Sendable {
-    case gray, red, orange, yellow, green, teal, blue, purple, pink
+/// Preset names retain their original single-string Codable representation.
+public struct TagColor: RawRepresentable, Codable, Hashable, CaseIterable, Sendable {
+    public let rawValue: String
+    private init(preset: String) { rawValue = preset }
+    public static let gray = Self(preset: "gray")
+    public static let red = Self(preset: "red")
+    public static let orange = Self(preset: "orange")
+    public static let yellow = Self(preset: "yellow")
+    public static let green = Self(preset: "green")
+    public static let teal = Self(preset: "teal")
+    public static let blue = Self(preset: "blue")
+    public static let purple = Self(preset: "purple")
+    public static let pink = Self(preset: "pink")
+    public static let allCases: [Self] = [.gray, .red, .orange, .yellow, .green, .teal, .blue, .purple, .pink]
+    public init?(rawValue: String) {
+        if Self.allCases.contains(where: { $0.rawValue == rawValue }) {
+            self.rawValue = rawValue
+        } else {
+            let hex = rawValue.uppercased()
+            guard hex.utf8.count == 7, hex.hasPrefix("#"),
+                  hex.dropFirst().utf8.allSatisfy({ (48...57).contains($0) || (65...70).contains($0) }) else { return nil }
+            self.rawValue = hex
+        }
+    }
+    public var rgb: UInt32? {
+        guard rawValue.hasPrefix("#") else { return nil }
+        return UInt32(rawValue.dropFirst(), radix: 16)
+    }
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        guard let value = Self(rawValue: try container.decode(String.self)) else {
+            throw DecodingError.dataCorruptedError(in: container, debugDescription: "Invalid tag color")
+        }
+        self = value
+    }
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(rawValue)
+    }
     public static func key(_ tag: String) -> String {
         tag.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     }
+}
+
+public struct ClipMarker: Codable, Equatable, Sendable {
+    public enum Kind: String, Codable, CaseIterable, Sendable { case favorite, important }
+    public var kind: Kind
+    public var color: TagColor
+    public init(kind: Kind, color: TagColor) { self.kind = kind; self.color = color }
 }
 
 public enum TagFilter: Hashable, Sendable {
