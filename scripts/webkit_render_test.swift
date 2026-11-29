@@ -72,8 +72,8 @@ import Foundation
         // independently check an embedded SVG's actual rendered pixels.
         let svg = "<svg xmlns='http://www.w3.org/2000/svg' width='180' height='120' viewBox='0 0 180 120'><rect width='180' height='120' fill='#e02030'/></svg>"
         let image = "<img src='data:image/svg+xml;base64,\(Data(svg.utf8).base64EncodedString())'>"
-        let first = NotePart(html: "<p>CLIP_HEAD_FIXTURE</p><div style='height:2700px;background:#ddd'></div><p>CLIP_TAIL_FIXTURE</p>" + image)
-        let second = NotePart(html: "<h2>CLIP_SECOND_FIXTURE</h2>")
+        let first = NotePart(html: "<p>Clip head fixture</p><div style='height:2700px;background:#ddd'></div><p>Clip tail fixture</p>" + image)
+        let second = NotePart(html: "<h2>Clip second fixture</h2>")
         let note = Note(title: "PDF fixture", parts: [first, second])
         let data = try await ClipPDFRenderer.render(note)
         guard let pdf = PDFDocument(data: data) else { throw TestError.pdfIncomplete }
@@ -86,9 +86,9 @@ import Foundation
             let text = raw.filter { !$0.isWhitespace }
             let bounds = page.bounds(for: .mediaBox)
             print("PDF fixture page \(i + 1): \(bounds.width)x\(bounds.height) extracted=\(String(reflecting: raw))")
-            if text.contains("CLIP_HEAD_FIXTURE") { head = i }
-            if text.contains("CLIP_TAIL_FIXTURE") { tail = i }
-            if text.contains("CLIP_SECOND_FIXTURE") { secondPage = i }
+            if text.contains("Clipheadfixture") { head = i }
+            if text.contains("Cliptailfixture") { tail = i }
+            if text.contains("Clipsecondfixture") { secondPage = i }
             let thumbnail = page.thumbnail(of: NSSize(width: 400, height: 400), for: .mediaBox)
             if let bytes = thumbnail.tiffRepresentation, let bitmap = NSBitmapImageRep(data: bytes) {
                 var reds = 0
