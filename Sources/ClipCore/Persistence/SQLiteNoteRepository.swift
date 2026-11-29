@@ -88,7 +88,12 @@ public final class SQLiteNoteRepository {
 
     public static func readNote(_ id: UUID, legacyURL: URL) throws -> Note? {
         let reader = try Self(readOnlyAt: databaseURL(for: legacyURL))
-        return try reader.note(id)
+        // A concurrent edit may update the note row, parts and tags in one
+        // transaction. Read all three from the same SQLite snapshot.
+        return try reader.transaction(begin: "BEGIN") {
+            try Task.checkCancellation()
+            return try reader.note(id)
+        }
     }
 
     public static func readStorageContentUsage(legacyURL: URL) throws -> StorageContentUsage {
@@ -263,6 +268,17 @@ public final class SQLiteNoteRepository {
             try writer.write(next, previous: previous)
             return latest
         }
+    }
+
+    /// Background mutations operate only on an already initialized library.
+    /// Opening a worker must never create an empty replacement or repeat
+    /// schema migration. The app's initial repository owns that lifecycle.
+    public static func openExistingWriter(legacyURL: URL) throws -> SQLiteNoteRepository {
+        let writer = try Self(syncWriterAt: databaseURL(for: legacyURL))
+        guard try writer.state("initialized") == Data([1]) else {
+            throw SyncSessionError.persistenceFailed
+        }
+        return writer
     }
 
     private init(syncWriterAt url: URL) throws {

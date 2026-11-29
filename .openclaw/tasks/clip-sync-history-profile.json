@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Read-only daily sync history profiling",
+  "steps": [
+    {
+      "name": "sync_history_profile",
+      "runtime": "bash",
+      "script": "scripts/profile_sync_history.sh",
+      "timeoutSeconds": 180
+    }
+  ],
+  "artifacts": []
+}

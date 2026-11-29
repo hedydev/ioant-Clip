@@ -3,6 +3,21 @@ import SQLite3
 @testable import ClipCore
 
 final class SQLiteNoteRepositoryTests: XCTestCase {
+    func testExistingWriterNeverCreatesMissingLibrary() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let url = directory.appendingPathComponent("notes.json")
+        let path = url.deletingPathExtension().appendingPathExtension("sqlite3")
+        XCTAssertThrowsError(try SQLiteNoteRepository.openExistingWriter(legacyURL: url))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: path.path))
+        let main = try SQLiteNoteRepository(legacyURL: url)
+        let writer = try SQLiteNoteRepository.openExistingWriter(legacyURL: url)
+        let id = try XCTUnwrap(writer.addClip(.init(text: "Saved on worker")).value)
+        XCTAssertEqual(try SQLiteNoteRepository.readNote(id, legacyURL: url), try main.note(id))
+        XCTAssertEqual(try main.count(), 1)
+    }
+
     func testScopedRemoteProjectionMatchesFullProjection() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

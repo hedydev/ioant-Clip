@@ -156,7 +156,7 @@ import OSLog
         do {
             let libraryURL = url
             let result = try await Task.detached(priority: .userInitiated) {
-                let writer = try SQLiteNoteRepository(legacyURL: libraryURL)
+                let writer = try SQLiteNoteRepository.openExistingWriter(legacyURL: libraryURL)
                 let result = try operation(writer)
                 return (result.value, result.changed)
             }.value
