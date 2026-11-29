@@ -1,0 +1,34 @@
+{
+  "schema_version": 2,
+  "event_id": "7f9f755e-7317-4d5e-9985-0fd1332f26a9",
+  "task_id": "a0f2ccde-5025-4a70-937b-a2e93c45c802",
+  "event_type": "validation_recorded",
+  "occurred_at": "2026-11-29T01:03:15.753Z",
+  "actor": {
+    "actor_type": "ai",
+    "ai_name": "ChatGPT",
+    "ai_session_id": "b489b0e3-66bc-43c2-8dba-186df15a74bf"
+  },
+  "ledger_branch": "main",
+  "development_branch": "main",
+  "observed_commit": "cf95128781bc5975a155ff2c26adca4fa4129ef0",
+  "message": "Four frontend regressions passed; exact already booted iPad launched installed Clip PID 73006; Device Hub open request succeeded. Visual window acceptance still pending.",
+  "changes": {
+    "status": {
+      "from": "awaiting_automated_validation",
+      "to": "awaiting_user_acceptance"
+    },
+    "next_action": {
+      "to": "Confirm actual visible iPad window; perform separate responsive UI review"
+    }
+  },
+  "evidence": [
+    {
+      "kind": "execution_receipt",
+      "operation_id": "clip_ipad_frontend_review_20261129",
+      "sha256": "90775f9d4cbdce2af3e93d2b505b1e24c7b180f81b11a5f64fae4db1c85558ab",
+      "summary": "4/4 tests, exact iPad booted and existing app launched; window open request accepted, visibility unverified"
+    }
+  ],
+  "supersedes_event_id": null
+}
