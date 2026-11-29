@@ -3367,31 +3367,31 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unavailable"
+            "value": "Shortcut registration failed or is in use. Choose another combination."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "不可用（可能冲突）"
+            "value": "快捷键注册失败或已被占用，请选择其他组合。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "無法使用（可能衝突）"
+            "value": "快捷鍵註冊失敗或已被占用，請選擇其他組合。"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用不可"
+            "value": "登録できないか使用中です。別の組み合わせを選んでください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "사용할 수 없음"
+            "value": "등록에 실패했거나 사용 중입니다. 다른 조합을 선택하세요."
           }
         }
       }
@@ -3437,31 +3437,31 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose a shortcut set. The numbers 1, 2 and 3 select region, window and main screen. Shortcuts work while Clip is running."
+            "value": "Click a key to record. Esc cancels. Some system or app shortcuts may intercept input before Clip receives it. No global keyboard monitoring."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "选择快捷键组合，1、2、3 对应区域、窗口和主屏幕截图。Clip 运行时可全局使用。"
+            "value": "点击快捷键录入，Esc 取消。部分系统或应用快捷键可能在 Clip 接收前拦截输入，无法保证检测所有冲突。不使用全局键盘监听。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "選擇快速鍵組合，1、2、3 對應區域、視窗及主螢幕截圖。Clip 執行時可全域使用。"
+            "value": "點擊快捷鍵錄入，Esc 取消。部分系統或應用快捷鍵可能在 Clip 接收前攔截輸入，無法保證偵測所有衝突。不使用全域鍵盤監聽。"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "組み合わせを選択します。1、2、3 は範囲、ウインドウ、メイン画面に対応します。Clip の起動中に使用できます。"
+            "value": "キーをクリックして入力し、Esc でキャンセルします。一部のシステムやアプリのショートカットは先に入力を処理するため、すべての競合は検出できません。グローバル監視は行いません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "조합을 선택하세요. 1, 2, 3은 영역, 창, 주 화면에 대응합니다. Clip 실행 중에 사용할 수 있습니다."
+            "value": "키를 클릭해 입력하고 Esc로 취소하세요. 일부 시스템 및 앱 단축키는 입력을 먼저 처리하므로 모든 충돌을 감지할 수 없습니다. 전역 키보드 모니터링은 사용하지 않습니다."
           }
         }
       }
@@ -7732,6 +7732,251 @@
           "stringUnit": {
             "state": "translated",
             "value": "이미지 한 장에 담기에는 너무 큽니다. PDF로 내보내세요."
+          }
+        }
+      }
+    },
+    "screenshot.shortcuts.enabled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable global shortcuts"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "启用全局快捷键"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "啟用全域快捷鍵"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "グローバルショートカットを有効にする"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "전역 단축키 활성화"
+          }
+        }
+      }
+    },
+    "screenshot.shortcuts.recording": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Press a key combination…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请按下快捷键组合…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請按下快捷鍵組合…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キーの組み合わせを押してください…"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "키 조합을 누르세요…"
+          }
+        }
+      }
+    },
+    "screenshot.shortcuts.reset": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore defaults"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复默认快捷键"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢復預設快捷鍵"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "デフォルトに戻す"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기본값 복원"
+          }
+        }
+      }
+    },
+    "screenshot.shortcuts.invalid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use Command, Control or Option with a key."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请使用 Command、Control 或 Option 与其他按键组合。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請使用 Command、Control 或 Option 與其他按鍵組合。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Command、Control、Option のいずれかとキーを組み合わせてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Command, Control 또는 Option과 키를 조합하세요."
+          }
+        }
+      }
+    },
+    "screenshot.shortcuts.duplicate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already assigned to another Clip screenshot action. Previous setting kept."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已用于 Clip 的其他截图操作，保留原设置。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已用於 Clip 的其他截圖操作，保留原設定。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "別の Clip スクリーンショット操作に割り当て済みです。以前の設定を保持しました。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다른 Clip 스크린샷 동작에 할당되어 있습니다. 이전 설정을 유지했습니다."
+          }
+        }
+      }
+    },
+    "screenshot.shortcuts.systemConflict": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assigned in macOS Keyboard Shortcuts. Choose another combination."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已被 macOS 系统快捷键使用，请选择其他组合。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已被 macOS 系統快捷鍵使用，請選擇其他組合。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS のキーボードショートカットに割り当て済みです。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS 키보드 단축키에 이미 할당되어 있습니다."
+          }
+        }
+      }
+    },
+    "screenshot.shortcuts.checkUnavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "System shortcut check unavailable. Registration skipped."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法检查系统快捷键，未注册该组合。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法檢查系統快捷鍵，未註冊該組合。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "システムショートカットを確認できないため登録しませんでした。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시스템 단축키를 확인할 수 없어 등록하지 않았습니다."
           }
         }
       }
