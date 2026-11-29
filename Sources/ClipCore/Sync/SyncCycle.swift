@@ -39,13 +39,15 @@ public extension SyncLibraryAccess {
 
     nonisolated static func prepare(local: SyncJournal, remote: [SyncRevision], limits: SyncLimits) throws -> Preparation {
         // Validate the remote graph independently before merging or uploading.
-        try limits.validate(remote)
+        let remoteSizes = try limits.validatedSizes(remote)
         var remoteJournal = SyncJournal()
         try remoteJournal.ingest(remote)
         var combined = local
         try combined.ingest(remote)
-        try limits.validate(Array(combined.revisions.values))
-        let plan = try SyncExchange.plan(local: local, remote: remote)
+        // Immutable identity was checked by both ingests above. Reuse the
+        // encoded sizes for remote entries when bounding the combined graph.
+        _ = try limits.validatedSizes(Array(combined.revisions.values), identicalSizes: remoteSizes)
+        let plan = try SyncExchange.planValidated(local: local, remote: remote)
         let downloaded = remoteJournal.revisions.keys.filter { local.revisions[$0] == nil }.count
         return Preparation(plan: plan, downloaded: downloaded, confirmedRevisionCount: combined.revisions.count)
     }

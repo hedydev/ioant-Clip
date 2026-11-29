@@ -27,13 +27,25 @@ public struct SyncLimits: Sendable {
         self.revisionCount = revisionCount; self.payloadBytes = payloadBytes; self.totalBytes = totalBytes
     }
     public func validate(_ revisions: [SyncRevision]) throws {
+        _ = try validatedSizes(revisions)
+    }
+
+    /// Internal to a single preparation. A reused size is safe only after
+    /// graph ingestion has proved the revision with that ID is identical.
+    func validatedSizes(_ revisions: [SyncRevision], identicalSizes: [UUID: Int] = [:]) throws -> [UUID: Int] {
         guard revisions.count <= revisionCount else { throw SyncSessionError.historyLimit }
         var used = 0
+        var sizes: [UUID: Int] = [:]
         let encoder = JSONEncoder()
         for revision in revisions {
-            let size = try encoder.encode(revision).count
+            try Task.checkCancellation()
+            let size: Int
+            if let previous = identicalSizes[revision.id] { size = previous }
+            else { size = try encoder.encode(revision).count }
             guard size <= payloadBytes, size <= totalBytes - used else { throw SyncSessionError.historyLimit }
             used += size
+            sizes[revision.id] = size
         }
+        return sizes
     }
 }

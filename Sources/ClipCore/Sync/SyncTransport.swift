@@ -28,6 +28,11 @@ public enum SyncExchange {
     public static func plan(local: SyncJournal, remote: [SyncRevision]) throws -> Plan {
         var combined = local
         try combined.ingest(remote)
+        return try planValidated(local: local, remote: remote)
+    }
+
+    /// Only callers that have just validated the combined graph can use this.
+    static func planValidated(local: SyncJournal, remote: [SyncRevision]) throws -> Plan {
         let known = Set(remote.map(\.id))
         var remaining = local.revisions.filter { !known.contains($0.key) }
         var available = known

@@ -56,6 +56,28 @@ private actor CycleTransport: RevisionTransport {
 }
 final class SyncCycleTests: XCTestCase {
     private let account = SyncAccount(provider:"fake",namespace:"test",accountID:"one")
+    func testPreparationReusesIdenticalSizesWithoutRelaxingLimits() throws {
+        let note = Note(title: "Large", parts: [.init(html: String(repeating: "A", count: 2_000_000))])
+        let root = SyncRevision(key: .note(note.id), parents: [], value: .note(note))
+        var changed = note; changed.title = "Edited"
+        let child = SyncRevision(key: root.key, parents: [root.id], value: .note(changed))
+        var local = SyncJournal()
+        try local.ingest([root, child])
+        let sizes = try SyncLimits.review.validatedSizes([root, child])
+        let total = try XCTUnwrap(sizes[root.id]) + XCTUnwrap(sizes[child.id])
+        let exact = SyncLimits(revisionCount: 2, payloadBytes: total, totalBytes: total)
+        let prepared = try SyncCycle.prepare(local: local, remote: [root], limits: exact)
+        XCTAssertEqual(prepared.plan.outgoing, [child])
+        XCTAssertEqual(prepared.downloaded, 0)
+        XCTAssertEqual(prepared.confirmedRevisionCount, 2)
+        XCTAssertThrowsError(try SyncCycle.prepare(local: local, remote: [root],
+            limits: .init(revisionCount: 2, payloadBytes: total, totalBytes: total - 1)))
+        XCTAssertThrowsError(try SyncCycle.prepare(local: local, remote: [root, root, root], limits: exact))
+        let collision = SyncRevision(id: root.id, key: root.key, parents: [], value: .deleted)
+        XCTAssertThrowsError(try SyncCycle.prepare(local: local, remote: [collision], limits: exact))
+        XCTAssertThrowsError(try SyncCycle.prepare(local: local, remote: [child], limits: exact))
+    }
+
     func testFirstEnrollmentExcludesDeletedHistoryAndPersistsBinding() throws {
         let deleted = Note(title:"old private",parts:[.init(text:"removed")])
         let live = Note(title:"live",parts:[.init(text:"keep")])
