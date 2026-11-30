@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "title": "Compare V2 search scale and verify complete regression",
+  "steps": [
+    {
+      "name": "scale_comparison",
+      "runtime": "bash",
+      "script": "scripts/run_v2_local_scale.sh",
+      "timeoutSeconds": 900
+    },
+    {
+      "name": "full_regression",
+      "runtime": "bash",
+      "script": "scripts/validate.sh",
+      "timeoutSeconds": 900
+    }
+  ],
+  "artifacts": []
+}

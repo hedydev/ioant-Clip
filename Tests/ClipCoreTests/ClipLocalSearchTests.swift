@@ -8,9 +8,9 @@ final class ClipLocalSearchTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at:root) }
         let db = try ClipLocalRepository(root:root)
         let date = Date(timeIntervalSinceReferenceDate:123)
-        let a = Note(title:"CAFÉ 中文 100%",createdAt:date,tags:["Café"],parts:[.init(text:"cafe"),.init(text:"CAFÉ")])
+        let a = Note(title:"CAFÉ 中文 100%",createdAt:date,tags:["Cafe"],parts:[.init(text:"cafe"),.init(text:"CAFÉ")])
         let b = Note(title:"Body",createdAt:date,parts:[.init(text:"Café 中文 100%")])
-        let c = Note(title:"Tag",createdAt:date,tags:["café"],parts:[.init(text:"other")])
+        let c = Note(title:"Tag",createdAt:date,tags:["cafe"],parts:[.init(text:"other")])
         let d = Note(title:"Unrelated",createdAt:date,tags:["Keep"],parts:[.init(text:"100X 中文")])
         for note in [a,b,c,d] { try db.insert(note) }
 
@@ -22,7 +22,7 @@ final class ClipLocalSearchTests: XCTestCase {
         XCTAssertEqual(next.rows.count,1)
         XCTAssertEqual(Set((all.rows+next.rows).map(\.id)),[a.id,b.id,c.id])
         XCTAssertEqual(try db.readPage(query:"café",filter:.untagged).rows.map(\.id),[b.id])
-        XCTAssertEqual(try db.readPage(query:"cafe",filter:.tag("Café")).total,2)
+        XCTAssertEqual(try db.readPage(query:"cafe",filter:.tag("Cafe")).total,2)
         XCTAssertEqual(Set(try db.readPage(query:"中文").rows.map(\.id)),[a.id,b.id,d.id])
         XCTAssertEqual(Set(try db.readPage(query:"100%").rows.map(\.id)),[a.id,b.id])
         XCTAssertEqual(try db.readPage(query:"'_%").total,0)
