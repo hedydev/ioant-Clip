@@ -1,0 +1,48 @@
+{
+  "schema_version": 2,
+  "event_id": "5b858af0-b399-4c4b-97f5-7ac31fc46c6c",
+  "task_id": "a2ba7f27-d49a-49df-97d3-ec1149e20e2a",
+  "event_type": "task_created",
+  "occurred_at": "2026-11-30T07:42:00Z",
+  "actor": {
+    "actor_type": "ai",
+    "ai_name": "ChatGPT",
+    "ai_session_id": "2795857c-adf2-489f-a229-3aa6b44af88a"
+  },
+  "ledger_branch": "main",
+  "development_branch": "main",
+  "observed_commit": "406a3a2872b9bcd5aa54a8625c1db2f1c2288b7e",
+  "message": "S6b isolated Mac and iPhone fixture.",
+  "changes": {
+    "display_id": {
+      "to": "CLIP-024"
+    },
+    "task_type": {
+      "to": "feature"
+    },
+    "module": {
+      "to": "Storage V2 / Cross-device conformance"
+    },
+    "status": {
+      "to": "awaiting_automated_validation"
+    },
+    "priority": {
+      "to": "P1"
+    },
+    "current_ai_session_id": {
+      "to": "2795857c-adf2-489f-a229-3aa6b44af88a"
+    },
+    "verification_methods": {
+      "to": [
+        "mac",
+        "simulator",
+        "signed-cloudkit"
+      ]
+    },
+    "next_action": {
+      "to": "Build dedicated Mac and simulator, then run once on owned booted iPhone"
+    }
+  },
+  "evidence": [],
+  "supersedes_event_id": null
+}

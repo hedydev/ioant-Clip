@@ -1,0 +1,34 @@
+{
+  "schema_version": 2,
+  "event_id": "fa31b5c5-787c-4a62-86c2-f537b925295f",
+  "task_id": "f7d679be-21dc-4f26-a08d-d357ed4fce89",
+  "event_type": "validation_recorded",
+  "occurred_at": "2026-11-30T07:42:00Z",
+  "actor": {
+    "actor_type": "ai",
+    "ai_name": "ChatGPT",
+    "ai_session_id": "2795857c-adf2-489f-a229-3aa6b44af88a"
+  },
+  "ledger_branch": "main",
+  "development_branch": "main",
+  "observed_commit": "4f7a897a6c01135c145acefef8f0af799120ce1c",
+  "message": "Exact full regression, signed build and native isolated CloudKit Development conformance passed; multi-device acceptance separate.",
+  "changes": {
+    "status": {
+      "from": "awaiting_automated_validation",
+      "to": "awaiting_user_acceptance"
+    },
+    "next_action": {
+      "to": "Isolated cross-device acceptance"
+    }
+  },
+  "evidence": [
+    {
+      "kind": "execution_receipt",
+      "operation_id": "clip_v2_s6a_native_smoke_20261130",
+      "sha256": "3c17b9d1f78ee5cd291c55e8b9bdc60bc1786661e23da87c1a04dc8d16501c62",
+      "summary": "Native test passed; independent readback and exact cleanup; no daily data"
+    }
+  ],
+  "supersedes_event_id": null
+}
