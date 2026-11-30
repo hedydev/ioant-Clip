@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Read failed Clip ILS Mac log and exact iOS build 258 export entitlements",
+  "steps": [
+    {
+      "name": "diagnose",
+      "runtime": "python",
+      "script": "scripts/diagnose_ils_failed_builds.py",
+      "timeoutSeconds": 60
+    }
+  ],
+  "artifacts": []
+}
