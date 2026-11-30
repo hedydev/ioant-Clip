@@ -13,6 +13,7 @@ conditions='$(inherited) CLIP_CLOUDKIT_REVIEW CLIP_CLOUDKIT_SIM_SMOKE'
 case "$mode" in
   isolated) bundle=com.ioant.clip.ios.simsmoke; lane=Simulator;;
   v2) bundle=com.ioant.clip.ios.simsmoke.v2; lane=SimulatorV2;;
+  v2-registered) bundle=com.ioant.clip.ios; lane=SimulatorV2Registered;;
   registered) bundle=com.ioant.clip.ios; lane=SimulatorRegistered;;
   ui) bundle=com.ioant.clip.ios; lane=SimulatorUIReviewScene; smoke=NO; ui=YES; conditions='$(inherited) CLIP_CLOUDKIT_REVIEW CLIP_CLOUDKIT_UI_REVIEW';;
   development) bundle=com.ioant.clip.ios; lane=SimulatorDevelopment; smoke=NO; development=YES; conditions='$(inherited) CLIP_CLOUDKIT_REVIEW CLIP_CLOUDKIT_DEVELOPMENT';;

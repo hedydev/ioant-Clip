@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Read-only redacted original V2 simulator diagnostics",
+  "steps": [
+    {
+      "name": "simulator_logs",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/inspect_v2_simulator_log.sh",
+      "timeoutSeconds": 100
+    }
+  ],
+  "artifacts": []
+}

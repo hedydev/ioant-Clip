@@ -26,7 +26,7 @@ import Darwin
         let arguments = Array(CommandLine.arguments.dropFirst())
         let resumeZone = arguments.count == 2 && arguments.first == "--clip-cloudkit-resume" &&
             arguments[1].hasPrefix("ioantClipSmoke-") && UUID(uuidString: String(arguments[1].dropFirst("ioantClipSmoke-".count))) != nil ? arguments[1] : nil
-        guard arguments == ["--clip-v2-cross-prepare"] || arguments == ["--clip-v2-cross-verify"] || arguments == ["--clip-cloudkit-v2-smoke"] || arguments == ["--clip-cloudkit-smoke"] || arguments == ["--clip-cloudkit-account-check"] || resumeZone != nil || arguments == ["--clip-cloudkit-verify-simulator"] || arguments == ["--clip-cloudkit-mac-modify"] || arguments == ["--clip-cloudkit-mac-resolve"] || arguments == ["--clip-cloudkit-incremental"] || arguments == ["--clip-controller-smoke"],
+        guard arguments == ["--clip-v2-cross-inspect"] || arguments == ["--clip-v2-cross-prepare"] || arguments == ["--clip-v2-cross-verify"] || arguments == ["--clip-cloudkit-v2-smoke"] || arguments == ["--clip-cloudkit-smoke"] || arguments == ["--clip-cloudkit-account-check"] || resumeZone != nil || arguments == ["--clip-cloudkit-verify-simulator"] || arguments == ["--clip-cloudkit-mac-modify"] || arguments == ["--clip-cloudkit-mac-resolve"] || arguments == ["--clip-cloudkit-incremental"] || arguments == ["--clip-controller-smoke"],
               Bundle.main.object(forInfoDictionaryKey: "ClipCloudKitSmoke") as? String == "YES",
               let config = CloudKitReviewConfiguration.current(),
               config.environment == "Development", config.container == "iCloud.com.ioant.clip" else {
@@ -47,9 +47,11 @@ import Darwin
             log("FAIL: account status query; " + ns.domain + " code " + String(ns.code))
             exit(1)
         }
-        if arguments == ["--clip-v2-cross-prepare"] || arguments == ["--clip-v2-cross-verify"] {
+        if arguments == ["--clip-v2-cross-inspect"] || arguments == ["--clip-v2-cross-prepare"] || arguments == ["--clip-v2-cross-verify"] {
             do {
-                if arguments == ["--clip-v2-cross-prepare"] {
+                if arguments == ["--clip-v2-cross-inspect"] {
+                    try await CloudKitV2CrossDevice.verifyOriginalMac(config:config,log:log)
+                } else if arguments == ["--clip-v2-cross-prepare"] {
                     try await CloudKitV2CrossDevice.prepareMac(config:config,log:log)
                 } else {
                     try await CloudKitV2CrossDevice.verifyMac(config:config,log:log)

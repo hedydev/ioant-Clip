@@ -6,6 +6,8 @@ import Foundation
 enum CloudKitV2CrossDevice {
     static let smokeID = UUID(uuidString:"B192F7C8-320C-4985-84BF-A541A79D2E07")!
     static let noteID = UUID(uuidString:"A61975E7-EA38-4FD4-99DF-983882A44BA1")!
+    // Exact successful Mac operation from S6b first attempt, not a new intent.
+    static let publishedVersion = UUID(uuidString:"CBD27710-F68C-4252-BD68-EB8C62D7B1D3")!
     static let zone = "ioantClipV2Smoke-" + smokeID.uuidString
     enum Failure: Error { case unexpectedState, wrongAccount }
 
@@ -57,12 +59,33 @@ enum CloudKitV2CrossDevice {
         log("PASS: Mac published exact synthetic HTML, text, tag and PNG")
     }
 
+    /// Recovery is read-only. Confirm the exact prior committed operation
+    /// and payload; do not initialize the zone or enqueue another publish.
+    static func verifyOriginalMac(config: CloudKitReviewConfiguration,log:(String)->Void) async throws {
+        let (transport,account) = try await connect(config)
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("clip-v2-cross-"+smokeID.uuidString+"-mac")
+        let db = try ClipLocalRepository(root:root,create:false)
+        guard try db.activeCloudAccount() == account, try matches(db.note(noteID),original),
+              try db.cloudState(account:account,clipID:noteID) == .synchronized(publishedVersion),
+              let record = try db.record(noteID) else { throw Failure.unexpectedState }
+        let expected = ClipCloudPayload(record:record)
+        let manifest = try await transport.fetchManifest(account:account)
+        guard manifest.entries.count == 1, let entry = manifest.entries[noteID],
+              entry.version == publishedVersion, entry.disposition == .synchronized,
+              entry.payload == expected,
+              case .committed(let proof) = try await transport.outcome(account:account,operation:publishedVersion),
+              proof.entries[noteID] == entry else { throw Failure.unexpectedState }
+        log("PASS: original Mac publish receipt and exact cloud payload verified; no replay")
+        log("Original synthetic zone: "+zone)
+        log("Original publish operation: "+publishedVersion.uuidString)
+    }
+
     static func runPhone(config: CloudKitReviewConfiguration,log:(String)->Void) async throws {
         log("Synthetic V2 cross-device zone: "+zone)
         let (transport,account) = try await connect(config)
         let manifest = try await transport.fetchManifest(account:account)
         guard manifest.entries.count == 1, let entry = manifest.entries[noteID],
-              entry.disposition == .synchronized, entry.payload?.title == original.title else { throw Failure.unexpectedState }
+              entry.version == publishedVersion, entry.disposition == .synchronized, entry.payload?.title == original.title else { throw Failure.unexpectedState }
         let root = try freshRoot("phone")
         let db = try ClipLocalRepository(root:root)
         try db.setActiveCloudAccount(account)

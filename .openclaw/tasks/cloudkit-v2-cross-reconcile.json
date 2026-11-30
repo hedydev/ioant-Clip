@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "title": "Reconcile original V2 publish read-only and build registered simulator smoke",
+  "steps": [
+    {
+      "name": "signed_mac",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/build_signed_smoke_mac.sh",
+      "timeoutSeconds": 300
+    },
+    {
+      "name": "original_publish_readback",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/inspect_v2_cross_mac.sh",
+      "timeoutSeconds": 120
+    },
+    {
+      "name": "registered_simulator_build",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/build_v2_registered_simulator.sh",
+      "timeoutSeconds": 300
+    }
+  ],
+  "artifacts": []
+}
