@@ -1,0 +1,48 @@
+{
+  "schema_version": 2,
+  "event_id": "bc877990-b8fd-41d7-a063-3f09bd4bd454",
+  "task_id": "d67c9b7c-b8c7-43c0-861f-7c541abe23d0",
+  "event_type": "task_created",
+  "occurred_at": "2026-11-30T05:17:00Z",
+  "actor": {
+    "actor_type": "ai",
+    "ai_name": "ChatGPT",
+    "ai_session_id": "2795857c-adf2-489f-a229-3aa6b44af88a"
+  },
+  "ledger_branch": "main",
+  "development_branch": "main",
+  "observed_commit": "57db24afbd38cae4ebede70bfe0afeea6b6a8377",
+  "message": "S4c2c outbound worker and fault injection tests.",
+  "changes": {
+    "display_id": {
+      "to": "CLIP-012"
+    },
+    "task_type": {
+      "to": "feature"
+    },
+    "module": {
+      "to": "Storage V2 / iCloud"
+    },
+    "status": {
+      "to": "awaiting_automated_validation"
+    },
+    "priority": {
+      "to": "P1"
+    },
+    "current_ai_session_id": {
+      "to": "2795857c-adf2-489f-a229-3aa6b44af88a"
+    },
+    "verification_methods": {
+      "to": [
+        "unit",
+        "mac",
+        "simulator"
+      ]
+    },
+    "next_action": {
+      "to": "Validate candidate; then implement inbound conflict-safe materialization"
+    }
+  },
+  "evidence": [],
+  "supersedes_event_id": null
+}

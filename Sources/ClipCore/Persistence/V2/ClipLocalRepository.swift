@@ -709,6 +709,24 @@ extension ClipLocalRepository {
         }.first
     }
 
+    /// Read one account-scoped intent, including a reserved intent that
+    /// may be outside the first page of the pending queue.
+    func dispatchIntent(account: SyncAccount, id: UUID) throws -> ClipCloudIntent {
+        try transaction(begin:"BEGIN") {
+            try requireActiveCloudAccount(account)
+            guard let item = try cloudIntent(account:account,id:id) else { throw ClipCloudQueueError.missingIntent }
+            return item
+        }
+    }
+
+    func requireReservedCloudDispatch(account: SyncAccount, id: UUID) throws {
+        try transaction(begin:"BEGIN") {
+            try requireActiveCloudAccount(account)
+            guard try cloudIntent(account:account,id:id) != nil else { throw ClipCloudQueueError.missingIntent }
+            guard try hasCloudDispatch(id) else { throw ClipCloudQueueError.notDispatched }
+        }
+    }
+
     private func hasCloudDispatch(_ id: UUID) throws -> Bool {
         try !query("SELECT 1 FROM cloud_dispatches WHERE intent_id=?",[.text(id.uuidString)],row:{ _ in true }).isEmpty
     }
