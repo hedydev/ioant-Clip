@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Register only ioant-Clip and its three package-only Build Profiles in existing local ILS (localhost:8787), no build/install",
+  "steps": [
+    {
+      "name": "register_clip_ils",
+      "runtime": "bash",
+      "script": "scripts/ils-register-project.sh",
+      "timeoutSeconds": 100
+    }
+  ],
+  "artifacts": []
+}
