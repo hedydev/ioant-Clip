@@ -42,8 +42,13 @@ public actor ClipCloudDispatchWorker {
         defer { working = false }
         try requireAccount(account)
         let item = try repository.dispatchIntent(account:account,id:id)
-        guard let row = try repository.cloudQueueItem(account:account,id:id), row.state == .pending(id) else {
-            throw ClipCloudQueueError.reconciliationRequired
+        guard let row = try repository.cloudQueueItem(account:account,id:id) else {
+            throw ClipCloudQueueError.missingIntent
+        }
+        switch row.state {
+        case .pending(id): break
+        case .stalePending(id): throw ClipCloudQueueError.staleLocalClip
+        default: throw ClipCloudQueueError.reconciliationRequired
         }
         let manifest = try await transport.fetchManifest(account:account)
         try requireAccount(account)
