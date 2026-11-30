@@ -16,6 +16,12 @@ App Group group.com.ioant.clip; target identifiers com.ioant.clip.macos.safari, 
 3. Safari adapter/targets sharing existing capture engine, capability detection for screenshot and clipboard APIs.
 4. Real Chrome/Safari/share capture acceptance and signed daily app builds.
 
+## ILS packaging: Safari inside App, Chrome as companion ZIP (2026-11-30)
+
+The `ioant-clip` macOS Internal Test Profile now runs the extension-enabled XcodeGen build, verifies signed `com.ioant.clip.macos.safari` inside the main `.app`, and places a separate, stable-ID Manifest V3 Chrome/Edge ZIP plus an opt-in Native Messaging bridge under the DMG's `Chrome/` directory. The ZIP is also retained in the same ILS Build Job output for eventual multi-artifact download support; **the current ILS Build Job offers the DMG as its primary downloadable artifact**. No auto-install, Chrome profile changes, Chrome Web Store publishing, `.crx` signing or Safari enablement occurs as a result of packaging.
+
+The iOS Ad Hoc IPA embeds `com.ioant.clip.ios.safari` and `com.ioant.clip.ios.share`, not a Chrome extension. Browser UI enablement, protected page permissions, Native Messaging connectivity and actual capture/inbox import require separate on-device testing. An unpacked Chrome extension can be loaded from the included ZIP after extraction and its bridge registered deliberately; see `docs/ILS-BUILD.md` and the package's `Chrome/README.txt`.
+
 ## Signed daily extension build
 After both macOS and iOS signed extension builds passed, the daily Mac launcher targets CloudKitCaptureExtensions. The previous CloudKitDevelopment daily bundle is an explicitly recognized predecessor, with a verified backup and unchanged enrollment required at activation. `scripts/cloudkit/build_signed_development_mac.sh` now builds the extension-enabled artifact; unsigned regression remains separate. Simulator support uses its own extension artifact and verifies embedded entitlements before installation. No legacy user data is moved or deleted.
 
