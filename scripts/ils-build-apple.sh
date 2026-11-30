@@ -126,9 +126,11 @@ case "$MODE" in
 macos-test)
   CURRENT_STAGE=build
   event '{"stage":"build","state":"started","message":"Building Clip macOS Release app with Apple Development signing"}'
+  # Automatic provisioning requires the generic signing class. The ILS-selected
+  # exact leaf certificate is still verified on the finished app and used for DMG signing.
   run_build "${XCODE_ARGS[@]}" -scheme ioant-Clip-macOS -destination 'generic/platform=macOS' \
     -allowProvisioningUpdates "DEVELOPMENT_TEAM=$TEAM" CODE_SIGN_STYLE=Automatic \
-    "CODE_SIGN_IDENTITY=$IDENTITY" CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=YES build
+    "CODE_SIGN_IDENTITY=Apple Development" CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=YES build
   APP="$DERIVED/Build/Products/Release/ioant-Clip-macOS.app"
   CURRENT_STAGE=validate
   event '{"stage":"validate","state":"started","message":"Validating Clip app, Safari extension, App Group and signing"}'
@@ -202,6 +204,7 @@ ios-adhoc)
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>method</key><string>release-testing</string>
+<key>iCloudContainerEnvironment</key><string>Development</string>
 <key>destination</key><string>export</string>
 <key>signingStyle</key><string>automatic</string>
 <key>teamID</key><string>$TEAM</string>

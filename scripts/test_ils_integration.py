@@ -69,6 +69,22 @@ class ClipILSIntegration(unittest.TestCase):
         self.assertIn('"schema_version":1', script)
         self.assertIn("ILS_OUTPUT_DIR", script)
 
+    def test_mac_automatic_signing_and_adhoc_cloud_environment(self):
+        import plistlib
+        source = COMMON.read_text()
+        mac = source.split("\nmacos-test)", 1)[1].split("\nios-simulator)", 1)[0]
+        self.assertIn("CODE_SIGN_STYLE=Automatic", mac)
+        self.assertIn('"CODE_SIGN_IDENTITY=Apple Development"', mac)
+        self.assertNotIn('"CODE_SIGN_IDENTITY=$IDENTITY"', mac)
+        self.assertIn('verify macos-test "$APP" "$TEAM" "$VERSION" "$BUILD" "$IDENTITY"', mac)
+        self.assertIn('/usr/bin/codesign --force --sign "$IDENTITY" "$DRAFT"', mac)
+        export = source.split('cat > "$OPTIONS" <<EOF\n', 1)[1].split('\nEOF', 1)[0]
+        options = plistlib.loads(export.encode())
+        self.assertEqual(options["method"], "release-testing")
+        self.assertEqual(options["iCloudContainerEnvironment"], "Development")
+        self.assertEqual(options["signingStyle"], "automatic")
+        self.assertIn('signed_env == "Development"', VERIFIER.read_text())
+
     def test_fails_closed_on_missing_real_signing(self):
         common = COMMON.read_text()
         validator = VERIFIER.read_text()

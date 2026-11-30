@@ -43,7 +43,7 @@ HELP = """ioant-Clip Chromium extension (Chrome / Edge)
    It is NEVER run by ILS, nor by the DMG or Chrome ZIP itself.
 4. Open the extension popup to verify the connection. If disconnected,
    confirm that Clip.app still exists at the installer-provided path.
-   Export capture file remains an alternative without the native bridge.
+   The extension requires the native bridge for direct capture into Clip.
 
 The Chromium extension ID derives from the unchanged public manifest "key".
 Do not remove/regenerate that key: it preserves the local bridge allowlist.
