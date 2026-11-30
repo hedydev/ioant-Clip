@@ -1,0 +1,48 @@
+{
+  "schema_version": 2,
+  "event_id": "c85a14db-337d-4924-a4cc-3e39a33ecdf1",
+  "task_id": "f28e4bc8-7402-4570-8d57-6fd23524482e",
+  "event_type": "task_created",
+  "occurred_at": "2026-11-30T05:05:00Z",
+  "actor": {
+    "actor_type": "ai",
+    "ai_name": "ChatGPT",
+    "ai_session_id": "2795857c-adf2-489f-a229-3aa6b44af88a"
+  },
+  "ledger_branch": "main",
+  "development_branch": "main",
+  "observed_commit": "4be5b687d28eff1e2790f1eaf9c64a710edccae6",
+  "message": "S4c2b native transaction coordinator and pure transition regressions.",
+  "changes": {
+    "display_id": {
+      "to": "CLIP-011"
+    },
+    "task_type": {
+      "to": "feature"
+    },
+    "module": {
+      "to": "Storage V2 / iCloud"
+    },
+    "status": {
+      "to": "awaiting_automated_validation"
+    },
+    "priority": {
+      "to": "P1"
+    },
+    "current_ai_session_id": {
+      "to": "2795857c-adf2-489f-a229-3aa6b44af88a"
+    },
+    "verification_methods": {
+      "to": [
+        "unit",
+        "mac",
+        "simulator"
+      ]
+    },
+    "next_action": {
+      "to": "Validate exact candidate before local dispatch and inbound materialization"
+    }
+  },
+  "evidence": [],
+  "supersedes_event_id": null
+}

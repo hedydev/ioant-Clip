@@ -1,0 +1,98 @@
+import Foundation
+
+/// Native coordinator. Still dormant: only a separately authorized signed
+/// test or future enrolled UI may instantiate it. Every write uses the
+/// fetched control change tag and, for terminal outcomes, the operation tag.
+/// Ambiguous errors propagate; callers reconcile by operation ID, never
+/// generate a replacement token automatically.
+actor CloudKitV2TransactionTransport: ClipCloudTransactionTransport {
+    private let store: CloudKitV2RecordStore
+
+    init(containerIdentifier: String, environment: String) {
+        store = CloudKitV2RecordStore(containerIdentifier:containerIdentifier,environment:environment)
+    }
+
+    func identity() async throws -> SyncAccount { try await store.identity() }
+
+    func initializeNewZone(account: SyncAccount) async throws -> ClipCloudManifest {
+        try await store.initializeNewZone(account:account).value.manifest
+    }
+
+    func fetchManifest(account: SyncAccount) async throws -> ClipCloudManifest {
+        try await store.readControl(account:account).value.manifest
+    }
+
+    private func result(_ operation: ClipCloudV2Operation) throws -> ClipCloudTransactionOutcome {
+        switch operation.status {
+        case .reserved: return .reserved
+        case .fenced: return .fenced(.init(account:operation.account,operation:operation.id))
+        case .committed:
+            guard let proof = operation.proof else { throw ClipCloudV2Wire.Error.invalidRecord }
+            return .committed(proof)
+        }
+    }
+
+    func outcome(account: SyncAccount, operation: UUID) async throws -> ClipCloudTransactionOutcome {
+        guard let saved = try await store.readOperation(account:account,id:operation) else { return .unknown }
+        return try result(saved.value)
+    }
+
+    func reserve(intent: ClipCloudIntent, expectedGeneration: UUID) async throws {
+        let prior = try await store.readControl(account:intent.account)
+        guard try await store.readOperation(account:intent.account,id:intent.id) == nil else {
+            throw ClipCloudTransactionError.terminalOperation
+        }
+        let next = try ClipCloudV2Transitions.reserve(prior.value,intent:intent,expectedGeneration:expectedGeneration)
+        try await store.updateControl(prior,next:next.control,account:intent.account,
+                                      operation:.init(prior:nil,value:next.operation))
+    }
+
+    func upload(account: SyncAccount, operation: UUID, asset: ClipAssetReference,
+                verifiedLocalFile: URL) async throws {
+        let prior = try await store.readControl(account:account)
+        guard let receipt = try await store.readOperation(account:account,id:operation),
+              receipt.value.status == .reserved else { throw ClipCloudTransactionError.missingReservation }
+        let pending = try ClipCloudV2Transitions.pending(prior.value,account:account,operation:operation)
+        let next = try ClipCloudV2Transitions.stage(prior.value,account:account,operation:operation,asset:asset)
+        if pending.staged.contains(asset) {
+            // A prior successful upload is reusable only after server readback.
+            try await store.verifyAsset(asset,account:account)
+            return
+        }
+        try await store.updateControl(prior,next:next,account:account,
+                                      asset:.init(reference:asset,file:verifiedLocalFile))
+    }
+
+    func commit(account: SyncAccount, operation: UUID) async throws -> ClipCloudTransactionOutcome {
+        let prior = try await store.readControl(account:account)
+        guard let receipt = try await store.readOperation(account:account,id:operation) else {
+            throw ClipCloudTransactionError.missingReservation
+        }
+        if receipt.value.status != .reserved { return try result(receipt.value) }
+        let next = try ClipCloudV2Transitions.commit(prior.value,account:account,operation:operation)
+        // Verify every referenced blob, including reused inventory. A real
+        // device throughput test must assess this conservative first policy.
+        for ref in next.operation.proof?.inventory.values.map({ $0 }) ?? [] {
+            try Task.checkCancellation()
+            try await store.verifyAsset(ref,account:account)
+        }
+        try await store.updateControl(prior,next:next.control,account:account,
+                                      operation:.init(prior:receipt,value:next.operation))
+        return try await outcome(account:account,operation:operation)
+    }
+
+    func fence(account: SyncAccount, operation: UUID) async throws -> ClipCloudTransactionOutcome {
+        let prior = try await store.readControl(account:account)
+        let receipt = try await store.readOperation(account:account,id:operation)
+        if let receipt, receipt.value.status != .reserved { return try result(receipt.value) }
+        // Control and reservation receipt must agree. Unknown is only safe to
+        // fence with an atomic new receipt + control CAS, not a read alone.
+        guard (prior.value.pending?.intent.id == operation) == (receipt != nil) else {
+            throw ClipCloudV2Wire.Error.invalidRecord
+        }
+        let next = try ClipCloudV2Transitions.fence(prior.value,account:account,operation:operation)
+        try await store.updateControl(prior,next:next.control,account:account,
+                                      operation:.init(prior:receipt,value:next.operation))
+        return try await outcome(account:account,operation:operation)
+    }
+}

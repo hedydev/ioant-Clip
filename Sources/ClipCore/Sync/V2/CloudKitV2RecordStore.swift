@@ -179,6 +179,23 @@ struct CloudKitV2RecordStore {
         try await require(account)
     }
 
+    /// Verify server readback before publishing an entry. This is bounded
+    /// streaming verification, not a trust decision based on metadata alone.
+    func verifyAsset(_ reference: ClipAssetReference, account: SyncAccount) async throws {
+        try await require(account)
+        let id = try assetID(reference)
+        let record = try await database.record(for:id)
+        try await require(account)
+        guard try decodeAssetReference(record,id:id) == reference,
+              let asset = record["payload"] as? CKAsset, let file = asset.fileURL else {
+            throw Failure.invalidRecord
+        }
+        try withExtendedLifetime(record) {
+            try ClipAssetStore.verifyExternalFile(file,expected:reference)
+        }
+        try await require(account)
+    }
+
     private func decodeAssetReference(_ record: CKRecord, id: CKRecord.ID) throws -> ClipAssetReference {
         guard record.recordID == id, record.recordType == Self.assetType,
               let data = record["reference"] as? Data else { throw Failure.invalidRecord }

@@ -1,0 +1,36 @@
+{
+  "schema_version": 2,
+  "task_id": "f28e4bc8-7402-4570-8d57-6fd23524482e",
+  "created_at": "2026-11-30T05:05:00Z",
+  "created_by": {
+    "actor_type": "ai",
+    "ai_name": "ChatGPT",
+    "ai_session_id": "2795857c-adf2-489f-a229-3aa6b44af88a"
+  },
+  "ledger_branch": "main",
+  "development_branch": "main",
+  "objective": "Implement native V2 transaction coordinator with bounded atomic reserve, stage, commit and fence transitions",
+  "scope": [
+    "Sources/ClipCore/Sync/V2",
+    "Tests/ClipCoreTests"
+  ],
+  "target_ids": [
+    "note-core",
+    "macos-client",
+    "ios-client"
+  ],
+  "acceptance_criteria": [
+    "Native coordinator implements transport contract using atomic control and companion record CAS",
+    "Commit verifies all referenced assets and stores minimal historical proof",
+    "Fence retains staged assets and rejects orphaning; unrelated reservation preserved",
+    "Oversized control or terminal proof rejected before reservation; regression and native builds pass"
+  ],
+  "deduplication_key": "storage-v2-native-transaction-coordinator",
+  "parent_task_id": null,
+  "relations": [
+    {
+      "type": "relates_to",
+      "task_id": "66be0171-b767-4c59-a6dd-59526e89aa3d"
+    }
+  ]
+}
