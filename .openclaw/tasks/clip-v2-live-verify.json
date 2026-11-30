@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Read-only verify current V2 library schema and running app",
+  "steps": [
+    {
+      "name": "verify_v2_live",
+      "runtime": "bash",
+      "script": "scripts/verify_v2_live.sh",
+      "timeoutSeconds": 90
+    }
+  ],
+  "artifacts": []
+}
