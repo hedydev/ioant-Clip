@@ -30,4 +30,8 @@ for arg in sys.argv[1:]:
             if key.startswith(("settings.", "common.", "color.", "sync.")) and "%" not in key:
                 expected=entry["localizations"][locale]["stringUnit"]["value"]
                 assert compiled.get(key) == expected, (bundle.name, locale, key, compiled.get(key), expected)
-    print("Compiled locale resources:",bundle.name)
+    for language in locales:
+        filename=language+".html"
+        source=root/"Website/guide"/filename
+        assert (base/"guide"/filename).read_bytes() == source.read_bytes(), (bundle.name,filename)
+    print("Compiled locale and offline usage guide resources:",bundle.name)

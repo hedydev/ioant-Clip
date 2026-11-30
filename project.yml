@@ -16,7 +16,13 @@ targets:
   ioant-Clip-macOS:
     type: application
     platform: macOS
-    sources: [App, Sources/ClipCore, Resources/AppIcons/macOS.xcassets]
+    sources:
+      - App
+      - Sources/ClipCore
+      - Resources/AppIcons/macOS.xcassets
+      - path: Website/guide
+        type: folder
+        buildPhase: resources
     settings:
       base:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
@@ -25,7 +31,13 @@ targets:
   ioant-Clip-iOS:
     type: application
     platform: iOS
-    sources: [App, Sources/ClipCore, Resources/AppIcons/iOS.xcassets]
+    sources:
+      - App
+      - Sources/ClipCore
+      - Resources/AppIcons/iOS.xcassets
+      - path: Website/guide
+        type: folder
+        buildPhase: resources
     settings:
       base:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon

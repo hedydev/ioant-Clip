@@ -17,6 +17,7 @@ status=0
 swift test || status=1
 PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 scripts/test_verify_v2_library.py || status=1
 /usr/bin/python3 scripts/test_localization.py || status=1
+/usr/bin/python3 scripts/test_usage_guide.py || status=1
 bash scripts/test_language_preferences.sh || status=1
 bash scripts/test_theme_preferences.sh || status=1
 bash scripts/test_presentation_metrics.sh || status=1
