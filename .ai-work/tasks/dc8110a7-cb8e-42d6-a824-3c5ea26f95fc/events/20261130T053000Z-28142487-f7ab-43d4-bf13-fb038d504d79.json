@@ -1,0 +1,48 @@
+{
+  "schema_version": 2,
+  "event_id": "28142487-f7ab-43d4-bf13-fb038d504d79",
+  "task_id": "dc8110a7-cb8e-42d6-a824-3c5ea26f95fc",
+  "event_type": "task_created",
+  "occurred_at": "2026-11-30T05:30:00Z",
+  "actor": {
+    "actor_type": "ai",
+    "ai_name": "ChatGPT",
+    "ai_session_id": "2795857c-adf2-489f-a229-3aa6b44af88a"
+  },
+  "ledger_branch": "main",
+  "development_branch": "main",
+  "observed_commit": "4f029bed1e246cef8eac5f07e704766459221d52",
+  "message": "S4c3b directory paging and safe explicit conflict copy.",
+  "changes": {
+    "display_id": {
+      "to": "CLIP-014"
+    },
+    "task_type": {
+      "to": "feature"
+    },
+    "module": {
+      "to": "Storage V2 / iCloud"
+    },
+    "status": {
+      "to": "awaiting_automated_validation"
+    },
+    "priority": {
+      "to": "P1"
+    },
+    "current_ai_session_id": {
+      "to": "2795857c-adf2-489f-a229-3aa6b44af88a"
+    },
+    "verification_methods": {
+      "to": [
+        "unit",
+        "mac",
+        "simulator"
+      ]
+    },
+    "next_action": {
+      "to": "Validate after inbound regression passes"
+    }
+  },
+  "evidence": [],
+  "supersedes_event_id": null
+}

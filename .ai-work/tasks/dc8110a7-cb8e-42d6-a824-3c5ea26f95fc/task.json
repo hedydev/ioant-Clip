@@ -1,0 +1,37 @@
+{
+  "schema_version": 2,
+  "task_id": "dc8110a7-cb8e-42d6-a824-3c5ea26f95fc",
+  "created_at": "2026-11-30T05:30:00Z",
+  "created_by": {
+    "actor_type": "ai",
+    "ai_name": "ChatGPT",
+    "ai_session_id": "2795857c-adf2-489f-a229-3aa6b44af88a"
+  },
+  "ledger_branch": "main",
+  "development_branch": "main",
+  "objective": "Add bounded cloud directory and safe local-only conflict copy with durable deletion receipts",
+  "scope": [
+    "Sources/ClipCore/Sync/V2",
+    "Sources/ClipCore/Persistence/V2",
+    "Tests/ClipCoreTests"
+  ],
+  "target_ids": [
+    "note-core",
+    "macos-client",
+    "ios-client"
+  ],
+  "acceptance_criteria": [
+    "Generation-bound pagination rejects stale cursor without asset transfer",
+    "Exact remote conflict copy creates new local-only UUID and preserves original",
+    "Repeated copy and deleted copy never duplicate or resurrect",
+    "Local deletion tombstone blocks inbound recreation; full regression passes"
+  ],
+  "deduplication_key": "storage-v2-cloud-catalog-conflict-copy",
+  "parent_task_id": null,
+  "relations": [
+    {
+      "type": "relates_to",
+      "task_id": "5703c727-8a76-47d6-847d-253f5ca65d75"
+    }
+  ]
+}

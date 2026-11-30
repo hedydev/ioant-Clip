@@ -128,6 +128,14 @@ public final class ClipLocalRepository {
                     intent_id TEXT PRIMARY KEY REFERENCES cloud_intents(id) ON DELETE CASCADE,
                     manifest_generation TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS cloud_local_deletions (
+                    clip_id TEXT PRIMARY KEY
+                );
+                CREATE TABLE IF NOT EXISTS cloud_conflict_copies (
+                    account BLOB NOT NULL, clip_id TEXT NOT NULL, version TEXT NOT NULL,
+                    copy_id TEXT NOT NULL UNIQUE,
+                    PRIMARY KEY(account,clip_id,version)
+                );
                 CREATE TABLE IF NOT EXISTS cloud_acknowledged (
                     account BLOB NOT NULL, clip_id TEXT NOT NULL, entry BLOB NOT NULL,
                     PRIMARY KEY(account,clip_id)
@@ -261,6 +269,9 @@ public final class ClipLocalRepository {
         try transaction {
             for id in ids {
                 try Task.checkCancellation()
+                if try generation(id) != nil {
+                    try execute("INSERT OR IGNORE INTO cloud_local_deletions VALUES (?)",[.text(id.uuidString)])
+                }
                 try execute("DELETE FROM clips WHERE id=?", [.text(id.uuidString)])
             }
         }
@@ -842,7 +853,7 @@ extension ClipLocalRepository {
                 // never silently bound or overwritten.
                 decision = .conflict
             }
-        } else if base?.disposition == .synchronized {
+        } else if try base?.disposition == .synchronized || hasLocalCloudDeletion(id) {
             // A previously synchronized clip absent locally may have been
             // intentionally deleted. Never resurrect it automatically.
             decision = entry.disposition == .synchronized ? .conflict : .recordTombstone
@@ -852,6 +863,10 @@ extension ClipLocalRepository {
         return .init(account:account,entry:entry,baseline:base,local:current,generation:gen,decision:decision)
     }
 
+    private func hasLocalCloudDeletion(_ id: UUID) throws -> Bool {
+        try !query("SELECT 1 FROM cloud_local_deletions WHERE clip_id=?",[.text(id.uuidString)],row:{ _ in true }).isEmpty
+    }
+
     /// Only verified reference envelopes enter SQLite. Build search text
     /// outside the write transaction and compare the complete baseline again
     /// inside it. A changed clip or queue wins over a downloaded snapshot.
@@ -859,9 +874,38 @@ extension ClipLocalRepository {
         guard plan.decision == .insert || plan.decision == .update || plan.decision == .recordTombstone else {
             return plan.decision
         }
+        let indexed = try indexCloudPayload(plan.entry.payload)
+        return try transaction {
+            try Task.checkCancellation()
+            guard try makeCloudImportPlan(account:plan.account,entry:plan.entry) == plan else { return .conflict }
+            let id = plan.entry.id
+            switch plan.decision {
+            case .insert:
+                guard let payload = plan.entry.payload else { throw ClipCloudQueueError.invalidReferenceIndex }
+                try insertRecord(id:id,title:payload.title,created:payload.createdAt,marker:payload.marker,
+                                 tags:payload.tags,parts:indexed)
+            case .update:
+                guard let payload = plan.entry.payload else { throw ClipCloudQueueError.invalidReferenceIndex }
+                try execute("UPDATE clips SET title=?,title_search=?,created=?,marker=? WHERE id=?",
+                            [.text(payload.title),.text(Self.searchKey(payload.title)),.real(payload.createdAt.timeIntervalSinceReferenceDate),
+                             try payload.marker.map { .blob(try encoder.encode($0)) } ?? .null,.text(id.uuidString)])
+                try replaceTags(id,payload.tags)
+                try replaceParts(id,indexed)
+            case .recordTombstone:
+                guard plan.entry.payload == nil else { throw ClipCloudQueueError.invalidReferenceIndex }
+            case .unchanged, .conflict:
+                return plan.decision
+            }
+            try execute("INSERT OR REPLACE INTO cloud_acknowledged VALUES (?,?,?)",
+                        [.blob(try accountKey(plan.account)),.text(id.uuidString),.blob(try encoder.encode(plan.entry))])
+            return plan.decision
+        }
+    }
+
+    private func indexCloudPayload(_ value: ClipCloudPayload?) throws -> [IndexedPart] {
         var indexed: [IndexedPart] = []
-        if let payload = plan.entry.payload {
-            guard payload.id == plan.entry.id, !payload.parts.isEmpty,
+        if let payload = value {
+            guard !payload.parts.isEmpty,
                   Note.normalizedTags(payload.tags) == payload.tags else { throw ClipCloudQueueError.invalidReferenceIndex }
             for ref in payload.assets { _ = try assets.file(for:ref) }
             for part in payload.parts {
@@ -895,31 +939,29 @@ extension ClipLocalRepository {
                                      summary:String(text.trimmingCharacters(in:.whitespacesAndNewlines).prefix(500))))
             }
         }
+        return indexed
+    }
+
+    /// An explicitly selected conflicting remote version can become an
+    /// independent local-only copy. Receipt and clip insertion are atomic;
+    /// retries cannot recreate a copy the user has since deleted.
+    func saveCloudConflictCopy(_ plan: ClipCloudImportPlan) throws -> UUID? {
+        guard plan.decision == .conflict, plan.entry.disposition == .synchronized,
+              let payload = plan.entry.payload, payload.id == plan.entry.id else {
+            throw ClipCloudPlanningError.invalidIntent
+        }
+        let indexed = try indexCloudPayload(payload)
         return try transaction {
-            try Task.checkCancellation()
-            guard try makeCloudImportPlan(account:plan.account,entry:plan.entry) == plan else { return .conflict }
-            let id = plan.entry.id
-            switch plan.decision {
-            case .insert:
-                guard let payload = plan.entry.payload else { throw ClipCloudQueueError.invalidReferenceIndex }
-                try insertRecord(id:id,title:payload.title,created:payload.createdAt,marker:payload.marker,
-                                 tags:payload.tags,parts:indexed)
-            case .update:
-                guard let payload = plan.entry.payload else { throw ClipCloudQueueError.invalidReferenceIndex }
-                try execute("UPDATE clips SET title=?,title_search=?,created=?,marker=? WHERE id=?",
-                            [.text(payload.title),.text(Self.searchKey(payload.title)),.real(payload.createdAt.timeIntervalSinceReferenceDate),
-                             try payload.marker.map { .blob(try encoder.encode($0)) } ?? .null,.text(id.uuidString)])
-                try replaceTags(id,payload.tags)
-                try replaceParts(id,indexed)
-            case .recordTombstone:
-                guard plan.entry.payload == nil else { throw ClipCloudQueueError.invalidReferenceIndex }
-                // Both remote tombstones are recorded without deleting local data.
-            case .unchanged, .conflict:
-                return plan.decision
+            try requireActiveCloudAccount(plan.account)
+            let args: [Value] = [.blob(try accountKey(plan.account)),.text(plan.entry.id.uuidString),.text(plan.entry.version.uuidString)]
+            if let existing = try query("SELECT copy_id FROM cloud_conflict_copies WHERE account=? AND clip_id=? AND version=?",args,row:{ try uuid($0,0) }).first {
+                return try generation(existing) == nil ? nil : existing
             }
-            try execute("INSERT OR REPLACE INTO cloud_acknowledged VALUES (?,?,?)",
-                        [.blob(try accountKey(plan.account)),.text(id.uuidString),.blob(try encoder.encode(plan.entry))])
-            return plan.decision
+            guard try makeCloudImportPlan(account:plan.account,entry:plan.entry) == plan else { throw ClipCloudQueueError.staleLocalClip }
+            let id = UUID()
+            try insertRecord(id:id,title:payload.title,created:payload.createdAt,marker:payload.marker,tags:payload.tags,parts:indexed)
+            try execute("INSERT INTO cloud_conflict_copies VALUES (?,?,?,?)",args + [.text(id.uuidString)])
+            return id
         }
     }
 
