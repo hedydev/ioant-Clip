@@ -48,3 +48,9 @@ Evidence at aa9eb91550d11ecd6e702c9720c10571dd625901:
 | Public launch | Not authorized | owner review of release artifacts and explicit submission decision |
 
 Unsigned Release-mode package preflight uses extension-enabled existing Development configuration, checks embedded bundle identities, versions, Safari/share resources, icons and localization; reports privacy manifest inventory and explicitly cannot certify distribution readiness. No portal updates, signing, installation, launch or production changes.
+
+## 2026-11-30 ILS package-only integration
+
+The existing Mac-hosted ILS project `ioant-clip` is now registered with three repository-owned Profiles: `macos-test` (Apple Development-signed DMG), `ios-simulator` (arm64 Simulator ZIP) and `ios-adhoc` (registered-device `release-testing` IPA). The importer recorded the actual local checkout and Apple Team without generating new Apple credentials or installing an app. Offline packaging contract tests passed (six tests). See `docs/ILS-BUILD.md`.
+
+**No release gates in the table above change state as a result of this registration.** In particular, CloudKit is still Development-only in the extension-enabled build spec, App Group/provisioning validity and signed Release export remain unverified on physical devices, and Apple/TestFlight upload is not authorized. The Ad Hoc verifier fails closed if distribution signing changes the CloudKit environment without an audited matching runtime/configuration. Real app installation, iOS Safari/Share capture, macOS screenshot permission, Dock icon and persisted library continuity still require specific device acceptance.
