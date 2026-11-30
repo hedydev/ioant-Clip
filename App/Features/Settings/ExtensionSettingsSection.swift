@@ -63,6 +63,8 @@ struct ExtensionSettingsSection: View {
         Divider()
         MediaEngineSettingsSection()
         #endif
+        Divider()
+        MediaServerSettingsSection()
         }
         .task { await model.refresh() }
         .onChange(of: phase) { _, next in

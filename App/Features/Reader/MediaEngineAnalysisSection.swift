@@ -1,4 +1,3 @@
-#if os(macOS)
 import AVKit
 import Combine
 import SwiftUI
@@ -7,19 +6,28 @@ import UniformTypeIdentifiers
 struct MediaEngineAnalysisSection: View {
     let source: MediaEngineSource
     @EnvironmentObject private var language: LanguagePreferences
-    @AppStorage(LocalMediaEngine.enabledKey) private var enabled = true
+    @AppStorage("ioant.clip.mediaEngine.enabled.v1") private var enabled = true
+    @AppStorage(MediaServerConfiguration.endpointKey) private var serverEndpoint = ""
     @State private var task: Task<Void, Never>?
     @State private var workingKey = "mediaEngine.analyze"
-    @State private var analysis: LocalMediaEngine.Analysis?
-    @State private var prepared: LocalMediaEngine.PreparedMedia?
+    @State private var analysis: MediaEngineAnalysis?
+    @State private var prepared: MediaEnginePreparedMedia?
     @State private var player: AVPlayer?
     @State private var exportDocument: MediaEngineExportDocument?
     @State private var exporting = false
     @State private var issue: String?
 
+    private var available: Bool {
+        if !serverEndpoint.isEmpty { return true }
+        #if os(macOS)
+        return enabled
+        #else
+        return false
+        #endif
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: LayoutMetrics.small) {
-            Label("Media Engine", systemImage: "film").font(.subheadline.weight(.medium))
+            Label(serverEndpoint.isEmpty ? "Media Engine" : "Media Server", systemImage: "film").font(.subheadline.weight(.medium))
             if let analysis {
                 if let title = analysis.title { Text(verbatim: title).font(.callout) }
                 if let duration = analysis.duration {
@@ -40,6 +48,7 @@ struct MediaEngineAnalysisSection: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             ModalDescription(key: "mediaEngine.temporaryHint")
+            ModalDescription(key: "mediaServer.authorizedMedia")
             if let issue { ModalDescription(key: issue) }
             if task != nil {
                 HStack {
@@ -67,8 +76,14 @@ struct MediaEngineAnalysisSection: View {
                 }
             }
             .buttonStyle(.bordered)
-            .disabled(task != nil || !enabled || exporting)
-            if !enabled { ModalDescription(key: "mediaEngine.disabled") }
+            .disabled(task != nil || !available || exporting)
+            if !available {
+                #if os(macOS)
+                ModalDescription(key: "mediaEngine.disabled")
+                #else
+                ModalDescription(key: "mediaServer.setupHint")
+                #endif
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(LayoutMetrics.medium)
@@ -80,7 +95,10 @@ struct MediaEngineAnalysisSection: View {
         }
         .onDisappear { task?.cancel(); releasePlayback() }
         .onChange(of: enabled) { _, value in
-            if !value { task?.cancel(); analysis = nil; releasePlayback() }
+            if !value && serverEndpoint.isEmpty { task?.cancel(); analysis = nil; releasePlayback() }
+        }
+        .onChange(of: serverEndpoint) { _, _ in
+            task?.cancel(); analysis = nil; releasePlayback()
         }
         .accessibilityIdentifier("clip-media-engine-analysis")
     }
@@ -93,13 +111,22 @@ struct MediaEngineAnalysisSection: View {
     }
 
     private func analyze() {
-        guard task == nil, enabled else { return }
+        guard task == nil, available else { return }
         issue = nil
         workingKey = "mediaEngine.analyze"
         task = Task {
             defer { task = nil }
             do {
-                let result = try await LocalMediaEngine.shared.inspect(source)
+                let result: MediaEngineAnalysis
+                if !serverEndpoint.isEmpty {
+                    result = try await MediaServerClient.shared.inspect(source,endpoint:serverEndpoint)
+                } else {
+                    #if os(macOS)
+                    result = try await LocalMediaEngine.shared.inspect(source)
+                    #else
+                    throw MediaEngineError.unavailable
+                    #endif
+                }
                 try Task.checkCancellation()
                 analysis = result
             } catch {
@@ -110,15 +137,23 @@ struct MediaEngineAnalysisSection: View {
     }
 
     private func prepare(export: Bool) {
-        guard task == nil, enabled, !exporting else { return }
+        guard task == nil, available, !exporting else { return }
         issue = nil
         workingKey = "mediaEngine.preparing"
         task = Task {
             defer { task = nil }
             do {
-                let media: LocalMediaEngine.PreparedMedia
+                let media: MediaEnginePreparedMedia
                 if let prepared { media = prepared }
-                else { media = try await LocalMediaEngine.shared.prepare(source) }
+                else if !serverEndpoint.isEmpty {
+                    media = try await MediaServerClient.shared.prepare(source,endpoint:serverEndpoint)
+                } else {
+                    #if os(macOS)
+                    media = try await LocalMediaEngine.shared.prepare(source)
+                    #else
+                    throw MediaEngineError.unavailable
+                    #endif
+                }
                 try Task.checkCancellation()
                 prepared = media
                 if export {
@@ -156,4 +191,3 @@ private struct MediaEngineExportDocument: FileDocument, Sendable {
         FileWrapper(regularFileWithContents: data)
     }
 }
-#endif

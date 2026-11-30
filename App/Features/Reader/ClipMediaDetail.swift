@@ -137,18 +137,16 @@ struct ClipMediaDetail: View {
                         if let width = media.width, let height = media.height {
                             Text(verbatim: "\(width) × \(height)").font(.caption)
                         }
-                        if media.directURL == nil && media.embedded == nil {
+                        if media.directURL == nil && media.embedded == nil && !(media.kind == .video && media.source.flatMap(MediaEngineSource.init) != nil) {
                             ModalDescription(key: "reader.media.sourceOnly")
                         }
                     }
                     if playbackFailed || media.source == nil {
                         Text("reader.preview.error").foregroundStyle(.secondary)
                     }
-                    #if os(macOS)
                     if media.kind == .video, media.embedded == nil, let url = media.source, let source = MediaEngineSource(url) {
                         MediaEngineAnalysisSection(source: source)
                     }
-                    #endif
                     if let url = media.source {
                         Link(destination: url) {
                             Label { Text(verbatim: language.localized("reader.media.source")) } icon: { Image(systemName: "arrow.up.right") }
