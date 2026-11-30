@@ -13,6 +13,10 @@ import Foundation
         let single = Note(title: "single", parts: [first])
         let merged = Note(title: "merged", parts: [first,second])
         do {
+            if ProcessInfo.processInfo.environment["CLIP_READER_SCALE"] == "1" {
+                try await verifyReaderScale()
+                return
+            }
             try await verify(single, red: true, green: false)
             try await verify(merged, red: true, green: true)
             try await verifyThumbnails()
@@ -26,6 +30,70 @@ import Foundation
             exit(1)
         }
     }
+    /// Opt-in diagnostic. Synthetic offline HTML, no daily database or
+    /// remote resource requests. Navigation and first visible snapshot are
+    /// measured separately; these are not scrolling FPS or process RSS.
+    @MainActor static func verifyReaderScale() async throws {
+        let svg = "<svg xmlns='http://www.w3.org/2000/svg' width='200' height='100'><rect width='200' height='100' fill='#e6283c'/></svg>"
+        let image = "data:image/svg+xml;base64," + Data(svg.utf8).base64EncodedString()
+        func elapsed(_ start: ContinuousClock.Instant) -> Double {
+            let duration = start.duration(to: .now).components
+            return Double(duration.seconds)*1000 + Double(duration.attoseconds)/1e15
+        }
+        for count in [100,500,2000] {
+            let fragment = "<article><h3>Generated article</h3><a data-source-href='/page'>Read more</a><img width='200' height='100' src='\(image)'><p>\(String(repeating:"Offline reader content. ",count:40))</p></article>"
+            let part = NotePart(html:String(repeating:fragment,count:count),sourceURL:"https://example.com/")
+            let note = Note(title:"Synthetic reader scale",parts:[part])
+            var preparation: [Double] = [], extraction: [Double] = [], linkTimes: [Double] = []
+            var document = ""
+            for _ in 0..<5 {
+                var start = ContinuousClock.now
+                document = Note.document(for:part)
+                preparation.append(elapsed(start))
+                start = .now
+                let media = note.media
+                extraction.append(elapsed(start))
+                guard media.count == 1, media.first?.kind == .svg else { throw TestError.thumbnailFailed }
+                start = .now
+                let links = note.links
+                linkTimes.append(elapsed(start))
+                guard links.count == count else { throw TestError.htmlIncomplete }
+            }
+            func median(_ values:[Double]) -> Double { values.sorted()[values.count/2] }
+            print(String(format:"READER_SCALE blocks=%d bytes=%d prepare_p50=%.2fms media_p50=%.2fms links_p50=%.2fms",count,document.utf8.count,median(preparation),median(extraction),median(linkTimes)))
+            let coordinator = PreviewCoordinator()
+            let view = previewWebView(coordinator)
+            let size = CGSize(width:680,height:850)
+            let window = NSWindow(contentRect:NSRect(origin:.zero,size:size),styleMask:[.borderless],backing:.buffered,defer:false)
+            window.isReleasedWhenClosed = false
+            window.contentView = view
+            view.frame = NSRect(origin:.zero,size:size)
+            defer { view.stopLoading(); window.contentView = nil; window.close() }
+            var loaded: Bool?
+            coordinator.onLoad = { loaded = $0 }
+            let navigationStart = ContinuousClock.now
+            coordinator.render(document,in:view)
+            let deadline = Date().addingTimeInterval(30)
+            while loaded == nil && Date() < deadline { try await Task.sleep(for:.milliseconds(20)) }
+            guard loaded == true else { throw TestError.navigationFailed }
+            let navMs = elapsed(navigationStart)
+            let geometry = try await PreviewGeometry.contentSize(of:view)
+            let snapshotStart = ContinuousClock.now
+            let snapshot = try await view.takeSnapshot(configuration:nil)
+            guard let bytes = snapshot.tiffRepresentation,
+                  let bitmap = NSBitmapImageRep(data:bytes) else { throw TestError.noBitmap }
+            var red = 0
+            for y in stride(from:0,to:bitmap.pixelsHigh,by:8) {
+                for x in stride(from:0,to:bitmap.pixelsWide,by:8) {
+                    if let color = bitmap.colorAt(x:x,y:y)?.usingColorSpace(.deviceRGB),
+                       color.redComponent > 0.65 && color.greenComponent < 0.35 && color.blueComponent < 0.4 { red += 1 }
+                }
+            }
+            guard red > 20 else { throw TestError.pixelsMissing(note.title,red,0) }
+            print(String(format:"READER_SCALE blocks=%d navigation=%.2fms snapshot_and_pixel_check=%.2fms content_height=%.0f",count,navMs,elapsed(snapshotStart),Double(geometry.height)))
+        }
+    }
+
     enum TestError: Error { case pixelsMissing(String,Int,Int), noBitmap, navigationTimeout, navigationFailed, thumbnailFailed, pdfIncomplete, pngIncomplete, htmlIncomplete, cursorHidden }
     @MainActor static func verify(_ note: Note, red: Bool, green: Bool, html: String? = nil, size: CGSize = CGSize(width: 680, height: 850)) async throws {
         let coordinator = PreviewCoordinator()

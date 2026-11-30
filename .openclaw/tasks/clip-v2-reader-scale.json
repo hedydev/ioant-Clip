@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Measure large offline reader document preparation and actual WebKit navigation",
+  "steps": [
+    {
+      "name": "reader_scale",
+      "runtime": "bash",
+      "script": "scripts/run_v2_reader_scale.sh",
+      "timeoutSeconds": 300
+    }
+  ],
+  "artifacts": []
+}
