@@ -3,7 +3,6 @@ import SwiftUI
 struct ClipListRow: View {
     @Environment(\.displayScale) private var displayScale
     @EnvironmentObject private var language: LanguagePreferences
-    @Environment(\.clipTheme) private var theme
     let note: ClipLocalRepository.Row
     let selecting: Bool
     let checked: Bool

@@ -7,11 +7,16 @@ root="$PWD"
 python3 scripts/prepare_capture_extensions.py
 # XcodeGen resolves relative paths from the spec; --project controls output.
 # Generate a root-level spec through a temporary, ignored file.
-spec="$root/.clip-extension-build.yml"
-test ! -e "$spec"
-trap 'rm -f "$spec"' EXIT
-cp GeneratedExtensions/project.yml "$spec"
-xcodegen generate --spec "$spec"
+if [ -e "$root/.clip-extension-build.yml" ]; then
+  echo "NOTE: previous fixed-name generated spec exists; preserving it without reuse."
+fi
+# Each execution owns its own spec; an interrupted task cannot block the next one.
+spec="$(mktemp "$root/.clip-extension-build.XXXXXXXX")"
+trap 'rm -f "$spec" "$spec.yml"' EXIT
+mv "$spec" "$spec.yml"
+cp GeneratedExtensions/project.yml "$spec.yml"
+xcodegen generate --spec "$spec.yml"
+rm -f "$spec.yml"
 cache=/Volumes/LunaDrive/DeveloperCache
 if [ -d "$cache" ] && [ -w "$cache" ]; then derived="$cache/projects/ioant-clip/DerivedData/CloudKitCaptureExtensions"; else derived="$root/DerivedData/CloudKitCaptureExtensions"; fi
 mkdir -p "$derived"
@@ -31,7 +36,9 @@ else
   signing=(-allowProvisioningUpdates CODE_SIGN_STYLE=Automatic CODE_SIGN_IDENTITY="Apple Development" CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=YES)
 fi
 log="$derived/$lane.log"
+echo "BUILD_START platform=$platform scheme=$scheme"
 if ! xcodebuild -project ioant-Clip.xcodeproj -scheme "$scheme" -configuration Debug -destination "$dest" -derivedDataPath "$derived/$lane" "${signing[@]}" build >"$log" 2>&1; then
+  echo "BUILD_FAILED platform=$platform"
   grep -E 'error:|warning:|BUILD FAILED' "$log" | tail -n 35 || true
   exit 1
 fi

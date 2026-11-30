@@ -255,6 +255,31 @@ struct CloudKitV2RecordStore {
         try await require(account)
     }
 
+    /// Fetch multiple immutable assets in one bounded CloudKit request, while
+    /// still validating the exact bytes of every referenced asset before CAS.
+    /// No cache, skipped checks, or weakened account verification.
+    func verifyAssets(_ references: [ClipAssetReference], account: SyncAccount) async throws {
+        for batch in ClipCloudVerificationBatch.plan(references) {
+            try await require(account)
+            let ids = try batch.map { try assetID($0) }
+            let fetched = try await database.records(for:ids,desiredKeys:["reference","payload"])
+            try await require(account)
+            for (reference,id) in zip(batch,ids) {
+                try Task.checkCancellation()
+                guard let result = fetched[id] else { throw Failure.invalidRecord }
+                let record = try result.get()
+                guard try decodeAssetReference(record,id:id) == reference,
+                      let asset = record["payload"] as? CKAsset, let file = asset.fileURL else {
+                    throw Failure.invalidRecord
+                }
+                try withExtendedLifetime(record) {
+                    try ClipAssetStore.verifyExternalFile(file,expected:reference)
+                }
+            }
+            try await require(account)
+        }
+    }
+
     private func decodeAssetReference(_ record: CKRecord, id: CKRecord.ID) throws -> ClipAssetReference {
         guard record.recordID == id, record.recordType == Self.assetType,
               let data = record["reference"] as? Data else { throw Failure.invalidRecord }

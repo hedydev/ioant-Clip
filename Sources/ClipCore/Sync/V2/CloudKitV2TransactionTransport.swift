@@ -107,10 +107,7 @@ actor CloudKitV2TransactionTransport: ClipCloudTransactionTransport, ClipCloudDo
         let next = try ClipCloudV2Transitions.commit(prior.value,account:account,operation:operation)
         // Verify every referenced blob, including reused inventory. A real
         // device throughput test must assess this conservative first policy.
-        for ref in next.operation.proof?.inventory.values.map({ $0 }) ?? [] {
-            try Task.checkCancellation()
-            try await store.verifyAsset(ref,account:account)
-        }
+        try await store.verifyAssets(next.operation.proof?.inventory.values.map({ $0 }) ?? [],account:account)
         try await store.updateControl(prior,next:next.control,account:account,
                                       operation:.init(prior:receipt,value:next.operation))
         return try await outcome(account:account,operation:operation)

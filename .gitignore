@@ -6,3 +6,5 @@ xcuserdata/
 .DS_Store
 GeneratedExtensions/
 .clip-extension-build.yml
+.clip-extension-build.*.yml
+.clip-extension-build.*
