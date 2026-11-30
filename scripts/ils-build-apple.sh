@@ -138,7 +138,17 @@ macos-test)
   /bin/ln -s /Applications "$STAGE/Applications"
   verify macos-test "$STAGE/ioant-Clip-macOS.app" "$TEAM" "$VERSION" "$BUILD" "$IDENTITY"
   CURRENT_STAGE=package
-  event '{"stage":"package","state":"started","message":"Creating signed macOS DMG with hdiutil; no Finder or mounting"}'
+  event '{"stage":"package","state":"started","message":"Bundling Chrome/Edge extension ZIP and optional native host bridge beside Safari-enabled Clip.app"}'
+  # Keep Safari as a signed .appex inside Clip.app; Chrome/Edge remains a
+  # separate unpacked MV3 ZIP and OPTIONAL user-run native host installer.
+  # Nothing registers browser hosts or modifies installed browser profiles.
+  python3 scripts/ils-package-chromium.py --destination "$STAGE"
+  CHROMIUM_ZIP="$STAGE/Chrome/ioant-Clip-Chromium-Extension.zip"
+  [[ -s "$CHROMIUM_ZIP" ]] || fail 'Chromium extension ZIP is missing'
+  CHROMIUM_COMPANION="$OUT/ioant-Clip-$VERSION-$BUILD-Chromium-Extension.zip"
+  [[ ! -e "$CHROMIUM_COMPANION" ]] || fail 'Chromium companion output already exists'
+  /bin/cp "$CHROMIUM_ZIP" "$CHROMIUM_COMPANION"
+  event '{"stage":"package","state":"started","message":"Creating Clip DMG with Safari and Chrome extension companion; no Finder or mounting"}'
   DRAFT="$OUT/.ioant-Clip-building.dmg"
   [[ ! -e "$DRAFT" ]] || fail 'DMG draft already exists'
   FINAL="$OUT/ioant-Clip-$VERSION-$BUILD-macOS-arm64-test.dmg"
