@@ -21,6 +21,7 @@ struct LibraryView: View {
     @State private var importing = false
     @State private var savingCapture = false
     @State private var usageGuide = false
+    @State private var extensionDetails = false
     @State private var appSettings = false
     @State private var storageSettings = false
     @State private var editingVisibleTags = false
@@ -76,7 +77,7 @@ struct LibraryView: View {
     private var visibleTags: [String] { VisibleLibraryTags.resolve(savedVisibleTags, available: tags) }
     var body: some View {
         NavigationSplitView(preferredCompactColumn: $compactColumn) {
-            LibrarySidebar(selected: $selected, compactColumn: $compactColumn, checked: $checked, selecting: $selecting, query: $query, appSettings: $appSettings, storageSettings: $storageSettings, usageGuide: $usageGuide, requestConfirmation: { confirmation = $0 }, tagFilter: filterBinding, visibleTags: visibleTags, editVisibleTags: {
+            LibrarySidebar(selected: $selected, compactColumn: $compactColumn, checked: $checked, selecting: $selecting, query: $query, appSettings: $appSettings, storageSettings: $storageSettings, usageGuide: $usageGuide, extensionDetails: $extensionDetails, requestConfirmation: { confirmation = $0 }, tagFilter: filterBinding, visibleTags: visibleTags, editVisibleTags: {
                 draftVisibleTags = Set(visibleTags.map(TagColor.key))
                 editingVisibleTags = true
             }, addCapture: showCaptureActions, screenshot: screenshotAction, screenshotBusy: screenshotBusy)
@@ -158,6 +159,11 @@ struct LibraryView: View {
                     if let id = await store.importFile(url) { showSavedCapture(id) }
                 }
             case .failure(let error): store.error = LibraryIssue(error)
+            }
+        }
+        .sheet(isPresented: $extensionDetails) {
+            ClipSheet(title: "settings.extensions", size: .large, parentSize: sheetParentSize) {
+                ModalScrollPage { ExtensionSettingsSection() }
             }
         }
         .sheet(isPresented: $usageGuide) {

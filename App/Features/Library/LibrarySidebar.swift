@@ -18,6 +18,7 @@ struct LibrarySidebar: View {
     @Binding var appSettings: Bool
     @Binding var storageSettings: Bool
     @Binding var usageGuide: Bool
+    @Binding var extensionDetails: Bool
     let requestConfirmation: (LibraryView.Confirmation) -> Void
     @Binding var tagFilter: TagFilter
     let visibleTags: [String]
@@ -120,6 +121,7 @@ struct LibrarySidebar: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("clip-usage-guide")
+            ExtensionStatusEntry(showingDetails: $extensionDetails)
             Divider()
             #endif
             LibraryFilters(store: store, selection: tagFilter, visibleTags: visibleTags, compact: compact,
@@ -181,6 +183,9 @@ struct LibrarySidebar: View {
             }
             #endif
             ToolbarItemGroup {
+                #if os(iOS)
+                ExtensionStatusEntry(showingDetails: $extensionDetails)
+                #endif
                 #if os(macOS)
                 if let screenshot {
                     Menu {
