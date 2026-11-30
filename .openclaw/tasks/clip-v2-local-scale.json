@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Measure synthetic V2 local database at 1000, 5000 and 10000 clips",
+  "steps": [
+    {
+      "name": "local_scale",
+      "runtime": "bash",
+      "script": "scripts/run_v2_local_scale.sh",
+      "timeoutSeconds": 900
+    }
+  ],
+  "artifacts": []
+}
