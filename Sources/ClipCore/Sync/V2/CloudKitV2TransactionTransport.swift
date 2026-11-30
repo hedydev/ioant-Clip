@@ -12,6 +12,12 @@ actor CloudKitV2TransactionTransport: ClipCloudTransactionTransport, ClipCloudDo
         store = CloudKitV2RecordStore(containerIdentifier:containerIdentifier,environment:environment)
     }
 
+    #if os(macOS) && CLIP_CLOUDKIT_REVIEW && CLIP_CLOUDKIT_SMOKE
+    init(containerIdentifier: String, environment: String, smokeID: UUID) throws {
+        store = try CloudKitV2RecordStore(containerIdentifier:containerIdentifier,environment:environment,smokeID:smokeID)
+    }
+    #endif
+
     func identity() async throws -> SyncAccount { try await store.identity() }
 
     func initializeNewZone(account: SyncAccount) async throws -> ClipCloudManifest {

@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Run signed isolated V2 CloudKit conformance only",
+  "steps": [
+    {
+      "name": "run_v2_smoke",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/run_v2_signed_smoke_mac.sh",
+      "timeoutSeconds": 900
+    }
+  ],
+  "artifacts": []
+}

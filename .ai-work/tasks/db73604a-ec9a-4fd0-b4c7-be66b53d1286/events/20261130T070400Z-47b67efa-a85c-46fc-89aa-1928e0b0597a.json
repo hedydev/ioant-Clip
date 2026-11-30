@@ -1,0 +1,40 @@
+{
+  "schema_version": 2,
+  "event_id": "47b67efa-a85c-46fc-89aa-1928e0b0597a",
+  "task_id": "db73604a-ec9a-4fd0-b4c7-be66b53d1286",
+  "event_type": "validation_recorded",
+  "occurred_at": "2026-11-30T07:04:00Z",
+  "actor": {
+    "actor_type": "ai",
+    "ai_name": "ChatGPT",
+    "ai_session_id": "2795857c-adf2-489f-a229-3aa6b44af88a"
+  },
+  "ledger_branch": "main",
+  "development_branch": "main",
+  "observed_commit": "5a18505e2f5745c0c82351e7e364674baa52c665",
+  "message": "Original regression failed with one staleLocalClip error classification; fixed and exact full regression passed.",
+  "changes": {
+    "status": {
+      "from": "awaiting_automated_validation",
+      "to": "awaiting_user_acceptance"
+    },
+    "next_action": {
+      "to": "Signed CloudKit verification separate"
+    }
+  },
+  "evidence": [
+    {
+      "kind": "execution_receipt",
+      "operation_id": "clip_v2_s5d_validate_20261130",
+      "sha256": "70cb278b33679819e4fe89b50609c4dffb59dff40485060ba566fe4299a9668d",
+      "summary": "Original failure retained"
+    },
+    {
+      "kind": "execution_receipt",
+      "operation_id": "clip_v2_s5d_fix_validate_20261130",
+      "sha256": "a0786772513c5ddc696dd63793b10413449bc50d7de326dec011dfcc67c38e1e",
+      "summary": "Fixed full validate.sh exited 0"
+    }
+  ],
+  "supersedes_event_id": null
+}

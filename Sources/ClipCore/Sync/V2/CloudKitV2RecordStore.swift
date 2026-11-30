@@ -38,11 +38,27 @@ struct CloudKitV2RecordStore {
     }
 
     init(containerIdentifier: String, environment: String) {
+        self.init(containerIdentifier:containerIdentifier,environment:environment,zoneName:Self.zoneName)
+    }
+
+    #if os(macOS) && CLIP_CLOUDKIT_REVIEW && CLIP_CLOUDKIT_SMOKE
+    /// Only the separately signed smoke executable can select a test zone.
+    /// The caller supplies a UUID, never a production/daily zone name.
+    init(containerIdentifier: String, environment: String, smokeID: UUID) throws {
+        guard environment == "Development", containerIdentifier == "iCloud.com.ioant.clip" else {
+            throw Failure.invalidRecord
+        }
+        self.init(containerIdentifier:containerIdentifier,environment:environment,
+                  zoneName:"ioantClipV2Smoke-" + smokeID.uuidString)
+    }
+    #endif
+
+    private init(containerIdentifier: String, environment: String, zoneName: String) {
         let container = CKContainer(identifier:containerIdentifier)
         self.container = container
         database = container.privateCloudDatabase
-        namespace = containerIdentifier + ":" + environment + ":" + Self.zoneName
-        zone = CKRecordZone(zoneName:Self.zoneName)
+        namespace = containerIdentifier + ":" + environment + ":" + zoneName
+        zone = CKRecordZone(zoneName:zoneName)
     }
 
     func identity() async throws -> SyncAccount {

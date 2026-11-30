@@ -1,0 +1,37 @@
+{
+  "schema_version": 2,
+  "task_id": "f7d679be-21dc-4f26-a08d-d357ed4fce89",
+  "created_at": "2026-11-30T07:04:00Z",
+  "created_by": {
+    "actor_type": "ai",
+    "ai_name": "ChatGPT",
+    "ai_session_id": "2795857c-adf2-489f-a229-3aa6b44af88a"
+  },
+  "ledger_branch": "main",
+  "development_branch": "main",
+  "objective": "Verify real V2 CloudKit conformance through dedicated signed isolated smoke lane",
+  "scope": [
+    "Sources/ClipCore/Sync/V2",
+    "App/Features/Sync/Providers",
+    "scripts/cloudkit",
+    ".openclaw/tasks"
+  ],
+  "target_ids": [
+    "note-core",
+    "macos-client"
+  ],
+  "acceptance_criteria": [
+    "Signed smoke-only zone UUID, no daily/V1 data",
+    "Two synthetic repositories verify publish/import/dedup",
+    "Budget reduction preserves entries; withdrawal and guarded cleanup preserve local data",
+    "Independent readback proves cloud asset absence; retain evidence"
+  ],
+  "deduplication_key": "storage-v2-signed-native-conformance",
+  "parent_task_id": null,
+  "relations": [
+    {
+      "type": "relates_to",
+      "task_id": "5a453944-2826-45ec-b720-9c1a37ed28ea"
+    }
+  ]
+}
