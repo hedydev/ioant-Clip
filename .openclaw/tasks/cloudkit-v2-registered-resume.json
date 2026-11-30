@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Registered dedicated simulator V2 resume",
+  "steps": [
+    {
+      "name": "resume",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/run_v2_registered_resume.sh",
+      "timeoutSeconds": 900
+    }
+  ],
+  "artifacts": []
+}

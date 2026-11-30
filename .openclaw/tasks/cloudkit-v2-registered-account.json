@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Registered dedicated simulator V2 account",
+  "steps": [
+    {
+      "name": "account",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/run_v2_registered_account.sh",
+      "timeoutSeconds": 300
+    }
+  ],
+  "artifacts": []
+}
