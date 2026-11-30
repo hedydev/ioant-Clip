@@ -1,9 +1,49 @@
 import Foundation
 import Security
 import AVFoundation
+#if os(macOS)
+import Darwin
+#endif
 
 enum MediaServerConfiguration {
     static let endpointKey = "ioant.clip.mediaServer.endpoint.v1"
+    static let localPreferredKey = "ioant.clip.mediaServer.localPreferred.v1"
+    static let localEndpoint = "http://127.0.0.1:18765"
+    /// Fixed, service-created credential. Never look at browser credentials or
+    /// accept a path from captured content. This token is scoped to loopback.
+    #if os(macOS)
+    private static func localToken() throws -> String {
+        let root = URL.applicationSupportDirectory.appending(path:"ioant-Clip/Plugins/MediaEngine/Server",directoryHint:.isDirectory)
+        let attrs = try FileManager.default.attributesOfItem(atPath:root.path)
+        guard (attrs[.type] as? FileAttributeType) == .typeDirectory,
+              (attrs[.ownerAccountID] as? NSNumber)?.uint32Value == getuid(),
+              let mode = (attrs[.posixPermissions] as? NSNumber)?.uint16Value, mode & 0o077 == 0 else {
+            throw MediaEngineError.authorization
+        }
+        let path = root.appending(path:"token")
+        let fd = open(path.path,O_RDONLY|O_NOFOLLOW)
+        guard fd >= 0 else { throw MediaEngineError.authorization }
+        let handle = FileHandle(fileDescriptor:fd,closeOnDealloc:true)
+        defer { try? handle.close() }
+        var info = stat()
+        guard fstat(fd,&info) == 0, info.st_uid == getuid(),
+              info.st_mode & S_IFMT == S_IFREG, info.st_mode & 0o077 == 0,
+              info.st_size == 44,
+              let data = try handle.read(upToCount:45), data.count == 44,
+              let token = String(data:data,encoding:.utf8)?.trimmingCharacters(in:.newlines),
+              token.range(of:#"^[A-Za-z0-9_-]{43}$"#,options:.regularExpression) != nil else {
+            throw MediaEngineError.authorization
+        }
+        return token
+    }
+    static var localAvailable: Bool { (try? localToken()) != nil }
+    #else
+    static var localAvailable: Bool { false }
+    #endif
+    static func effectiveEndpoint(_ configured: String,preferLocal: Bool) -> String {
+        if !configured.isEmpty { return configured }
+        return preferLocal && localAvailable ? localEndpoint : ""
+    }
     private static let service = "com.ioant.clip.media-server.v1"
     static func endpoint(_ value: String) throws -> URL {
         guard value.utf8.count <= 512, var c = URLComponents(string:value.trimmingCharacters(in:.whitespacesAndNewlines)),
@@ -37,6 +77,9 @@ enum MediaServerConfiguration {
         } else if status != errSecSuccess { throw MediaEngineError.authorization }
     }
     static func token(_ endpoint: URL) throws -> String {
+        #if os(macOS)
+        if endpoint.absoluteString == localEndpoint { return try localToken() }
+        #endif
         var q = query(endpoint)
         q[kSecReturnData as String] = true
         q[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -71,6 +114,7 @@ actor MediaServerClient {
         let extractorAvailable, cookies: Bool
         let prepareAvailable: Bool?
         let operations: [String]
+        let serverProtocol: Int
     }
     private struct ErrorReply: Decodable { let error: String? }
 
@@ -86,9 +130,11 @@ actor MediaServerClient {
         }
         return req
     }
-    private func session(transfer: Bool) -> URLSession {
+    private func session(transfer: Bool,local: Bool) -> URLSession {
         let c = URLSessionConfiguration.ephemeral
         c.httpShouldSetCookies = false
+        // Never send a loopback credential through a configured web proxy.
+        if local { c.connectionProxyDictionary = ["HTTPEnable":0,"HTTPSEnable":0,"SOCKSEnable":0] }
         c.urlCredentialStorage = nil
         c.urlCache = nil
         c.timeoutIntervalForRequest = transfer ? 435 : 85
@@ -122,7 +168,7 @@ actor MediaServerClient {
         }
     }
     private func json<T:Decodable>(_ request: URLRequest) async throws -> T {
-        let session = session(transfer:false)
+        let session = session(transfer:false,local:request.url?.scheme == "http")
         defer { session.invalidateAndCancel() }
         let (bytes,response) = try await session.bytes(for:request)
         guard let http = response as? HTTPURLResponse, http.mimeType == "application/json",
@@ -134,7 +180,7 @@ actor MediaServerClient {
     }
     func check(endpoint: String) async throws {
         let value: Capabilities = try await json(makeRequest(endpoint,action:"capabilities",source:nil))
-        guard value.extractorAvailable,!value.cookies,value.prepareAvailable == true,
+        guard value.serverProtocol == 1,value.extractorAvailable,!value.cookies,value.prepareAvailable == true,
               value.operations.contains("prepare"),value.operations.contains("inspect") else { throw MediaEngineError.prepareUnavailable }
     }
     func inspect(_ source: MediaEngineSource,endpoint: String) async throws -> MediaEngineAnalysis {
@@ -154,7 +200,7 @@ actor MediaServerClient {
         running = true
         defer { running = false }
         let request = try makeRequest(endpoint,action:"prepare",source:source)
-        let session = session(transfer:true)
+        let session = session(transfer:true,local:request.url?.scheme == "http")
         defer { session.invalidateAndCancel() }
         let (bytes,response) = try await session.bytes(for:request)
         guard let http = response as? HTTPURLResponse else { throw MediaEngineError.invalid }

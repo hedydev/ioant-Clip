@@ -7,7 +7,9 @@ struct MediaEngineAnalysisSection: View {
     let source: MediaEngineSource
     @EnvironmentObject private var language: LanguagePreferences
     @AppStorage("ioant.clip.mediaEngine.enabled.v1") private var enabled = true
-    @AppStorage(MediaServerConfiguration.endpointKey) private var serverEndpoint = ""
+    @AppStorage(MediaServerConfiguration.endpointKey) private var configuredServer = ""
+    @AppStorage(MediaServerConfiguration.localPreferredKey) private var preferLocal = true
+    private var serverEndpoint: String { MediaServerConfiguration.effectiveEndpoint(configuredServer,preferLocal:preferLocal) }
     @State private var task: Task<Void, Never>?
     @State private var workingKey = "mediaEngine.analyze"
     @State private var analysis: MediaEngineAnalysis?
@@ -28,6 +30,9 @@ struct MediaEngineAnalysisSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: LayoutMetrics.small) {
             Label(serverEndpoint.isEmpty ? "Media Engine" : "Media Server", systemImage: "film").font(.subheadline.weight(.medium))
+            if !serverEndpoint.isEmpty {
+                Text(verbatim:serverEndpoint).font(.caption2).foregroundStyle(.secondary)
+            }
             if let analysis {
                 if let title = analysis.title { Text(verbatim: title).font(.callout) }
                 if let duration = analysis.duration {

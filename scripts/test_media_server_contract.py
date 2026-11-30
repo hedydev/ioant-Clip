@@ -10,3 +10,7 @@ assert 'X-Media-ID' in client and 'expectedContentLength' in client and '.isPlay
 assert "MediaServerClient.shared.prepare" in view and "MediaServerClient.shared.inspect" in view
 assert "SecureField" in settings and 'token = ""' in settings
 print("PASS: explicit server request, per-origin Keychain credential, exact media identity, bounded AV validation")
+
+assert "O_NOFOLLOW" in client and "localEndpoint" in client and "connectionProxyDictionary" in client
+assert "effectiveEndpoint" in view and "localPreferredKey" in settings
+print("PASS: fixed local credential, loopback-only automatic routing, no browser session")

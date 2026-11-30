@@ -3606,6 +3606,111 @@
         }
       }
     },
+    "mediaServer.localDetected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local server credential found. Check connection to verify availability."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已检测到本机服务配置，点击检查确认连接。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已偵測到本機服務設定，點擊檢查確認連線。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ローカル設定を検出しました。接続を確認してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "로컬 설정이 확인되었습니다. 연결을 확인하세요."
+          }
+        }
+      }
+    },
+    "mediaServer.localMissing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local Media Server is not configured. You may use the local engine or configure an HTTPS server."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未检测到本机媒体服务器配置，可使用本地引擎或配置 HTTPS 服务。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未偵測到本機媒體伺服器設定，可使用本機引擎或設定 HTTPS 服務。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ローカルサーバー未設定です。ローカルエンジンまたはHTTPSサーバーを使用できます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "로컬 서버가 구성되지 않았습니다. 로컬 엔진 또는 HTTPS 서버를 사용하세요."
+          }
+        }
+      }
+    },
+    "mediaServer.preferLocal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prefer the local Media Server"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "优先使用本机媒体服务器"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "優先使用本機媒體伺服器"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ローカルメディアサーバーを優先"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "로컬 미디어 서버 우선 사용"
+          }
+        }
+      }
+    },
     "mediaServer.save": {
       "extractionState": "manual",
       "localizations": {
