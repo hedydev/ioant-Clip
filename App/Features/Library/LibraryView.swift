@@ -36,15 +36,12 @@ struct LibraryView: View {
     enum Confirmation {
         case delete(Set<UUID>)
         case merge(Set<UUID>)
-        case cloud(LocalLibraryStore.CloudClipAction,Set<UUID>)
+        case cloud(LocalLibraryStore.CloudConfirmation)
 
         static func cloudTitle(_ action: LocalLibraryStore.CloudClipAction) -> String {
             switch action {
             case .publish: "sync.v2.publishClip"
             case .withdraw: "sync.v2.withdrawClip"
-            case .resumePending: "sync.v2.resumePending"
-            case .reconcile: "sync.v2.reconcile"
-            case .cancel: "sync.v2.cancelPending"
             }
         }
 
@@ -52,7 +49,7 @@ struct LibraryView: View {
             switch self {
             case .delete(let ids): Text("library.delete.confirm \(ids.count)")
             case .merge(let ids): Text("library.merge.confirm \(ids.count)")
-            case .cloud(let action,_): Text(LocalizedStringKey(Self.cloudTitle(action)))
+            case .cloud(let exact): Text(LocalizedStringKey(Self.cloudTitle(exact.action)))
             }
         }
     }
@@ -83,6 +80,20 @@ struct LibraryView: View {
             ClipDetailView(current: current, loadingNote: selected != nil && loaded?.id != selected, sheetParentSize: sheetParentSize, tags: tags, plainPreview: $plainPreview, copiedID: $copiedID, editing: $editing, requestDelete: { confirmation = .delete([$0]) }, importing: $importing, paste: paste)
         }
         .safeAreaInset(edge: .top, spacing: 0) {
+            if let summary = store.cloudBatchSummary {
+                HStack {
+                    VStack(alignment:.leading,spacing:4) {
+                        Text("sync.v2.batchCompleted \(summary.completed)")
+                        Text("sync.v2.batchSkipped \(summary.skipped)")
+                        Text("sync.v2.batchUnconfirmed \(summary.unconfirmed)")
+                        Text("sync.v2.batchNotProcessed \(summary.notProcessed)")
+                    }.font(.caption)
+                    Spacer()
+                    Button { store.clearCloudBatchSummary() } label: { Image(systemName:"xmark.circle") }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text("common.ok"))
+                }.padding(LayoutMetrics.small)
+            }
             if let issue = store.cloudIssue { Text(LocalizedStringKey(issue)).font(.callout).foregroundStyle(.secondary).padding(LayoutMetrics.small) }
             if let issue = store.captureInboxIssue {
                 HStack(alignment: .top, spacing: LayoutMetrics.small) {
@@ -170,16 +181,16 @@ struct LibraryView: View {
                 Button("common.delete", role: .destructive) { Task { await delete(ids) } }.disabled(store.libraryWriteBusy)
             case .merge(let ids):
                 Button("library.merge") { Task { await merge(ids) } }.disabled(store.libraryWriteBusy)
-            case .cloud(let action,let ids):
-                Button(LocalizedStringKey(Confirmation.cloudTitle(action))) {
-                    Task { await store.performCloudClipAction(action,ids:ids) }
+            case .cloud(let exact):
+                Button(LocalizedStringKey(Confirmation.cloudTitle(exact.action))) {
+                    Task { await store.performCloudClipAction(exact) }
                 }.disabled(store.cloudBusy)
             }
             Button("common.cancel", role: .cancel) { confirmation = nil }
         } message: { action in
             if case .merge = action { Text("library.merge.createsNew") }
             if case .delete = action { Text("sync.v2.localDeleteConsent") }
-            if case .cloud = action { Text("sync.v2.clipActionConsent") }
+            if case .cloud(let exact) = action { Text(LocalizedStringKey(exact.restores ? "sync.v2.restoreConsent" : "sync.v2.clipActionConsent")) }
         }
         .alert("ioant-Clip", isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) { Button("common.ok") { store.error = nil } } message: { if let issue = store.error { Text(LocalizedStringKey(issue.key)); if let detail = issue.detail { Text(verbatim: detail) } } }
     }

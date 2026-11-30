@@ -1019,7 +1019,64 @@ extension ClipLocalRepository {
 
     /// Local evidence only; not an assertion of the latest server state.
     public func cloudState(account: SyncAccount, clipID: UUID) throws -> ClipCloudLocalState {
-        try transaction(begin:"BEGIN") {
+        try transaction(begin:"BEGIN") { try cloudStateInTransaction(account:account,clipID:clipID) }
+    }
+
+    public struct CloudSelection: Equatable, Sendable {
+        public let id: UUID
+        public let generation: Int
+        public let state: ClipCloudLocalState
+    }
+
+    public func cloudSelections(account: SyncAccount, ids: Set<UUID>) throws -> [CloudSelection] {
+        guard !ids.isEmpty, ids.count <= 40 else { throw ClipCloudPlanningError.invalidIntent }
+        return try transaction(begin:"BEGIN") {
+            try requireActiveCloudAccount(account)
+            return try ids.sorted { $0.uuidString < $1.uuidString }.map { id in
+                guard let generation = try generation(id) else { throw ClipCloudQueueError.staleLocalClip }
+                return .init(id:id,generation:generation,state:try cloudStateInTransaction(account:account,clipID:id))
+            }
+        }
+    }
+
+    /// Verify the exact user-confirmed baseline and create a durable intent in
+    /// the same transaction. Never silently restore a tombstone or change
+    /// the remote CAS version after confirmation.
+    public func enqueueConfirmedCloudSelection(account: SyncAccount, selection: CloudSelection,
+                                               publish: Bool, allowRestore: Bool) throws -> ClipCloudIntent? {
+        try transaction {
+            try requireActiveCloudAccount(account)
+            guard try generation(selection.id) == selection.generation,
+                  try cloudStateInTransaction(account:account,clipID:selection.id) == selection.state else {
+                throw ClipCloudQueueError.staleLocalClip
+            }
+            let version: UUID?
+            let restore: Bool
+            switch selection.state {
+            case .localOnly:
+                guard publish else { return nil }
+                version = nil; restore = false
+            case .localChanges(let known):
+                version = known; restore = false
+            case .synchronized(let known):
+                guard !publish else { return nil }
+                version = known; restore = false
+            case .withdrawn(let known),.deleted(let known):
+                guard publish else { return nil }
+                guard allowRestore else { throw ClipCloudPlanningError.invalidIntent }
+                version = known; restore = true
+            default: throw ClipCloudQueueError.reconciliationRequired
+            }
+            let payload = publish ? try currentCloudPayload(selection.id) : nil
+            if publish && payload == nil { throw ClipCloudQueueError.staleLocalClip }
+            let item = ClipCloudIntent(account:account,clipID:selection.id,kind:publish ? .publish : .withdraw,
+                                      expectedVersion:version,payload:payload,explicitlyRestore:restore)
+            try saveCloudIntent(item)
+            return item
+        }
+    }
+
+    private func cloudStateInTransaction(account: SyncAccount, clipID: UUID) throws -> ClipCloudLocalState {
             let key = try accountKey(account)
             if let id = try query("SELECT id FROM cloud_intents WHERE account=? AND clip_id=?",
                                   [.blob(key),.text(clipID.uuidString)],row:{ try uuid($0,0) }).first {
@@ -1044,6 +1101,5 @@ extension ClipLocalRepository {
                 guard entry.payload == nil else { throw ClipCloudQueueError.invalidReferenceIndex }
                 return .deleted(entry.version)
             }
-        }
     }
 }

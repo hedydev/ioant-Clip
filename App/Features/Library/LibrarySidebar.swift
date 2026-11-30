@@ -178,23 +178,25 @@ struct LibrarySidebar: View {
     @ViewBuilder private func cloudActions(id: UUID, state: ClipCloudLocalState) -> some View {
         switch state {
         case .localOnly,.localChanges,.withdrawn,.deleted:
-            Button("sync.v2.publishClip") { requestConfirmation(.cloud(.publish,[id])) }
+            Button("sync.v2.publishClip") { prepareCloud(.publish,[id]) }
                 .disabled(store.cloudBusy)
         default: EmptyView()
         }
         switch state {
         case .synchronized,.localChanges:
-            Button("sync.v2.withdrawClip") { requestConfirmation(.cloud(.withdraw,[id])) }
+            Button("sync.v2.withdrawClip") { prepareCloud(.withdraw,[id]) }
                 .disabled(store.cloudBusy)
-        case .pending:
-            Button("sync.v2.resumePending") { requestConfirmation(.cloud(.resumePending,[id])) }.disabled(store.cloudBusy)
-            Button("sync.v2.cancelPending") { requestConfirmation(.cloud(.cancel,[id])) }.disabled(store.cloudBusy)
-        case .stalePending:
-            Button("sync.v2.cancelPending") { requestConfirmation(.cloud(.cancel,[id])) }.disabled(store.cloudBusy)
-        case .reconciliationRequired:
-            Button("sync.v2.reconcile") { requestConfirmation(.cloud(.reconcile,[id])) }.disabled(store.cloudBusy)
-            Button("sync.v2.cancelPending") { requestConfirmation(.cloud(.cancel,[id])) }.disabled(store.cloudBusy)
+        case .pending,.stalePending,.reconciliationRequired:
+            Button("sync.v2.queue") { storageSettings = true }
         default: EmptyView()
+        }
+    }
+
+    private func prepareCloud(_ action: LocalLibraryStore.CloudClipAction,_ ids: Set<UUID>) {
+        Task {
+            if let exact = await store.prepareCloudConfirmation(action,ids:ids) {
+                requestConfirmation(.cloud(exact))
+            }
         }
     }
 
@@ -211,8 +213,8 @@ struct LibrarySidebar: View {
             } else if selecting {
                 if store.activeCloudAccount != nil {
                     Menu {
-                        Button("sync.v2.publishClip") { requestConfirmation(.cloud(.publish,checked)) }
-                        Button("sync.v2.withdrawClip") { requestConfirmation(.cloud(.withdraw,checked)) }
+                        Button("sync.v2.publishClip") { prepareCloud(.publish,checked) }
+                        Button("sync.v2.withdrawClip") { prepareCloud(.withdraw,checked) }
                     } label: { Image(systemName:"icloud") }
                     .disabled(store.cloudBusy || checked.isEmpty || checked.count > 40)
                     .accessibilityLabel(Text("sync.icloud"))

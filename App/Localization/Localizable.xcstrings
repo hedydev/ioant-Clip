@@ -7631,6 +7631,40 @@
         }
       }
     },
+    "sync.v2.batchCompleted %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirmed: %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已确认完成：%lld"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已確認完成：%lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "確定済み：%lld"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "확인 완료: %lld"
+          }
+        }
+      }
+    },
     "sync.v2.batchInterrupted": {
       "localizations": {
         "en": {
@@ -7661,6 +7695,108 @@
           "stringUnit": {
             "state": "translated",
             "value": "다운로드가 중단되었습니다. 이전에 완료한 클립은 저장되었을 수 있습니다. 새로 고친 후 계속하세요."
+          }
+        }
+      }
+    },
+    "sync.v2.batchNotProcessed %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not processed: %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未处理：%lld"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未處理：%lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未処理：%lld"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "미처리: %lld"
+          }
+        }
+      }
+    },
+    "sync.v2.batchSkipped %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No change needed: %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无需操作：%lld"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無需操作：%lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変更不要：%lld"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "변경 불필요: %lld"
+          }
+        }
+      }
+    },
+    "sync.v2.batchUnconfirmed %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed or unconfirmed: %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "失败或未确认：%lld"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "失敗或未確認：%lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "失敗または未確認：%lld"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "실패 또는 미확인: %lld"
           }
         }
       }
@@ -9776,6 +9912,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "남은 예약 용량"
+          }
+        }
+      }
+    },
+    "sync.v2.restoreConsent": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This selection includes previously removed cloud copies. Sync will explicitly restore them if the confirmed versions still match."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选中收藏包含曾移除的云端副本。仅在确认版本仍一致时重新上传并恢复云端副本。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選取收藏包含曾移除的雲端副本。僅在確認版本仍一致時重新上傳並恢復雲端副本。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択項目には以前削除されたクラウドコピーが含まれます。確認した版が一致する場合のみ復元します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "선택 항목에는 이전에 제거된 클라우드 사본이 포함됩니다. 확인한 버전이 일치할 때만 복원합니다."
           }
         }
       }
