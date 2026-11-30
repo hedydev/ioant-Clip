@@ -30,7 +30,7 @@ enum ClipCloudMaintenance {
         let next = ClipCloudV2Control(manifest:.init(account:account,generation:UUID(),policy:policy,
             entries:control.manifest.entries,inventory:control.manifest.inventory),pending:nil)
         try next.validate(account:account)
-        _ = try ClipCloudV2Wire.encode(next)
+        _ = try ClipCloudShards.layout(next)
         return next
     }
 
@@ -62,7 +62,7 @@ enum ClipCloudMaintenance {
         let next = ClipCloudV2Control(manifest:.init(account:account,generation:UUID(),policy:control.manifest.policy,
             entries:control.manifest.entries,inventory:inventory),pending:nil)
         try next.validate(account:account)
-        _ = try ClipCloudV2Wire.encode(next)
+        _ = try ClipCloudShards.layout(next)
         return next
     }
 }

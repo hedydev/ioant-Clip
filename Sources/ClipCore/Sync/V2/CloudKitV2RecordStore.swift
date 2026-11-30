@@ -11,6 +11,7 @@ struct CloudKitV2RecordStore {
     static let controlType = "ClipV2Control"
     static let operationType = "ClipV2Operation"
     static let assetType = "ClipV2Asset"
+    static let pageType = "ClipV2MetadataPage"
 
     private let container: CKContainer
     private let database: CKDatabase
@@ -19,6 +20,8 @@ struct CloudKitV2RecordStore {
 
     struct ControlSnapshot {
         fileprivate let record: CKRecord
+        fileprivate let layout: ClipCloudShards.Layout
+        fileprivate let pages: [String:CKRecord]
         let value: ClipCloudV2Control
     }
     struct OperationSnapshot {
@@ -56,6 +59,7 @@ struct CloudKitV2RecordStore {
         CKRecord.ID(recordName:name,zoneID:zone.zoneID)
     }
     private var controlID: CKRecord.ID { recordID("control") }
+    private func pageID(_ name: String) -> CKRecord.ID { recordID("metadata-" + name) }
     private func operationID(_ id: UUID) -> CKRecord.ID { recordID("operation-" + id.uuidString) }
     private func assetID(_ reference: ClipAssetReference) throws -> CKRecord.ID {
         guard reference.byteCount >= 0, reference.sha256.utf8.count == 64,
@@ -82,7 +86,7 @@ struct CloudKitV2RecordStore {
             _ = try await database.save(zone)
             let value = ClipCloudV2Control(manifest:.init(account:account,generation:UUID()),pending:nil)
             let record = CKRecord(recordType:Self.controlType,recordID:controlID)
-            record["payload"] = try ClipCloudV2Wire.encode(value) as CKRecordValue
+            record["payload"] = try ClipCloudShards.layout(value).rootBytes as CKRecordValue
             try await saveAtomic([record],account:account)
             return try await readControl(account:account)
         }
@@ -96,9 +100,27 @@ struct CloudKitV2RecordStore {
         try await require(account)
         let record = try await database.record(for:controlID)
         try await require(account)
-        let value = try decode(ClipCloudV2Control.self,record:record,id:controlID,recordType:Self.controlType)
-        try value.validate(account:account)
-        return .init(record:record,value:value)
+        let root = try decode(ClipCloudShards.Root.self,record:record,id:controlID,recordType:Self.controlType)
+        try root.validate(account:account)
+        var pages: [String:CKRecord] = [:]
+        var data: [String:Data] = [:]
+        if !root.pages.isEmpty {
+            try await require(account)
+            let fetched = try await database.records(for:root.pages.keys.map { pageID($0) },desiredKeys:["payload"])
+            for name in root.pages.keys {
+                let id = pageID(name)
+                guard let result = fetched[id] else { throw Failure.invalidRecord }
+                let page = try result.get()
+                guard page.recordID == id, page.recordType == Self.pageType,
+                      page.recordChangeTag != nil, let bytes = page["payload"] as? Data else { throw Failure.invalidRecord }
+                pages[name] = page
+                data[name] = bytes
+            }
+        }
+        try await require(account)
+        let value = try ClipCloudShards.assemble(root:root,pages:data,account:account)
+        guard let rootBytes = record["payload"] as? Data else { throw Failure.invalidRecord }
+        return .init(record:record,layout:.init(root:root,rootBytes:rootBytes,pages:data),pages:pages,value:value)
     }
 
     func readOperation(account: SyncAccount, id: UUID) async throws -> OperationSnapshot? {
@@ -126,8 +148,12 @@ struct CloudKitV2RecordStore {
         try next.validate(account:account)
         guard prior.record.recordID == controlID, prior.record.recordType == Self.controlType,
               prior.record.recordChangeTag != nil else { throw Failure.invalidRecord }
-        let encoded = try ClipCloudV2Wire.encode(next)
-        var records = [prior.record]
+        let layout = try ClipCloudShards.layout(next)
+        let companionBytes = try operation.map { try ClipCloudV2Wire.encode($0.value).count } ?? 0
+        try ClipCloudShards.validateMutation(prior:prior.layout,next:layout,companionBytes:companionBytes,
+                                            companionRecords:(operation == nil ? 0 : 1) + (asset == nil ? 0 : 1))
+        let changes = try metadataChanges(prior,next:layout)
+        var records = [prior.record] + changes.saving
         if let operation {
             try operation.value.validate(account:account,id:operation.value.id)
             let id = operationID(operation.value.id)
@@ -157,8 +183,8 @@ struct CloudKitV2RecordStore {
             record["payload"] = CKAsset(fileURL:asset.file)
             records.append(record)
         }
-        prior.record["payload"] = encoded as CKRecordValue
-        try await saveAtomic(records,account:account)
+        prior.record["payload"] = layout.rootBytes as CKRecordValue
+        try await saveAtomic(records,deleting:changes.deleting,account:account)
     }
 
     /// Explicit bounded cleanup only: recompute the confirmed selection from
@@ -171,18 +197,11 @@ struct CloudKitV2RecordStore {
         guard prior.record.recordID == controlID, prior.record.recordType == Self.controlType,
               prior.record.recordChangeTag != nil else { throw Failure.invalidRecord }
         let ids = try confirmed.assets.map { try assetID($0) }
-        prior.record["payload"] = try ClipCloudV2Wire.encode(next) as CKRecordValue
-        try await require(account)
-        let result = try await database.modifyRecords(saving:[prior.record],deleting:ids,
-                                                       savePolicy:.ifServerRecordUnchanged,atomically:true)
-        guard let saved = result.saveResults[controlID] else { throw Failure.invalidRecord }
-        let actual = try saved.get()
-        guard actual.recordID == controlID, actual.recordType == Self.controlType else { throw Failure.invalidRecord }
-        for id in ids {
-            guard let deleted = result.deleteResults[id] else { throw Failure.invalidRecord }
-            _ = try deleted.get()
-        }
-        try await require(account)
+        let layout = try ClipCloudShards.layout(next)
+        try ClipCloudShards.validateMutation(prior:prior.layout,next:layout,companionRecords:ids.count)
+        let changes = try metadataChanges(prior,next:layout)
+        prior.record["payload"] = layout.rootBytes as CKRecordValue
+        try await saveAtomic([prior.record]+changes.saving,deleting:ids+changes.deleting,account:account)
     }
 
     /// CKAsset temporary URL is consumed while its record remains alive.
@@ -226,9 +245,34 @@ struct CloudKitV2RecordStore {
         return try ClipCloudV2Wire.decode(ClipAssetReference.self,from:data)
     }
 
-    private func saveAtomic(_ records: [CKRecord], account: SyncAccount) async throws {
+    private func metadataChanges(_ prior: ControlSnapshot, next: ClipCloudShards.Layout) throws
+        -> (saving:[CKRecord],deleting:[CKRecord.ID]) {
+        var saving: [CKRecord] = []
+        for (name,bytes) in ClipCloudShards.changedPages(prior:prior.layout,next:next) {
+            let id = pageID(name)
+            let record: CKRecord
+            if let old = prior.pages[name] {
+                guard old.recordID == id, old.recordType == Self.pageType, old.recordChangeTag != nil else {
+                    throw Failure.invalidRecord
+                }
+                record = old
+            } else {
+                guard prior.layout.pages[name] == nil else { throw Failure.invalidRecord }
+                record = CKRecord(recordType:Self.pageType,recordID:id)
+            }
+            record["payload"] = bytes as CKRecordValue
+            saving.append(record)
+        }
+        let deleting = try ClipCloudShards.removedPages(prior:prior.layout,next:next).map { name -> CKRecord.ID in
+            guard let old = prior.pages[name], old.recordID == pageID(name) else { throw Failure.invalidRecord }
+            return old.recordID
+        }
+        return (saving,deleting)
+    }
+
+    private func saveAtomic(_ records: [CKRecord], deleting: [CKRecord.ID] = [], account: SyncAccount) async throws {
         try await require(account)
-        let result = try await database.modifyRecords(saving:records,deleting:[],
+        let result = try await database.modifyRecords(saving:records,deleting:deleting,
                                                        savePolicy:.ifServerRecordUnchanged,atomically:true)
         for record in records {
             guard let saved = result.saveResults[record.recordID] else { throw Failure.invalidRecord }
@@ -236,6 +280,10 @@ struct CloudKitV2RecordStore {
             guard actual.recordID == record.recordID, actual.recordType == record.recordType else {
                 throw Failure.invalidRecord
             }
+        }
+        for id in deleting {
+            guard let deleted = result.deleteResults[id] else { throw Failure.invalidRecord }
+            _ = try deleted.get()
         }
         try await require(account)
     }

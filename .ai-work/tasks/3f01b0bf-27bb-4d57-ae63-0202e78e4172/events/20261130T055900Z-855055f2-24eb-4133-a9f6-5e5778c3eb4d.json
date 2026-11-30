@@ -1,0 +1,48 @@
+{
+  "schema_version": 2,
+  "event_id": "855055f2-24eb-4133-a9f6-5e5778c3eb4d",
+  "task_id": "3f01b0bf-27bb-4d57-ae63-0202e78e4172",
+  "event_type": "task_created",
+  "occurred_at": "2026-11-30T05:59:00Z",
+  "actor": {
+    "actor_type": "ai",
+    "ai_name": "ChatGPT",
+    "ai_session_id": "2795857c-adf2-489f-a229-3aa6b44af88a"
+  },
+  "ledger_branch": "main",
+  "development_branch": "main",
+  "observed_commit": "418b527111222764aada250c4326e9c4a6e5f2ce",
+  "message": "S4d2 native sharded metadata candidate.",
+  "changes": {
+    "display_id": {
+      "to": "CLIP-017"
+    },
+    "task_type": {
+      "to": "feature"
+    },
+    "module": {
+      "to": "Storage V2 / iCloud"
+    },
+    "status": {
+      "to": "awaiting_automated_validation"
+    },
+    "priority": {
+      "to": "P1"
+    },
+    "current_ai_session_id": {
+      "to": "2795857c-adf2-489f-a229-3aa6b44af88a"
+    },
+    "verification_methods": {
+      "to": [
+        "unit",
+        "mac",
+        "simulator"
+      ]
+    },
+    "next_action": {
+      "to": "Validate candidate after S4d1; signed isolated conformance required"
+    }
+  },
+  "evidence": [],
+  "supersedes_event_id": null
+}

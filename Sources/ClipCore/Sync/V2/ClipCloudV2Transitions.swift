@@ -22,13 +22,16 @@ enum ClipCloudV2Transitions {
         // Preflight both terminal representations before admitting any upload.
         var full = next
         full.pending = .init(intent:intent,staged:plan.uploads)
-        _ = try ClipCloudV2Wire.encode(full)
+        let before = try ClipCloudShards.layout(control)
+        let staged = try ClipCloudShards.layout(full)
+        try ClipCloudShards.validateMutation(prior:before,next:staged,companionBytes:try ClipCloudV2Wire.encode(receipt).count,companionRecords:1)
         let success = try commit(full,account:intent.account,operation:intent.id)
         let aborted = try fence(full,account:intent.account,operation:intent.id)
-        _ = try ClipCloudV2Wire.encode(success.control)
-        _ = try ClipCloudV2Wire.encode(success.operation)
-        _ = try ClipCloudV2Wire.encode(aborted.control)
-        _ = try ClipCloudV2Wire.encode(aborted.operation)
+        for terminal in [success,aborted] {
+            try ClipCloudShards.validateMutation(prior:staged,next:ClipCloudShards.layout(terminal.control),
+                                                 companionBytes:try ClipCloudV2Wire.encode(terminal.operation).count,
+                                                 companionRecords:1)
+        }
         return Mutation(control:next,operation:receipt)
     }
 
