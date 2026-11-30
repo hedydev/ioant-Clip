@@ -1,0 +1,48 @@
+{
+  "schema_version": 2,
+  "event_id": "c5204f32-3d76-4af4-ac31-450db512d76a",
+  "task_id": "b54d9c42-a73b-4ac5-871f-418bfc1ea0c9",
+  "event_type": "task_created",
+  "occurred_at": "2026-11-30T05:39:00Z",
+  "actor": {
+    "actor_type": "ai",
+    "ai_name": "ChatGPT",
+    "ai_session_id": "2795857c-adf2-489f-a229-3aa6b44af88a"
+  },
+  "ledger_branch": "main",
+  "development_branch": "main",
+  "observed_commit": "4384175906ffd18c969dcbf0766793896207e932",
+  "message": "S4c3c bounded batch and logical usage.",
+  "changes": {
+    "display_id": {
+      "to": "CLIP-015"
+    },
+    "task_type": {
+      "to": "feature"
+    },
+    "module": {
+      "to": "Storage V2 / iCloud"
+    },
+    "status": {
+      "to": "awaiting_automated_validation"
+    },
+    "priority": {
+      "to": "P1"
+    },
+    "current_ai_session_id": {
+      "to": "2795857c-adf2-489f-a229-3aa6b44af88a"
+    },
+    "verification_methods": {
+      "to": [
+        "unit",
+        "mac",
+        "simulator"
+      ]
+    },
+    "next_action": {
+      "to": "Validate after S4c3b passes"
+    }
+  },
+  "evidence": [],
+  "supersedes_event_id": null
+}

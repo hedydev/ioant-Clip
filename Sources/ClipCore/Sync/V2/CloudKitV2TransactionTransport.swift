@@ -22,6 +22,11 @@ actor CloudKitV2TransactionTransport: ClipCloudTransactionTransport, ClipCloudDo
         try await store.readControl(account:account).value.manifest
     }
 
+    func usage(account: SyncAccount) async throws -> ClipCloudUsage {
+        let control = try await store.readControl(account:account).value
+        return try ClipCloudUsage.estimate(control:control,account:account)
+    }
+
     func downloadAsset(_ reference: ClipAssetReference, account: SyncAccount, into destination: ClipAssetStore) async throws {
         try await store.downloadAsset(reference,account:account,into:destination)
     }

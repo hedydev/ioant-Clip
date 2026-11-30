@@ -78,6 +78,88 @@ public actor ClipCloudImportWorker {
         return .init(generation:manifest.generation,rows:rows,nextAfter:ids.count > size ? page.last : nil)
     }
 
+    public struct Selection: Equatable, Sendable {
+        public let id: UUID
+        public let version: UUID
+        public init(id: UUID, version: UUID) { self.id = id; self.version = version }
+    }
+    public struct BatchRow: Equatable, Sendable {
+        public enum Status: Equatable, Sendable {
+            case imported(ClipCloudImportDecision), remoteChanged, deferredBudget
+        }
+        public let selection: Selection
+        public let status: Status
+    }
+    public struct BatchResult: Sendable {
+        public let rows: [BatchRow]
+        public let attemptedDownloadBytes: Int64
+    }
+
+    /// Explicit bounded selection; use the exact versions shown in the
+    /// directory. Each clip commits independently. A thrown IO/account error
+    /// stops the batch; previous commits remain valid and a fresh directory
+    /// refresh shows them. No automatic retry, upload or local deletion.
+    public func pullBatch(account: SyncAccount, selections: [Selection],
+                          maxDownloadBytes: Int64 = 64 * 1024 * 1024) async throws -> BatchResult {
+        guard !working else { throw ClipCloudTransactionError.busy }
+        guard !selections.isEmpty, selections.count <= 40,
+              Set(selections.map(\.id)).count == selections.count,
+              maxDownloadBytes >= 0 else { throw ClipCloudPlanningError.invalidIntent }
+        working = true
+        defer { working = false }
+        try requireAccount(account)
+        var rows: [BatchRow] = []
+        var used: Int64 = 0
+        for selection in selections {
+            try requireAccount(account)
+            let manifest = try await transport.fetchManifest(account:account)
+            try requireAccount(account)
+            try ClipCloudPlanner.validateManifest(manifest,expectedAccount:account)
+            guard let entry = manifest.entries[selection.id], entry.version == selection.version else {
+                rows.append(.init(selection:selection,status:.remoteChanged))
+                continue
+            }
+            let plan = try repository.prepareCloudImport(account:account,entry:entry)
+            guard plan.decision == .insert || plan.decision == .update || plan.decision == .recordTombstone else {
+                rows.append(.init(selection:selection,status:.imported(plan.decision)))
+                continue
+            }
+            var missing: [ClipAssetReference] = []
+            var needed: Int64 = 0
+            var fits = true
+            for ref in (entry.payload?.assets ?? []).sorted(by:{ $0.sha256 < $1.sha256 }) {
+                try requireAccount(account)
+                do { _ = try repository.assets.file(for:ref) }
+                catch {
+                    guard ref.byteCount <= maxDownloadBytes - used - needed else { fits = false; break }
+                    needed += ref.byteCount
+                    missing.append(ref)
+                }
+            }
+            guard fits else {
+                rows.append(.init(selection:selection,status:.deferredBudget))
+                continue
+            }
+            for ref in missing {
+                try requireAccount(account)
+                used += ref.byteCount
+                try await transport.downloadAsset(ref,account:account,into:repository.assets)
+                try requireAccount(account)
+                _ = try repository.assets.file(for:ref)
+            }
+            let latest = try await transport.fetchManifest(account:account)
+            try requireAccount(account)
+            try ClipCloudPlanner.validateManifest(latest,expectedAccount:account)
+            guard latest.entries[entry.id] == entry else {
+                rows.append(.init(selection:selection,status:.remoteChanged))
+                continue
+            }
+            let decision = try repository.applyCloudImport(plan)
+            rows.append(.init(selection:selection,status:.imported(decision)))
+        }
+        return .init(rows:rows,attemptedDownloadBytes:used)
+    }
+
     /// Copy only the exact remote version explicitly chosen by the user;
     /// no acknowledgement of the original conflict or automatic upload.
     public func keepRemoteCopy(account: SyncAccount, clipID: UUID, version: UUID) async throws -> UUID? {
