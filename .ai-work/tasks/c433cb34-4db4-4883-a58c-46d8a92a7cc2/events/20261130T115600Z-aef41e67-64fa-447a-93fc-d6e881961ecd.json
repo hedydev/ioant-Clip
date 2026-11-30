@@ -1,0 +1,40 @@
+{
+  "schema_version": 2,
+  "event_id": "aef41e67-64fa-447a-93fc-d6e881961ecd",
+  "task_id": "c433cb34-4db4-4883-a58c-46d8a92a7cc2",
+  "event_type": "task_created",
+  "occurred_at": "2026-11-30T11:56:00Z",
+  "actor": {
+    "actor_type": "ai",
+    "ai_name": "ChatGPT",
+    "ai_session_id": "7afc35aa-6e15-4c52-99b5-1633e2a8b940"
+  },
+  "ledger_branch": "main",
+  "development_branch": "main",
+  "observed_commit": "236aa0c22c7f9ede6431e73a935af765595d0b5e",
+  "message": "User requested a recognizable Chrome toolbar icon; simplified existing Clip brand mark and included Safari resource compatibility.",
+  "changes": {
+    "status": {
+      "from": null,
+      "to": "awaiting_automated_validation"
+    },
+    "priority": {
+      "from": null,
+      "to": "P2"
+    },
+    "task_type": {
+      "from": null,
+      "to": "improvement"
+    },
+    "current_ai_session_id": {
+      "from": null,
+      "to": "7afc35aa-6e15-4c52-99b5-1633e2a8b940"
+    },
+    "next_action": {
+      "from": null,
+      "to": "Run focused extension icon and Safari packaging checks; reload Chrome for visual acceptance."
+    }
+  },
+  "evidence": [],
+  "supersedes_event_id": null
+}

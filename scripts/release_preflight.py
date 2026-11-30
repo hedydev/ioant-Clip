@@ -31,6 +31,8 @@ def inspect(platform, app):
             resources=extbase/"Resources" if mac else extbase
             manifest=json.loads((resources/"manifest.json").read_text())
             assert "key" not in manifest
+            from test_extension_icons import check_icons
+            check_icons(resources)
             assert (resources/"Popup/popup.html").is_file()
             assert (resources/"CaptureEngine/injected.js").is_file()
         else:

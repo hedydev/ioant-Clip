@@ -1,0 +1,38 @@
+{
+  "schema_version": 2,
+  "task_id": "c433cb34-4db4-4883-a58c-46d8a92a7cc2",
+  "created_at": "2026-11-30T11:56:00Z",
+  "created_by": {
+    "actor_type": "ai",
+    "ai_name": "ChatGPT",
+    "ai_session_id": "7afc35aa-6e15-4c52-99b5-1633e2a8b940"
+  },
+  "ledger_branch": "main",
+  "development_branch": "main",
+  "objective": "Make the Chrome extension recognizable with compact branded toolbar and management icons; preserve Safari packaging compatibility",
+  "scope": [
+    "BrowserExtension/manifest.json",
+    "BrowserExtension/Icons",
+    "scripts/prepare_capture_extensions.py",
+    "scripts/test_extension_icons.py"
+  ],
+  "target_ids": [
+    "browser-extension",
+    "macos-client",
+    "ios-client"
+  ],
+  "acceptance_criteria": [
+    "16/32/48/128px valid PNGs referenced by action and extension icons",
+    "Chrome identity and permissions unchanged",
+    "Generated Safari resources include all referenced PNGs",
+    "Chrome toolbar visual acceptance"
+  ],
+  "deduplication_key": "browser-extension-brand-toolbar-icon",
+  "parent_task_id": null,
+  "relations": [
+    {
+      "type": "relates_to",
+      "task_id": "c25ae6f8-cf69-46d0-b89a-9f65c5f755dc"
+    }
+  ]
+}

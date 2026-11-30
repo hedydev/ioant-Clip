@@ -29,7 +29,7 @@ for platform, suffix in (("macOS","macos"), ("iOS","ios")):
         js = path.read_text().replace("chrome.", "(globalThis.browser ?? globalThis.chrome).")
         js = js.replace("com.ioant.clip.capture","com.ioant.clip."+suffix)
         path.write_text(js)
-    resources = [{"path":str((dest/name).relative_to(root)), "type":"folder", "buildPhase":"resources"} for name in ("CaptureEngine","Popup","_locales")]
+    resources = [{"path":str((dest/name).relative_to(root)), "type":"folder", "buildPhase":"resources"} for name in ("CaptureEngine","Popup","_locales","Icons")]
     resources.append({"path":str((dest/"manifest.json").relative_to(root)), "buildPhase":"resources"})
     targets[safari] = {"type":"app-extension","platform":platform,
         "sources":extension_sources(platform+"SafariSources","Extensions/Safari/SafariWebExtensionHandler.swift")+resources,
