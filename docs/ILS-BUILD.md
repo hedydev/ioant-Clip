@@ -22,6 +22,32 @@ The root `project.yml` contains only the base app targets and **cannot be used a
 - Simulator builds a Release-configuration `iphonesimulator` arm64 app with Safari/Share extensions and simulator-only signatures; it produces a self-contained ZIP and records a `ios-simulator` Build Job. A simulator app cannot be installed on a physical phone.
 - iOS Ad Hoc builds a genuine `iphoneos` Release archive, exports with Xcode `release-testing` rather than `debugging`, validates the IPA's bundled main app, extensions, signatures, provisioning groups, device eligibility, app version and Team ID, and returns the IPA to ILS for normal Release/OTA management. The project script itself does **not** register devices, install, submit TestFlight, publish releases or contact the OTA Gateway. Xcode automatic provisioning may update signing profiles as requested by the selected build lane; it never intentionally invokes the separate automatic device-registration option.
 
+## Browser extension packaging alongside the Apple clients
+
+The Safari Web Extensions are **signed embedded .appex targets**, not independent Safari ZIPs. The extension-enabled XcodeGen project produces `com.ioant.clip.macos.safari` within the Mac `.app`, `com.ioant.clip.ios.safari` within the iOS `.app`, and `com.ioant.clip.ios.share` for iOS Share. The signed-app validator checks their versions, extension points, App Group authorization, signing and resources. Users must still enable Safari extensions in Safari / iOS settings; packaging cannot enable them.
+
+The Chrome/Edge Manifest V3 extension is deliberately **not embedded as a Safari .appex**. During the **`macos-test`** package stage, `scripts/ils-package-chromium.py` builds a reproducible `ioant-Clip-Chromium-Extension.zip` with `manifest.json` at ZIP root, the existing public `key` (stable extension ID), locale files, icons and capture/popup modules. It refuses stale generated capture bundle code, missing icons and unexpected source file types, and does not bundle certificates or user data.
+
+The **single ILS downloadable DMG** contains:
+
+```text
+ioant-Clip-macOS.app/             (signed main app; Safari extension embedded)
+Applications -> /Applications
+Chrome/
+    ioant-Clip-Chromium-Extension.zip
+    README.txt
+    Bridge/
+        scripts/install_native_host.py
+        NativeMessaging/host.py
+        BrowserExtension/manifest.json
+```
+
+A second exact ZIP copy is retained in that Build Job's `ILS_OUTPUT_DIR` for future multi-artifact support. **Current ILS `ils-result-v1` exposes only one primary build artifact, the DMG**, so do not assume the extra ZIP has an independent ILS download button. The ZIP inside the DMG is a load-unpacked extension, **not a signed CRX, Chrome Web Store submission or automatically updating Chrome install**.
+
+After installing the main Mac application and extracting the ZIP to a permanent folder, users can enable Developer mode at `chrome://extensions` or `edge://extensions`, select **Load unpacked**, then optionally run the bundled `Chrome/Bridge/scripts/install_native_host.py` with `--app /Applications/ioant-Clip-macOS.app --browser both`. This opt-in installer registers per-user native messaging host entries and the exact public-key-derived extension origin; it is never executed by ILS, the DMG, or app launch. Without this bridge, Chrome's explicit export-capture-file workflow remains available.
+
+Chrome Web Store publishing, approved private-key CRX signing, browser-store automatic updates and separate multi-artifact ILS download UI are **not included in this work**. The existing native messaging alias is preserved. Actual browser enablement, bridge ping, captured page import and Safari extension activation remain device acceptance tests, not inferred from an archive verification.
+
 ## Important remaining CloudKit/extension gates
 
 Clip's existing generated app and iOS extension spec currently hardcode the **Development** CloudKit environment (`Config/CloudKitExtensions.entitlements`, `Config/CloudKitReview-Info.plist`). This is correct for the existing signed daily Mac/device testing setup but is not evidence of production release readiness. An Ad Hoc export may need different distribution provisioning/CloudKit configuration; the verifier deliberately rejects a mismatched signed environment rather than claiming that a nonfunctional cloud-enabled IPA is ready. All main and extension profiles must authorize `group.com.ioant.clip`. User-owned test data, library databases and iCloud account data must never be wiped to solve a signing problem.
