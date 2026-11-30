@@ -115,6 +115,40 @@ class ClipILSIntegration(unittest.TestCase):
             self.assertNotIn("installer.install(",source.read_text())
             self.assertNotIn("subprocess.run([\"open\"",source.read_text())
 
+    def test_packaged_bridge_installer_uses_preserved_chromium_id(self):
+        import importlib.util
+        import plistlib
+        package_source=ROOT / "scripts/ils-package-chromium.py"
+        spec=importlib.util.spec_from_file_location("clip_chromium_package",package_source)
+        package=importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(package)
+        with tempfile.TemporaryDirectory(prefix="clip-ils-bridge-") as tmp:
+            root=Path(tmp)
+            _,extension_id=package.build(root)
+            installer_path=root / "Chrome/Bridge/scripts/install_native_host.py"
+            spec=importlib.util.spec_from_file_location("clip_installer_from_dmg",installer_path)
+            installer=importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(installer)
+            app=root / "ioant-Clip-macOS.app"
+            contents=app/"Contents"
+            contents.mkdir(parents=True)
+            (contents/"Info.plist").write_bytes(
+                plistlib.dumps({"CFBundleIdentifier":"com.ioant.clip.macos"}))
+            support=root/"LocalApplicationSupport"
+            registered_id=installer.install(app,support,("Google/Chrome","Microsoft Edge"))
+            self.assertEqual(registered_id,extension_id)
+            expected=["chrome-extension://"+extension_id+"/"]
+            for browser in ("Google/Chrome","Microsoft Edge"):
+                host=support/browser/"NativeMessagingHosts/com.ioant.clip.capture.json"
+                data=json.loads(host.read_text())
+                self.assertEqual(data["allowed_origins"],expected)
+                self.assertEqual(data["name"],"com.ioant.clip.capture")
+                self.assertTrue(Path(data["path"]).is_file())
+                legacy=support/browser/"NativeMessagingHosts/com.ioant.note.capture.json"
+                self.assertEqual(json.loads(legacy.read_text())["allowed_origins"],expected)
+            config=support/"ioant-Clip/NativeMessaging/config.json"
+            self.assertEqual(json.loads(config.read_text())["allowed_origins"],expected)
+
     def test_macos_ils_includes_chromium_companion_not_ios(self):
         source=COMMON.read_text()
         self.assertIn('python3 scripts/ils-package-chromium.py --destination "$STAGE"',source)
