@@ -5,10 +5,10 @@ import re
 root=Path(__file__).resolve().parents[1]
 guide=root/"Website/guide"
 locales=("en","zh-Hans","zh-Hant","ja","ko")
-expected={"start":"all","macSafari":"mac","chrome":"mac","screen":"mac","mobileSafari":"ios","mobileShare":"ios","cloud":"all","privacy":"all"}
+expected={"start":"all","macSafari":"mac","chrome":"mac","screen":"mac","mobileSafari":"ios","mobileShare":"ios","captureModes":"all","cloud":"all","privacy":"all"}
 class Guide(HTMLParser):
     def __init__(self):
-        super().__init__(); self.sections={}; self.steps=0
+        super().__init__(); self.sections={}; self.steps=0; self.modes=[]
     def handle_starttag(self,tag,attrs):
         attrs=dict(attrs)
         assert tag not in ("script","iframe","object","link","form"),tag
@@ -16,6 +16,7 @@ class Guide(HTMLParser):
         assert "src" not in attrs and "href" not in attrs,attrs
         if tag=="section": self.sections[attrs["id"]]=attrs["data-for"]
         if tag=="li": self.steps+=1
+        if "data-mode" in attrs: self.modes.append(attrs["data-mode"])
 for lang in locales:
     s=(guide/(lang+".html")).read_text()
     assert f'<html lang="{lang}" data-platform="all" data-theme="auto">' in s
@@ -23,7 +24,12 @@ for lang in locales:
     assert "Chrome / Edge" not in s and "edge://extensions" not in s
     assert '[data-platform="mac"] [data-for="ios"]' in s
     assert '[data-platform="ios"] [data-for="mac"]' in s
-    p=Guide(); p.feed(s); assert p.sections==expected and p.steps==22,(lang,p.sections,p.steps)
+    p=Guide(); p.feed(s); assert p.sections==expected and p.steps==25 and p.modes==["page","viewport","selection"],(lang,p.sections,p.steps)
+    locale={"en":"en","zh-Hans":"zh_CN","zh-Hant":"zh_TW","ja":"ja","ko":"ko"}[lang]
+    import json, html
+    catalog=json.loads((root/"BrowserExtension/_locales"/locale/"messages.json").read_text())
+    for mode in p.modes:
+        assert html.escape(catalog["popup_"+mode]["message"]) in s
     assert f'href="{lang}.html"' in (guide/"index.html").read_text()
 assert (root/"project.yml").read_text().count("path: Website/guide")==2
 assert '"path":"Website/guide","type":"folder","buildPhase":"resources"' in (root/"scripts/prepare_capture_extensions.py").read_text()
