@@ -1,10 +1,12 @@
 import SwiftUI
+import CryptoKit
 
 struct SyncSettingsView: View {
     @EnvironmentObject private var store: LocalLibraryStore
     @EnvironmentObject private var language: LanguagePreferences
     @State private var confirmConnect = false
     @State private var showBudget = false
+    @State private var accountVerification = "sync.v2.accountChecking"
 
     private let limits: [Int64] = [536870912,1073741824,2147483648,5368709120,10737418240]
 
@@ -13,20 +15,27 @@ struct SyncSettingsView: View {
             LocalStorageSection()
             ModalSection(title: "sync.icloud") {
                 if !store.cloudAvailable {
-                    Text("sync.disconnected").foregroundStyle(.secondary)
+                    Text(verbatim: language.localized("sync.disconnected")).foregroundStyle(.secondary)
                     ModalDescription(key:"sync.v2.pending")
                 } else if store.activeCloudAccount == nil {
-                    Text("sync.disconnected").foregroundStyle(.secondary)
+                    Text(verbatim: language.localized("sync.disconnected")).foregroundStyle(.secondary)
                     ModalDescription(key:"sync.v2.localFirst")
-                    Button("sync.connect") { confirmConnect = true }
+                    Button(language.localized("sync.connect")) { confirmConnect = true }
                         .buttonStyle(.borderedProminent)
                         .disabled(store.cloudBusy)
                         .accessibilityIdentifier("clip-v2-cloud-connect")
                 } else {
-                    Label("sync.bound",systemImage:"icloud")
+                    Label { Text(verbatim: language.localized("sync.bound")) } icon: { Image(systemName:"icloud") }
+                    if let account = store.activeCloudAccount {
+                        LabeledContent {
+                            Text(verbatim: accountDisplayCode(account)).monospacedDigit().textSelection(.enabled)
+                        } label: { Text(verbatim: language.localized("sync.v2.accountCode")) }
+                        Text(verbatim: language.localized(accountVerification)).font(.caption).foregroundStyle(.secondary)
+                        ModalDescription(key:"sync.v2.accountPrivacy")
+                    }
                     ModalDescription(key:"sync.v2.localFirst")
                     HStack {
-                        Button("sync.pause") { store.pauseV2Cloud() }
+                        Button(language.localized("sync.pause")) { store.pauseV2Cloud() }
                         Button("sync.v2.refreshUsage") { Task { await store.refreshV2CloudUsage() } }
                             .buttonStyle(.borderedProminent)
                     }
@@ -67,9 +76,16 @@ struct SyncSettingsView: View {
                 CloudCleanupSection(account:account).id(account)
             }
         }
-        .confirmationDialog(Text("sync.consent.title"),isPresented:$confirmConnect,titleVisibility:.visible) {
-            Button("sync.connect") { Task { await store.connectV2Cloud() } }
-            Button("common.cancel",role:.cancel) {}
+        .task(id: store.activeCloudAccount) {
+            accountVerification = "sync.v2.accountChecking"
+            guard let account = store.activeCloudAccount else { return }
+            let result = await store.verifyV2CloudAccount(account)
+            guard !Task.isCancelled, store.activeCloudAccount == account else { return }
+            accountVerification = result
+        }
+        .confirmationDialog(Text(verbatim: language.localized("sync.consent.title")),isPresented:$confirmConnect,titleVisibility:.visible) {
+            Button(language.localized("sync.connect")) { Task { await store.connectV2Cloud() } }
+            Button(language.localized("common.cancel"),role:.cancel) {}
         } message: { Text("sync.v2.connectConsent") }
         .confirmationDialog(Text("sync.v2.changeBudget"),isPresented:$showBudget,titleVisibility:.visible) {
             ForEach(limits,id:\.self) { bytes in
@@ -78,8 +94,14 @@ struct SyncSettingsView: View {
                 }
             }
             Button("sync.v2.noLimit") { Task { await store.changeV2CloudBudget(nil) } }
-            Button("common.cancel",role:.cancel) {}
+            Button(language.localized("common.cancel"),role:.cancel) {}
         } message: { Text("sync.v2.budgetConsent") }
+    }
+
+    private func accountDisplayCode(_ account: SyncAccount) -> String {
+        // Short local comparison code, not a login identifier or Apple email.
+        SHA256.hash(data: Data(account.accountID.utf8)).prefix(5)
+            .map { String(format: "%02X", Int($0)) }.joined()
     }
 
     private func usageRow(_ key: String, bytes: Int64) -> some View {

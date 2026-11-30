@@ -4,6 +4,7 @@ import SwiftUI
 struct CloudStorageToolbarButton: View {
     @Environment(\.clipTheme) private var theme
     @EnvironmentObject private var store: LocalLibraryStore
+    @EnvironmentObject private var language: LanguagePreferences
     let action: () -> Void
     var body: some View {
         Button(action: action) {
@@ -12,11 +13,11 @@ struct CloudStorageToolbarButton: View {
                 .frame(width: 28, height: 24)
                 .foregroundStyle(theme.action)
         }
-        .accessibilityLabel(Text("sync.title"))
-        .accessibilityValue(Text(store.activeCloudAccount == nil ? "sync.local" : "sync.bound"))
+        .accessibilityLabel(Text(verbatim: language.localized("sync.title")))
+        .accessibilityValue(Text(verbatim: language.localized(store.activeCloudAccount == nil ? "sync.local" : "sync.bound")))
         .accessibilityIdentifier("clip-cloud-storage")
         #if os(macOS)
-        .help(Text("sync.title"))
+        .help(Text(verbatim: language.localized("sync.title")))
         #endif
     }
 }

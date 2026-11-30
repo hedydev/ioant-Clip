@@ -4,6 +4,7 @@ import SwiftUI
 /// action is bound to this account and exact durable operation snapshot.
 struct CloudQueueSection: View {
     @EnvironmentObject private var store: LocalLibraryStore
+    @EnvironmentObject private var language: LanguagePreferences
     let account: SyncAccount
     @State private var rows: [ClipLocalRepository.CloudQueueRow] = []
     @State private var loaded = false
@@ -29,8 +30,8 @@ struct CloudQueueSection: View {
                     VStack(alignment:.leading,spacing:4) {
                         if let title = row.title { Text(verbatim:title).lineLimit(2) }
                         else { Text("sync.v2.unknownClip") }
-                        Text(LocalizedStringKey(kind(row.kind))).font(.caption)
-                        Text(LocalizedStringKey(status(row.state))).font(.caption).foregroundStyle(.secondary)
+                        Text(verbatim: language.localized(kind(row.kind))).font(.caption)
+                        Text(verbatim: language.localized(status(row.state))).font(.caption).foregroundStyle(.secondary)
                         if !row.localExists { Text("sync.v2.localAbsent").font(.caption).foregroundStyle(.secondary) }
                         Text(verbatim:row.id.uuidString).font(.caption2).foregroundStyle(.secondary).textSelection(.enabled)
                     }
@@ -57,18 +58,18 @@ struct CloudQueueSection: View {
             if let result { ModalDescription(key:result.key) }
         }
         .task(id:store.listRevision) { await reload() }
-        .confirmationDialog(Text(LocalizedStringKey(pending?.action.title ?? "sync.v2.queue")),
+        .confirmationDialog(Text(verbatim: language.localized(pending?.action.title ?? "sync.v2.queue")),
                             isPresented:Binding(get:{ pending != nil },set:{ if !$0 { pending = nil } }),
                             titleVisibility:.visible,presenting:pending) { exact in
-            Button(LocalizedStringKey(exact.action.title)) {
+            Button(language.localized(exact.action.title)) {
                 Task {
                     pending = nil
                     result = await store.performQueueAction(account:account,expected:exact.row,action:exact.action)
                     await reload()
                 }
             }.disabled(store.cloudBusy)
-            Button("common.cancel",role:.cancel) {}
-        } message: { exact in Text(LocalizedStringKey(exact.action.message)) }
+            Button(language.localized("common.cancel"),role:.cancel) {}
+        } message: { exact in Text(verbatim: language.localized(exact.action.message)) }
     }
 
     private func reload() async {
@@ -86,7 +87,7 @@ struct CloudQueueSection: View {
     }
 
     private func actionButton(_ action: LocalLibraryStore.QueueAction,_ row: ClipLocalRepository.CloudQueueRow) -> some View {
-        Button(LocalizedStringKey(action.title)) { pending = .init(row:row,action:action) }
+        Button(language.localized(action.title)) { pending = .init(row:row,action:action) }
     }
 
     private func kind(_ value: ClipCloudIntent.Kind) -> String {

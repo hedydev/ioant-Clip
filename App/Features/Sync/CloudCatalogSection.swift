@@ -4,6 +4,7 @@ import SwiftUI
 /// Selection is scoped to the exact displayed remote version and account.
 struct CloudCatalogSection: View {
     @EnvironmentObject private var store: LocalLibraryStore
+    @EnvironmentObject private var language: LanguagePreferences
     let account: SyncAccount
     @State private var page: ClipCloudImportWorker.RemotePage?
     @State private var selected = Set<UUID>()
@@ -39,7 +40,7 @@ struct CloudCatalogSection: View {
                 .accessibilityIdentifier("clip-v2-cloud-catalog")
             if let page {
                 if page.rows.isEmpty {
-                    Text("library.noClips").foregroundStyle(.secondary)
+                    Text(verbatim: language.localized("library.noClips")).foregroundStyle(.secondary)
                 }
                 ForEach(page.rows,id:\.id) { row in
                     rowView(row)
@@ -77,13 +78,13 @@ struct CloudCatalogSection: View {
             if savedCopy { ModalDescription(key:"sync.v2.copySaved") }
             if withdrawn { ModalDescription(key:"sync.v2.withdrawDone") }
         }
-        .confirmationDialog(Text(LocalizedStringKey(pending?.title ?? "sync.v2.catalog")),
+        .confirmationDialog(Text(verbatim: language.localized(pending?.title ?? "sync.v2.catalog")),
                             isPresented:Binding(get:{ pending != nil },set:{ if !$0 { pending = nil } }),
                             titleVisibility:.visible,presenting:pending) { action in
-            Button(LocalizedStringKey(action.title)) { Task { await perform(action) } }
+            Button(language.localized(action.title)) { Task { await perform(action) } }
                 .disabled(store.cloudBusy)
-            Button("common.cancel",role:.cancel) {}
-        } message: { action in Text(LocalizedStringKey(action.message)) }
+            Button(language.localized("common.cancel"),role:.cancel) {}
+        } message: { action in Text(verbatim: language.localized(action.message)) }
     }
 
     private func selection(_ row: ClipCloudImportWorker.RemoteRow) -> ClipCloudImportWorker.Selection {
@@ -121,7 +122,7 @@ struct CloudCatalogSection: View {
             VStack(alignment:.leading,spacing:4) {
                 if let title = row.title { Text(verbatim:title).lineLimit(2) }
                 else { Text("sync.v2.remoteRemoved") }
-                Text(LocalizedStringKey(status(row))).font(.caption).foregroundStyle(.secondary)
+                Text(verbatim: language.localized(status(row))).font(.caption).foregroundStyle(.secondary)
                 if let date = row.createdAt { Text(date,format:.dateTime.year().month().day()).font(.caption2).foregroundStyle(.secondary) }
             }
             Spacer(minLength:0)
@@ -172,6 +173,7 @@ struct CloudCatalogSection: View {
 
 struct CloudCleanupSection: View {
     @EnvironmentObject private var store: LocalLibraryStore
+    @EnvironmentObject private var language: LanguagePreferences
     let account: SyncAccount
     @State private var preview: ClipCloudCleanupPreview?
     @State private var confirm = false
@@ -207,7 +209,7 @@ struct CloudCleanupSection: View {
                     completed = await store.confirmV2CloudCleanup(exact)
                 }
             }.disabled(store.cloudBusy)
-            Button("common.cancel",role:.cancel) {}
+            Button(language.localized("common.cancel"),role:.cancel) {}
         } message: { _ in Text("sync.v2.cloudCleanupConsent") }
     }
 }

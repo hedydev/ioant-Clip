@@ -93,37 +93,6 @@ struct LibraryView: View {
                 }
                 #endif
         }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            if let summary = store.cloudBatchSummary {
-                HStack {
-                    VStack(alignment:.leading,spacing:4) {
-                        Text("sync.v2.batchCompleted \(summary.completed)")
-                        Text("sync.v2.batchSkipped \(summary.skipped)")
-                        Text("sync.v2.batchUnconfirmed \(summary.unconfirmed)")
-                        Text("sync.v2.batchNotProcessed \(summary.notProcessed)")
-                    }.font(.caption)
-                    Spacer()
-                    Button { store.clearCloudBatchSummary() } label: { Image(systemName:"xmark.circle") }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(Text("common.ok"))
-                }.padding(LayoutMetrics.small)
-            }
-            if let issue = store.cloudIssue { Text(LocalizedStringKey(issue)).font(.callout).foregroundStyle(.secondary).padding(LayoutMetrics.small) }
-            if let issue = store.captureInboxIssue {
-                HStack(alignment: .top, spacing: LayoutMetrics.small) {
-                    Image(systemName: "exclamationmark.triangle")
-                    Text(verbatim: language.localized(issue))
-                        .font(.callout)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
-                }
-                .foregroundStyle(.secondary)
-                .padding(LayoutMetrics.medium)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.regularMaterial)
-                .accessibilityIdentifier("clip-inbox-warning")
-            }
-        }
         .background { GeometryReader { geometry in
             Color.clear.preference(key: SheetParentSizeKey.self, value: geometry.size)
         } }
@@ -216,8 +185,36 @@ struct LibraryView: View {
             if case .delete = action { Text("sync.v2.localDeleteConsent") }
             if case .cloud(let exact) = action { Text(LocalizedStringKey(exact.restores ? "sync.v2.restoreConsent" : "sync.v2.clipActionConsent")) }
         }
-        .alert("ioant-Clip", isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) { Button("common.ok") { store.error = nil } } message: { if let issue = store.error { Text(LocalizedStringKey(issue.key)); if let detail = issue.detail { Text(verbatim: detail) } } }
+        .alert(Text(verbatim: store.error == nil ? language.localized("sync.v2.resultTitle") : "ioant-Clip"),
+               isPresented: Binding(get: { store.error != nil || store.cloudBatchSummary != nil },
+                                    set: { if !$0 { dismissResult() } })) {
+            Button { dismissResult() } label: { Text(verbatim: language.localized("common.ok")) }
+        } message: {
+            if let issue = store.error {
+                Text(verbatim: [language.localized(issue.key), issue.detail].compactMap { $0 }.joined(separator: "\n"))
+            } else if let summary = store.cloudBatchSummary {
+                Text(verbatim: cloudSummaryText(summary))
+            }
+        }
     }
+    private func dismissResult() {
+        if store.error != nil { store.error = nil }
+        else { store.clearCloudBatchSummary() }
+    }
+
+    private func cloudSummaryText(_ summary: LocalLibraryStore.CloudBatchSummary) -> String {
+        let counts = [("sync.v2.batchCompleted %lld", summary.completed),
+                      ("sync.v2.batchSkipped %lld", summary.skipped),
+                      ("sync.v2.batchUnconfirmed %lld", summary.unconfirmed),
+                      ("sync.v2.batchNotProcessed %lld", summary.notProcessed)]
+        let visible = counts.filter { $0.1 > 0 }
+        var lines = (visible.isEmpty ? Array(counts.prefix(1)) : visible).map {
+            String(format: language.localized($0.0), Int64($0.1))
+        }
+        if let issue = store.cloudIssue { lines.append(language.localized(issue)) }
+        return lines.joined(separator: "\n")
+    }
+
     private func delete(_ ids: Set<UUID>) async {
         guard await store.deleteClips(ids) else { return }
         if let selected, ids.contains(selected) {

@@ -124,6 +124,23 @@ struct LibrarySidebar: View {
             ExtensionStatusEntry(showingDetails: $extensionDetails)
             Divider()
             #endif
+            if let issue = store.captureInboxIssue {
+                Label { Text(verbatim: language.localized(issue)) }
+                      icon: { Image(systemName: "exclamationmark.triangle") }
+                    .font(.caption).foregroundStyle(.secondary)
+                    .padding(LayoutMetrics.small)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("clip-inbox-warning")
+            }
+            if let issue = store.cloudIssue, store.cloudBatchSummary == nil {
+                Button { storageSettings = true } label: {
+                    Label { Text(verbatim: language.localized(issue)) }
+                          icon: { Image(systemName: "exclamationmark.icloud") }
+                        .font(.caption).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .buttonStyle(.plain).padding(LayoutMetrics.small)
+            }
             LibraryFilters(store: store, selection: tagFilter, visibleTags: visibleTags, compact: compact,
                            select: applyFilter, edit: editVisibleTags)
             Divider()

@@ -31,7 +31,7 @@ struct LocalStorageSection: View {
         }
         .confirmationDialog(Text("sync.v2.cleanup"),isPresented:$confirmCleanup,titleVisibility:.visible) {
             Button("sync.v2.cleanup",role:.destructive) { store.setCleanupScheduled(true) }
-            Button("common.cancel",role:.cancel) {}
+            Button(language.localized("common.cancel"),role:.cancel) {}
         } message: {
             Text("sync.v2.cleanupDescription")
         }

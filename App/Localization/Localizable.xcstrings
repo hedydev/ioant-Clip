@@ -7841,6 +7841,216 @@
         }
       }
     },
+    "sync.v2.accountChecking": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking current iCloud account…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在核对当前 iCloud 账户…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在核對目前 iCloud 帳號…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現在の iCloud アカウントを確認中…"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "현재 iCloud 계정 확인 중…"
+          }
+        }
+      }
+    },
+    "sync.v2.accountCode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linked account code"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关联账户识别码"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "關聯帳號識別碼"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "連携アカウント識別コード"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "연결 계정 식별 코드"
+          }
+        }
+      }
+    },
+    "sync.v2.accountMismatch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current iCloud account differs from the linked account. Check system settings before syncing."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前 iCloud 账户与关联账户不同。同步前请检查系统设置。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目前 iCloud 帳號與關聯帳號不同。同步前請檢查系統設定。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現在の iCloud アカウントが連携先と異なります。同期前にシステム設定を確認してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "현재 iCloud 계정이 연결 계정과 다릅니다. 동기화 전 시스템 설정을 확인하세요."
+          }
+        }
+      }
+    },
+    "sync.v2.accountPrivacy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple does not provide the account email to Clip. Check Apple Account in system settings. This comparison code is not your Apple Account or password."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple 不向 Clip 提供账户邮箱。请在系统设置的 Apple 账户中查看；此识别码仅用于核对，不是 Apple 账户或密码。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple 不向 Clip 提供帳號電子郵件。請在系統設定的 Apple 帳號中查看；此識別碼僅供核對，並非 Apple 帳號或密碼。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple は Clip にメールアドレスを提供しません。システム設定の Apple Account を確認してください。このコードは照合用で、アカウント名やパスワードではありません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple은 Clip에 계정 이메일을 제공하지 않습니다. 시스템 설정의 Apple 계정을 확인하세요. 이 코드는 비교용이며 계정이나 비밀번호가 아닙니다."
+          }
+        }
+      }
+    },
+    "sync.v2.accountUnverified": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current iCloud account could not be verified."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂时无法核对当前 iCloud 账户。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暫時無法核對目前 iCloud 帳號。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現在の iCloud アカウントを確認できません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "현재 iCloud 계정을 확인할 수 없습니다."
+          }
+        }
+      }
+    },
+    "sync.v2.accountVerified": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current iCloud account matches the linked account."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前 iCloud 账户与关联账户一致。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目前 iCloud 帳號與關聯帳號一致。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現在の iCloud アカウントは連携先と一致しています。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "현재 iCloud 계정이 연결된 계정과 일치합니다."
+          }
+        }
+      }
+    },
     "sync.v2.batchCompleted %lld": {
       "localizations": {
         "en": {
@@ -10156,6 +10366,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "선택 항목에는 이전에 제거된 클라우드 사본이 포함됩니다. 확인한 버전이 일치할 때만 복원합니다."
+          }
+        }
+      }
+    },
+    "sync.v2.resultTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sync result"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同步结果"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同步結果"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同期結果"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "동기화 결과"
           }
         }
       }

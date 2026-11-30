@@ -40,6 +40,16 @@ import OSLog
         return created
     }
 
+    /// Read-only identity check, invoked when the storage page opens.
+    /// Never changes enrollment or accesses the cloud catalog.
+    func verifyV2CloudAccount(_ expected: SyncAccount) async -> String {
+        guard cloudAvailable, activeCloudAccount == expected else { return "sync.v2.accountUnverified" }
+        do {
+            let current = try await v2Transport().identity()
+            return current == expected ? "sync.v2.accountVerified" : "sync.v2.accountMismatch"
+        } catch { return "sync.v2.accountUnverified" }
+    }
+
     /// Called only after explicit consent; does not enumerate or upload clips.
     func connectV2Cloud() async {
         guard cloudAvailable, !cloudBusy, let repository else { return }
