@@ -1,5 +1,4 @@
 if (typeof document !== 'undefined') {
-  localizePopup(document);
   const status = document.querySelector('#status');
   const buttons = Array.from(document.querySelectorAll('button'));
   const viewportButton = document.querySelector('#viewport');
@@ -8,7 +7,8 @@ if (typeof document !== 'undefined') {
   function connectionStatus(key, state = '') {
     connection.dataset.i18n = key;
     connection.dataset.state = state;
-    connection.textContent = message(key);
+    const text = message(key);
+    if (text !== key) connection.textContent = text;
   }
   function applyConnection(reply) {
     if (!reply?.ok || reply.state !== 'reachable') return connectionStatus('status_bridge_unavailable', 'error');
@@ -16,30 +16,13 @@ if (typeof document !== 'undefined') {
     if (reply.appState === 'missing' || reply.appState === 'invalid') return connectionStatus('status_app_target_missing', 'error');
     connectionStatus('status_bridge_reachable');
   }
-  connectionStatus('status_bridge_checking');
   function showStatus(text, state = '') { status.textContent = text; status.dataset.state = state; }
   function updateCapabilities() {
-    const canScreenshot = typeof chrome.tabs.captureVisibleTab === 'function';
+    const canScreenshot = typeof chrome.tabs?.captureVisibleTab === 'function';
     buttons.forEach(button => button.disabled = busy);
     viewportButton.disabled = busy || !canScreenshot;
     viewportButton.title = canScreenshot ? '' : message('error_viewport_unavailable');
   }
-  updateCapabilities();
-  // First render and register click handlers before contacting the native host.
-  // A slow or unavailable host must not block a capture action.
-  requestAnimationFrame(() => setTimeout(() => {
-    try {
-      const timeout = setTimeout(() => connectionStatus('status_bridge_unavailable', 'error'), 1500);
-      Promise.resolve(chrome.runtime.sendNativeMessage('com.ioant.clip.capture', {version:1, action:'ping'}))
-        .then(async reply => {
-          clearTimeout(timeout);
-          applyConnection(reply);
-          if (reply?.ok && reply.language) await applyAppLanguage(reply.language, document);
-        })
-        .catch(() => { clearTimeout(timeout); connectionStatus('status_bridge_unavailable', 'error'); })
-        .then(updateCapabilities);
-    } catch { connectionStatus('status_bridge_unavailable', 'error'); }
-  }, 0));
   const scripts = new Map();
   function loadEngine(mode) {
     const source = mode === 'viewport' ? '../CaptureEngine/viewport.js' : '../CaptureEngine/injected.js';
@@ -104,4 +87,23 @@ if (typeof document !== 'undefined') {
   document.querySelector('#viewport').addEventListener('click', () => save('viewport'));
   document.querySelector('#page').addEventListener('click', () => save('page'));
   document.querySelector('#selection').addEventListener('click', () => save('selection'));
+  // Bind actions before any optional locale or native bridge initialization.
+  try { localizePopup(document); } catch {}
+  connectionStatus('status_bridge_checking');
+  updateCapabilities();
+  // First render and register click handlers before contacting the native host.
+  // A slow or unavailable host must not block a capture action.
+  requestAnimationFrame(() => setTimeout(() => {
+    try {
+      const timeout = setTimeout(() => connectionStatus('status_bridge_unavailable', 'error'), 1500);
+      Promise.resolve(chrome.runtime.sendNativeMessage('com.ioant.clip.capture', {version:1, action:'ping'}))
+        .then(async reply => {
+          clearTimeout(timeout);
+          applyConnection(reply);
+          if (reply?.ok && reply.language) await applyAppLanguage(reply.language, document);
+        })
+        .catch(() => { clearTimeout(timeout); connectionStatus('status_bridge_unavailable', 'error'); })
+        .then(updateCapabilities);
+    } catch { connectionStatus('status_bridge_unavailable', 'error'); }
+  }, 0));
 }

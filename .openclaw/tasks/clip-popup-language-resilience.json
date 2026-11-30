@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "title": "Verify popup remains functional across language changes and bridge failures",
+  "steps": [
+    {
+      "name": "popup_contract",
+      "runtime": "bash",
+      "script": "scripts/test_extension_popup.sh",
+      "timeoutSeconds": 90
+    },
+    {
+      "name": "native_host_language",
+      "runtime": "python",
+      "script": "scripts/test_native_host.py",
+      "timeoutSeconds": 60
+    }
+  ],
+  "artifacts": []
+}

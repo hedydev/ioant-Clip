@@ -21,5 +21,25 @@ vm.runInContext(fs.readFileSync(path.join(base,'Popup/localization.js'),'utf8'),
    assert.equal(ctx.localizedError(new Error('error_native')),catalog.error_native.message);
    assert.equal(ctx.localizedError(new Error('Raw English OS diagnostic')),catalog.error_capture.message);
  }
- console.log('Popup explicit app language and localized error fallback passed for five locales');
+ const previous=elements[0].textContent;
+ for (const bad of ['../en','constructor',null,{},'fr']) assert.equal(await ctx.applyAppLanguage(bad,document),false);
+ assert.equal(elements[0].textContent,previous);
+ ctx.fetch=async()=>{throw Error('resource unavailable')};
+ assert.equal(await ctx.applyAppLanguage('en',document),false);
+ assert.equal(elements[0].textContent,previous);
+ ctx.fetch=async()=>({ok:true,json:async()=>({popup_description:{message:'partial'}})});
+ assert.equal(await ctx.applyAppLanguage('en',document),false);
+ assert.equal(elements[0].textContent,previous);
+ let resolveOld;
+ ctx.fetch=p=>p.includes('/en/')?new Promise(resolve=>{resolveOld=resolve}):Promise.resolve({ok:true,json:async()=>JSON.parse(fs.readFileSync(path.join(base,p)))});
+ const old=ctx.applyAppLanguage('en',document);
+ assert.equal(await ctx.applyAppLanguage('ja',document),true);
+ resolveOld({ok:true,json:async()=>en});
+ assert.equal(await old,false);
+ assert.equal(document.documentElement.lang,'ja');
+ ctx.chrome.i18n.getMessage=()=>{throw Error('context invalidated')};
+ ctx.chrome.i18n.getUILanguage=()=>{throw Error('context invalidated')};
+ ctx.localizePopup(document);
+ assert.equal(document.documentElement.lang,'ja');
+ console.log('PASS: five locales, missing/malformed catalogs, stale reply and invalidated i18n fallback');
 })().catch(err=>{console.error(err);process.exitCode=1;});

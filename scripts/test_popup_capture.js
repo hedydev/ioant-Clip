@@ -42,13 +42,13 @@ const context = vm.createContext({
     }}
   },
   capture(){},viewportCapture(meta,image){assert.equal(meta.sourceURL,tab.url);assert.ok(image.startsWith('data:image/png'));return screenshot;},
-  localizePopup(){},message:key=>key,localizedError:error=>error.message,
+  localizePopup(){throw Error('simulated locale initialization failure');},message:key=>key==='status_bridge_checking'?'status_bridge_checking fixture':key==='status_bridge_unavailable'?'status_bridge_unavailable fixture':key,localizedError:error=>error.message,
   requestAnimationFrame: cb => { afterFrame = cb; },
   setTimeout: cb => { deferred = cb; return 1; }, clearTimeout:()=>{}
 });
 vm.runInContext(fs.readFileSync(path.join(base,'Popup/popup.js'),'utf8'),context);
 async function check(){
-  assert.equal(connection.textContent,'status_bridge_checking');
+  assert.equal(connection.textContent,'status_bridge_checking fixture');
   assert.equal(pingCount,0);
   assert.deepEqual(engineLoads,[]);
   assert.ok(Object.values(buttons).every(button=>!button.disabled));
@@ -87,7 +87,7 @@ async function check(){
   assert.equal(status.dataset.state,'error');
   assert.equal(sent,4);
   deferred();
-  assert.equal(connection.textContent,'status_bridge_unavailable');
+  assert.equal(connection.textContent,'status_bridge_unavailable fixture');
   assert.ok(Object.values(buttons).every(button=>!button.disabled));
   assert.deepEqual(engineLoads,['../CaptureEngine/injected.js','../CaptureEngine/viewport.js']);
   console.log('PASS: deferred bridge ping, lazy engines; all three modes queue directly; errors, partial capture and duplicate-click guard verified');

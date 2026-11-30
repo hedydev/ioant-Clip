@@ -72,6 +72,22 @@ class NativeHostTests(unittest.TestCase):
         info.write_bytes(plistlib.dumps({"CFBundleIdentifier":"com.example.other","CFBundleExecutable":"Clip"}))
         self.assertEqual(self.run_message(ping)["appState"], "invalid")
         self.assertFalse(self.inbox.exists())
+    def test_ping_language_changes_and_bad_file_do_not_launch(self):
+        ping = {"version":1,"action":"ping"}
+        language = self.contact.with_name("interface-language.json")
+        def fail_launch(path):
+            self.fail("language ping launched application")
+        for code in ("zh-Hans", "en", "ja", "zh-Hant", "ko"):
+            language.write_text(json.dumps({"version":1,"language":code}))
+            result = self.run_message(ping, launch=fail_launch)
+            self.assertTrue(result["ok"])
+            self.assertEqual(result["language"], code)
+        for raw in ("", "{", "[]", '{"version":1,"language":"invalid"}'):
+            language.write_text(raw)
+            result = self.run_message(ping, launch=fail_launch)
+            self.assertTrue(result["ok"])
+            self.assertNotIn("language",result)
+        self.assertFalse(self.inbox.exists())
     def test_viewport_capture(self):
         self.capture["mode"] = "viewport"
         self.capture["html"] = '<img src="data:image/png;base64,AA==">'
