@@ -103,21 +103,7 @@ public enum ClipCloudPlanner {
 
     public static func plan(manifest: ClipCloudManifest, expectedAccount: SyncAccount,
                             intent: Intent) throws -> Plan {
-        guard manifest.account == expectedAccount else { throw ClipCloudPlanningError.wrongAccount }
-        guard manifest.policy.budgetBytes.map({ $0 >= 0 }) ?? true else { throw ClipCloudPlanningError.invalidBudget }
-        for (hash, asset) in manifest.inventory {
-            try validate(asset)
-            guard hash == asset.sha256 else { throw ClipCloudPlanningError.invalidManifest }
-        }
-        for (id, entry) in manifest.entries {
-            guard id == entry.id else { throw ClipCloudPlanningError.invalidManifest }
-            if entry.disposition == .synchronized {
-                guard let payload = entry.payload, payload.id == id, !payload.parts.isEmpty else { throw ClipCloudPlanningError.invalidManifest }
-                for asset in payload.assets {
-                    guard manifest.inventory[asset.sha256] == asset else { throw ClipCloudPlanningError.invalidManifest }
-                }
-            } else if entry.payload != nil { throw ClipCloudPlanningError.invalidManifest }
-        }
+        try validateManifest(manifest,expectedAccount:expectedAccount)
 
         let next: ClipCloudEntry
         let expectedVersion: UUID?
@@ -175,6 +161,25 @@ public enum ClipCloudPlanner {
                     uploads:uploads,currentAssetBytes:currentAssetBytes,projectedAssetBytes:projectedAssetBytes,
                     currentMetadataBytes:currentMetadataBytes,projectedMetadataBytes:projectedMetadataBytes,
                     retainedUnusedAssets:Set(inventory.values).subtracting(live))
+    }
+
+    static func validateManifest(_ manifest: ClipCloudManifest, expectedAccount: SyncAccount) throws {
+        guard manifest.account == expectedAccount else { throw ClipCloudPlanningError.wrongAccount }
+        guard manifest.policy.budgetBytes.map({ $0 >= 0 }) ?? true else { throw ClipCloudPlanningError.invalidBudget }
+        for (hash, asset) in manifest.inventory {
+            try validate(asset)
+            guard hash == asset.sha256 else { throw ClipCloudPlanningError.invalidManifest }
+        }
+        for (id, entry) in manifest.entries {
+            guard id == entry.id else { throw ClipCloudPlanningError.invalidManifest }
+            if entry.disposition == .synchronized {
+                guard let payload = entry.payload, payload.id == id, !payload.parts.isEmpty else { throw ClipCloudPlanningError.invalidManifest }
+                for asset in payload.assets {
+                    guard manifest.inventory[asset.sha256] == asset else { throw ClipCloudPlanningError.invalidManifest }
+                }
+            } else if entry.payload != nil { throw ClipCloudPlanningError.invalidManifest }
+        }
+
     }
 
     private static func validate(_ asset: ClipAssetReference) throws {

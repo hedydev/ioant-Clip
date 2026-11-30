@@ -49,6 +49,39 @@ public struct ClipAssetStore: Sendable {
         }
     }
 
+    /// Verify a provider-owned temporary file against its advertised identity
+    /// before publishing anything in the local content-addressed store.
+    /// Do not register a local reference until the caller's transaction commits.
+    func putVerifiedFile(_ source: URL, expected: ClipAssetReference) throws {
+        _ = try location(expected)
+        try Self.verifyExternalFile(source,expected:expected)
+        let result = try stage { destination in
+            let input = try FileHandle(forReadingFrom:source)
+            defer { try? input.close() }
+            let output = try FileHandle(forWritingTo:destination)
+            defer { try? output.close() }
+            let actual = try Self.hash(input:input,maxBytes:expected.byteCount) {
+                try output.write(contentsOf:$0)
+            }
+            guard actual == expected else { throw Failure.corruptAsset }
+            try output.synchronize()
+            return actual
+        }
+        guard result == expected else { throw Failure.corruptAsset }
+    }
+
+    static func verifyExternalFile(_ source: URL, expected: ClipAssetReference) throws {
+        guard source.isFileURL, expected.byteCount >= 0 else { throw Failure.invalidSource }
+        let info = try source.resourceValues(forKeys:[.isRegularFileKey,.isSymbolicLinkKey,.fileSizeKey])
+        guard info.isRegularFile == true, info.isSymbolicLink != true,
+              let size = info.fileSize, Int64(size) == expected.byteCount else { throw Failure.corruptAsset }
+        let input = try FileHandle(forReadingFrom:source)
+        defer { try? input.close() }
+        guard try hash(input:input,maxBytes:expected.byteCount,consume:{ _ in }) == expected else {
+            throw Failure.corruptAsset
+        }
+    }
+
     /// Verified resolution; callers never supply a path component directly.
     public func file(for reference: ClipAssetReference) throws -> URL {
         let url = try location(reference)
