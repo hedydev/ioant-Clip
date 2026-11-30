@@ -21,10 +21,12 @@ public struct NoteLink: Identifiable, Sendable {
     static func extract(from parts: [NotePart]) -> [Self] {
         var links: [Self] = []
         for part in parts {
+            guard !Task.isCancelled else { return [] }
             let html = part.html ?? ""
             let document = html as NSString
             var destinations = Set<URL>()
-            anchors.enumerateMatches(in: html, range: NSRange(location: 0, length: document.length)) { match, _, _ in
+            anchors.enumerateMatches(in: html, options: [.reportProgress], range: NSRange(location: 0, length: document.length)) { match, _, stop in
+                guard !Task.isCancelled else { stop.pointee = true; return }
                 guard let match, match.range(at: 2).location != NSNotFound else { return }
                 let values = NoteMedia.parseAttributes(document.substring(with: match.range(at: 2)))
                 guard let href = values["data-source-href"] ?? values["href"],
@@ -36,15 +38,17 @@ public struct NoteLink: Identifiable, Sendable {
                 links.append(Self(url: url, title: label.isEmpty ? fallback : label, media: media))
                 destinations.insert(url)
             }
+            guard !Task.isCancelled else { return [] }
             let text = part.text as NSString
-            plainURLs.enumerateMatches(in: part.text, range: NSRange(location: 0, length: text.length)) { match, _, _ in
+            plainURLs.enumerateMatches(in: part.text, options: [.reportProgress], range: NSRange(location: 0, length: text.length)) { match, _, stop in
+                guard !Task.isCancelled else { stop.pointee = true; return }
                 guard let match else { return }
                 let raw = text.substring(with: match.range).trimmingCharacters(in: CharacterSet(charactersIn: ".,;!?)]}。，；！？）】"))
                 guard let url = Self.destination(raw, base: nil), destinations.insert(url).inserted else { return }
                 links.append(Self(url: url, title: "", media: []))
             }
         }
-        return links
+        return Task.isCancelled ? [] : links
     }
 
     private static func destination(_ value: String, base: String?) -> URL? {

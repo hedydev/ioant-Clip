@@ -155,19 +155,32 @@ private struct ClipReaderContent: View {
             }
             guard !Task.isCancelled, cache[request.mode] == nil else { return }
             let mode = request.mode
-            let content = await Task.detached(priority: .userInitiated) {
+            let worker = Task.detached(priority: .userInitiated) { () -> Prepared? in
+                guard !Task.isCancelled else { return nil }
+                let result: Prepared
                 switch mode {
                 case .original:
-                    let documents = note.parts.map { Note.document(for: $0) }
-                    return Prepared.blocks(documents, retainWhenInactive: documents.count == 1 &&
-                                           (documents.first?.utf8.count ?? 0) <= 16 * 1024 * 1024)
-                case .media: return Prepared.media(ClipMediaSection.group(note.media))
-                case .links: return Prepared.links(note.links)
-                case .plain:
-                    return Self.preparePlainText(for: note)
+                    var documents: [String] = []
+                    for part in note.parts {
+                        guard !Task.isCancelled else { return nil }
+                        documents.append(Note.document(for:part))
+                    }
+                    result = .blocks(documents,retainWhenInactive:documents.count == 1 &&
+                                     (documents.first?.utf8.count ?? 0) <= 16 * 1024 * 1024)
+                case .media: result = .media(ClipMediaSection.group(note.media))
+                case .links: result = .links(note.links)
+                case .plain: result = Self.preparePlainText(for:note)
                 }
-            }.value
-            guard !Task.isCancelled, preparedParts == request.parts else { return }
+                return Task.isCancelled ? nil : result
+            }
+            // A detached task does not inherit cancellation from SwiftUI.
+            // Stop superseded work and never cache a partial result.
+            let content = await withTaskCancellationHandler {
+                await worker.value
+            } onCancel: {
+                worker.cancel()
+            }
+            guard !Task.isCancelled, preparedParts == request.parts, let content else { return }
             cache[mode] = content
         }
     }

@@ -46,7 +46,8 @@ extension Note {
         var cursor = 0
         var result = ""
         result.reserveCapacity(html.utf8.count)
-        archivedAnchors.enumerateMatches(in: html, range: range) { match, _, _ in
+        archivedAnchors.enumerateMatches(in: html, options: [.reportProgress], range: range) { match, _, stop in
+            guard !Task.isCancelled else { stop.pointee = true; return }
             guard let match, match.range(at: 2).location != NSNotFound else { return }
             let raw = source.substring(with: match.range(at: 2))
             let attrs = NoteMedia.parseAttributes(raw)
@@ -60,7 +61,8 @@ extension Note {
             result.append(">")
             cursor = NSMaxRange(match.range)
         }
-        if cursor == 0 { return html }
+        // Cancelled preparation must not return partially rewritten markup.
+        if Task.isCancelled || cursor == 0 { return html }
         result.append(source.substring(from: cursor))
         return result
     }

@@ -65,6 +65,7 @@ public struct NoteMedia: Equatable, Sendable {
         var items: [Self] = []
         var seen: Set<String> = []
         for part in parts {
+            guard !Task.isCancelled else { return [] }
             guard items.count < 256 else { break }
             if let reference = part.mediaFile, reference.byteCount > 0,
                seen.insert("file:" + reference.id.uuidString).inserted {
@@ -73,7 +74,8 @@ public struct NoteMedia: Equatable, Sendable {
             guard items.count < 256 else { break }
             let html = part.renderedHTML
             let document = html as NSString
-            tags.enumerateMatches(in: html, range: NSRange(location: 0, length: document.length)) { match, _, stop in
+            tags.enumerateMatches(in: html, options: [.reportProgress], range: NSRange(location: 0, length: document.length)) { match, _, stop in
+                guard !Task.isCancelled else { stop.pointee = true; return }
                 guard items.count < 256 else { stop.pointee = true; return }
                 guard let match, match.range(at: 2).location != NSNotFound else { return }
                 let tag = document.substring(with: match.range(at: 2)).lowercased()
@@ -114,7 +116,7 @@ public struct NoteMedia: Equatable, Sendable {
                 items.append(Self(kind: kind, title: title, embedded: embedded, poster: poster, source: source))
             }
         }
-        return items
+        return Task.isCancelled ? [] : items
     }
 
     // Recover source metadata from old snapshots without executing SVG or
