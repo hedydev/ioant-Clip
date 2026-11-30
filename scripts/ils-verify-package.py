@@ -37,7 +37,14 @@ def signature(path, team, expected_identity="", simulator=False):
         return {}
     run("/usr/bin/codesign", "--verify", "--deep", "--strict", str(path))
     _, stderr = run("/usr/bin/codesign", "-dv", "--verbose=4", str(path))
-    details = dict(row.split("=", 1) for row in stderr.decode("utf-8", "replace").splitlines() if "=" in row)
+    # codesign prints several Authority= lines (leaf, intermediate, root).
+    # Preserve the first/leaf authority instead of overwriting with Apple Root.
+    details = {}
+    for row in stderr.decode("utf-8", "replace").splitlines():
+        if "=" not in row:
+            continue
+        key, value = row.split("=", 1)
+        details.setdefault(key, value)
     require(details.get("TeamIdentifier") == team, "Code-signing TeamIdentifier mismatch")
     if expected_identity:
         require(details.get("Authority") == expected_identity, "App is not signed by selected Apple Development identity")
