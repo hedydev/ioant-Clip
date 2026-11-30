@@ -3,7 +3,7 @@ import CloudKit
 
 /// Native private-zone record primitives for the V2 coordinator. Not
 /// instantiated by the daily app. All writes use change-tag CAS; no record
-/// deletion, automatic enrollment or V1 access. CloudKit has no application
+/// implicit deletion, automatic enrollment or V1 access. CloudKit has no application
 /// server validator: the future coordinator must enforce protocol transitions.
 struct CloudKitV2RecordStore {
     enum Failure: Error { case accountUnavailable, accountChanged, invalidRecord, existingZoneWithoutControl }
@@ -159,6 +159,30 @@ struct CloudKitV2RecordStore {
         }
         prior.record["payload"] = encoded as CKRecordValue
         try await saveAtomic(records,account:account)
+    }
+
+    /// Explicit bounded cleanup only: recompute the confirmed selection from
+    /// the fetched control, then atomically remove those asset records and
+    /// publish the reduced inventory under the same control change tag.
+    /// Never delete from a stale preview or while a transaction is reserved.
+    func cleanup(_ prior: ControlSnapshot, confirmed: ClipCloudCleanupPreview,
+                 account: SyncAccount) async throws {
+        let next = try ClipCloudMaintenance.remove(prior.value,confirmed:confirmed,account:account)
+        guard prior.record.recordID == controlID, prior.record.recordType == Self.controlType,
+              prior.record.recordChangeTag != nil else { throw Failure.invalidRecord }
+        let ids = try confirmed.assets.map { try assetID($0) }
+        prior.record["payload"] = try ClipCloudV2Wire.encode(next) as CKRecordValue
+        try await require(account)
+        let result = try await database.modifyRecords(saving:[prior.record],deleting:ids,
+                                                       savePolicy:.ifServerRecordUnchanged,atomically:true)
+        guard let saved = result.saveResults[controlID] else { throw Failure.invalidRecord }
+        let actual = try saved.get()
+        guard actual.recordID == controlID, actual.recordType == Self.controlType else { throw Failure.invalidRecord }
+        for id in ids {
+            guard let deleted = result.deleteResults[id] else { throw Failure.invalidRecord }
+            _ = try deleted.get()
+        }
+        try await require(account)
     }
 
     /// CKAsset temporary URL is consumed while its record remains alive.

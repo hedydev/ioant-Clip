@@ -1,0 +1,48 @@
+{
+  "schema_version": 2,
+  "event_id": "68276e85-f0e1-4bbd-af7d-16bbdb00a9e1",
+  "task_id": "2dc63a52-fbd4-4c77-950a-b85fcae78456",
+  "event_type": "task_created",
+  "occurred_at": "2026-11-30T05:52:00Z",
+  "actor": {
+    "actor_type": "ai",
+    "ai_name": "ChatGPT",
+    "ai_session_id": "2795857c-adf2-489f-a229-3aa6b44af88a"
+  },
+  "ledger_branch": "main",
+  "development_branch": "main",
+  "observed_commit": "c8815bbc5f3d3909b3e17b28e13f0141c21cba6b",
+  "message": "S4d1 explicit quota and bounded cleanup candidate.",
+  "changes": {
+    "display_id": {
+      "to": "CLIP-016"
+    },
+    "task_type": {
+      "to": "feature"
+    },
+    "module": {
+      "to": "Storage V2 / iCloud"
+    },
+    "status": {
+      "to": "awaiting_automated_validation"
+    },
+    "priority": {
+      "to": "P1"
+    },
+    "current_ai_session_id": {
+      "to": "2795857c-adf2-489f-a229-3aa6b44af88a"
+    },
+    "verification_methods": {
+      "to": [
+        "unit",
+        "mac",
+        "simulator"
+      ]
+    },
+    "next_action": {
+      "to": "Validate candidate after S4c3c pass; signed isolated cloud test required before daily activation"
+    }
+  },
+  "evidence": [],
+  "supersedes_event_id": null
+}

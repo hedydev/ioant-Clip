@@ -5,7 +5,7 @@ import Foundation
 /// fetched control change tag and, for terminal outcomes, the operation tag.
 /// Ambiguous errors propagate; callers reconcile by operation ID, never
 /// generate a replacement token automatically.
-actor CloudKitV2TransactionTransport: ClipCloudTransactionTransport, ClipCloudDownloadTransport {
+actor CloudKitV2TransactionTransport: ClipCloudTransactionTransport, ClipCloudDownloadTransport, ClipCloudMaintenanceTransport {
     private let store: CloudKitV2RecordStore
 
     init(containerIdentifier: String, environment: String) {
@@ -25,6 +25,26 @@ actor CloudKitV2TransactionTransport: ClipCloudTransactionTransport, ClipCloudDo
     func usage(account: SyncAccount) async throws -> ClipCloudUsage {
         let control = try await store.readControl(account:account).value
         return try ClipCloudUsage.estimate(control:control,account:account)
+    }
+
+    func setBudget(account: SyncAccount, expectedGeneration: UUID, bytes: Int64?) async throws -> ClipCloudUsage {
+        let prior = try await store.readControl(account:account)
+        let next = try ClipCloudMaintenance.budget(prior.value,account:account,expectedGeneration:expectedGeneration,bytes:bytes)
+        if next != prior.value {
+            try await store.updateControl(prior,next:next,account:account)
+        }
+        return try await usage(account:account)
+    }
+
+    func previewCleanup(account: SyncAccount, selected: Set<ClipAssetReference>?) async throws -> ClipCloudCleanupPreview {
+        let prior = try await store.readControl(account:account)
+        return try ClipCloudMaintenance.preview(prior.value,account:account,selected:selected)
+    }
+
+    func cleanup(account: SyncAccount, confirmed: ClipCloudCleanupPreview) async throws -> ClipCloudUsage {
+        let prior = try await store.readControl(account:account)
+        try await store.cleanup(prior,confirmed:confirmed,account:account)
+        return try await usage(account:account)
     }
 
     func downloadAsset(_ reference: ClipAssetReference, account: SyncAccount, into destination: ClipAssetStore) async throws {
