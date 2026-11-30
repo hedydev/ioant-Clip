@@ -2276,6 +2276,41 @@
         }
       }
     },
+    "mediaEngine.accessDenied": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The source refused access to the media."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "媒体来源拒绝了访问请求。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "媒體來源拒絕了存取請求。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ソースがアクセスを拒否しました。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "미디어 소스가 접근을 거부했습니다."
+          }
+        }
+      }
+    },
     "mediaEngine.analysisOnly": {
       "extractionState": "manual",
       "localizations": {
@@ -2387,31 +2422,31 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The source requires authorization or is protected."
+            "value": "The source requires authorization. Open the original page."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "该来源需要授权或受到保护。"
+            "value": "该来源需要登录或授权，请打开原网页。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "該來源需要授權或受到保護。"
+            "value": "該來源需要登入或授權，請開啟原網頁。"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "認証が必要なソース、または保護されたソースです。"
+            "value": "認証が必要です。元のページを開いてください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "인증이 필요하거나 보호된 소스입니다."
+            "value": "인증이 필요합니다. 원본 페이지를 여세요."
           }
         }
       }
@@ -2447,6 +2482,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "사용 가능"
+          }
+        }
+      }
+    },
+    "mediaEngine.botCheck": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "YouTube or the source requests verification. Open the original page."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "平台要求进行访问验证，请打开原网页。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "平台要求進行存取驗證，請開啟原網頁。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プラットフォームが確認を要求しています。元のページを開いてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "플랫폼에서 확인을 요구합니다. 원본 페이지를 여세요."
           }
         }
       }
@@ -2871,6 +2941,41 @@
         }
       }
     },
+    "mediaEngine.networkError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Network or proxy error. Check your connection."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网络或代理连接异常，请检查连接。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "網路或代理連線異常，請檢查連線。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ネットワークまたはプロキシのエラーです。接続を確認してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "네트워크 또는 프록시 오류입니다. 연결을 확인하세요."
+          }
+        }
+      }
+    },
     "mediaEngine.noDirect": {
       "extractionState": "manual",
       "localizations": {
@@ -3046,6 +3151,76 @@
         }
       }
     },
+    "mediaEngine.protectedMedia": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This media is protected and cannot be prepared."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该媒体受到保护，无法准备播放文件。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "該媒體受到保護，無法準備播放檔案。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保護されたメディアのため準備できません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "보호된 미디어이므로 재생 파일을 준비할 수 없습니다."
+          }
+        }
+      }
+    },
+    "mediaEngine.rateLimited": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Too many requests. Try again later."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请求过于频繁，请稍后重试。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請求過於頻繁，請稍後重試。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リクエストが多すぎます。後で再試行してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "요청이 너무 많습니다. 나중에 다시 시도하세요."
+          }
+        }
+      }
+    },
     "mediaEngine.release": {
       "extractionState": "manual",
       "localizations": {
@@ -3077,6 +3252,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "중지 및 해제"
+          }
+        }
+      }
+    },
+    "mediaEngine.sourceUnavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The source video is unavailable."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "来源视频不可用。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "來源影片無法使用。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "元の動画を利用できません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "원본 동영상을 사용할 수 없습니다."
           }
         }
       }

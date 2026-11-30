@@ -39,7 +39,7 @@ struct MediaEngineSource: Equatable, Sendable {
 }
 
 enum MediaEngineError: Error, Sendable {
-    case unavailable, invalid, busy, failed, authorization, unsupported, timeout, prepareUnavailable, mediaLimit
+    case unavailable, invalid, busy, failed, authorization, unsupported, timeout, prepareUnavailable, mediaLimit, botCheck, accessDenied, protectedMedia, rateLimited, sourceUnavailable, networkError
     var key: String {
         switch self {
         case .unavailable: "mediaEngine.notInstalled"
@@ -51,6 +51,12 @@ enum MediaEngineError: Error, Sendable {
         case .timeout: "mediaEngine.timeout"
         case .prepareUnavailable: "mediaEngine.prepareUnavailable"
         case .mediaLimit: "mediaEngine.mediaLimit"
+        case .botCheck: "mediaEngine.botCheck"
+        case .accessDenied: "mediaEngine.accessDenied"
+        case .protectedMedia: "mediaEngine.protectedMedia"
+        case .rateLimited: "mediaEngine.rateLimited"
+        case .sourceUnavailable: "mediaEngine.sourceUnavailable"
+        case .networkError: "mediaEngine.networkError"
         }
     }
 }
@@ -271,7 +277,13 @@ actor LocalMediaEngine {
         guard let reply = try? JSONDecoder().decode(Reply<T>.self, from: bytes), reply.version == 1 else { throw MediaEngineError.invalid }
         guard reply.ok, let result = reply.result else {
             switch reply.error {
-            case "AUTHORIZATION_REQUIRED", "ACCESS_DENIED", "PROTECTED_MEDIA": throw MediaEngineError.authorization
+            case "AUTHORIZATION_REQUIRED": throw MediaEngineError.authorization
+            case "PLATFORM_BOT_CHECK", "PLATFORM_VERIFICATION_REQUIRED": throw MediaEngineError.botCheck
+            case "ACCESS_DENIED": throw MediaEngineError.accessDenied
+            case "PROTECTED_MEDIA": throw MediaEngineError.protectedMedia
+            case "RATE_LIMITED": throw MediaEngineError.rateLimited
+            case "SOURCE_UNAVAILABLE": throw MediaEngineError.sourceUnavailable
+            case "NETWORK_ERROR": throw MediaEngineError.networkError
             case "UNSUPPORTED_SOURCE", "LIVE_UNSUPPORTED", "NO_FORMATS": throw MediaEngineError.unsupported
             case "EXTRACTOR_TIMEOUT", "PREPARE_TIMEOUT": throw MediaEngineError.timeout
             case "PREPARE_UNAVAILABLE": throw MediaEngineError.prepareUnavailable

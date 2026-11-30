@@ -151,7 +151,7 @@ struct ClipMediaDetail: View {
                     #endif
                     if let url = media.source {
                         Link(destination: url) {
-                            Label("reader.media.source", systemImage: "arrow.up.right")
+                            Label { Text(verbatim: language.localized("reader.media.source")) } icon: { Image(systemName: "arrow.up.right") }
                         }
                     }
                 }
