@@ -54,8 +54,8 @@ struct MediaEngineSettingsSection: View {
         await presence()
         guard version != nil else { return }
         do {
-            _ = try await LocalMediaEngine.shared.capabilities()
-            status = "mediaEngine.available"
+            let capabilities = try await LocalMediaEngine.shared.capabilities()
+            status = capabilities.prepareAvailable == true ? "mediaEngine.available" : "mediaEngine.analysisOnly"
         } catch { status = (error as? MediaEngineError)?.key ?? "mediaEngine.failed" }
     }
 }

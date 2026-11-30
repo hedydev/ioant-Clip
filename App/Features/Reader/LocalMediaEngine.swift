@@ -1,6 +1,7 @@
 #if os(macOS)
 import Foundation
 import CryptoKit
+import AVFoundation
 import Darwin
 
 struct MediaEngineSource: Equatable, Sendable {
@@ -38,7 +39,7 @@ struct MediaEngineSource: Equatable, Sendable {
 }
 
 enum MediaEngineError: Error, Sendable {
-    case unavailable, invalid, busy, failed, authorization, unsupported, timeout
+    case unavailable, invalid, busy, failed, authorization, unsupported, timeout, prepareUnavailable, mediaLimit
     var key: String {
         switch self {
         case .unavailable: "mediaEngine.notInstalled"
@@ -48,6 +49,8 @@ enum MediaEngineError: Error, Sendable {
         case .authorization: "mediaEngine.authorization"
         case .unsupported: "mediaEngine.unsupported"
         case .timeout: "mediaEngine.timeout"
+        case .prepareUnavailable: "mediaEngine.prepareUnavailable"
+        case .mediaLimit: "mediaEngine.mediaLimit"
         }
     }
 }
@@ -66,6 +69,7 @@ actor LocalMediaEngine {
         let pluginVersion: String
         let providers, operations: [String]
         let extractorAvailable, downloads, cookies: Bool
+        let prepareAvailable: Bool?
     }
     struct Analysis: Decodable, Sendable {
         let provider, videoID, sourceURL: String
@@ -73,6 +77,24 @@ actor LocalMediaEngine {
         let duration: Int?
         let heights: [Int]
         let hasAudio, directCandidate, playbackVerified: Bool
+    }
+    private struct PreparedReply: Decodable {
+        struct Media: Decodable {
+            let filename, videoCodec, audioCodec: String
+            let bytes, width, height: Int
+            let duration: Double
+        }
+        let provider, videoID, sourceURL: String
+        let media: Media
+    }
+    final class PreparedMedia: Sendable {
+        let url: URL
+        let bytes: Int
+        private let directory: URL
+        fileprivate init(url: URL, bytes: Int, directory: URL) {
+            self.url = url; self.bytes = bytes; self.directory = directory
+        }
+        deinit { try? FileManager.default.removeItem(at: directory) }
     }
     private struct Reply<T: Decodable>: Decodable {
         let version: Int
@@ -158,15 +180,55 @@ actor LocalMediaEngine {
         return result
     }
 
-    private func invoke<T: Decodable>(_ request: Request, install: Installation, limit: TimeInterval) async throws -> T {
+    func prepare(_ source: MediaEngineSource) async throws -> PreparedMedia {
+        let install = try installation()
+        let capabilities: Capabilities = try await invoke(Request(action: "capabilities", sourceURL: nil), install: install, limit: 15)
+        guard capabilities.pluginVersion == install.receipt.version, capabilities.extractorAvailable,
+              !capabilities.cookies, capabilities.operations.contains("prepare"),
+              capabilities.prepareAvailable == true else { throw MediaEngineError.prepareUnavailable }
+        let dir = try scratchDirectory()
+        var retained = false
+        defer { if !retained { try? FileManager.default.removeItem(at: dir) } }
+        let result: PreparedReply = try await invoke(Request(action: "prepare", sourceURL: source.url.absoluteString),
+                                                     install: install, limit: 420, directory: dir)
+        let m = result.media
+        guard result.provider == source.provider, result.videoID == source.videoID, result.sourceURL == source.url.absoluteString,
+              m.filename == "prepared.mp4", m.videoCodec == "h264", m.audioCodec == "aac",
+              (1024...64*1024*1024).contains(m.bytes), (1...720).contains(min(m.width,m.height)),
+              max(m.width,m.height) <= 1920, m.duration.isFinite, m.duration > 0, m.duration <= 1805 else { throw MediaEngineError.invalid }
+        let file = dir.appending(path: "prepared.mp4")
+        try owned(file, directory: false)
+        let attributes = try FileManager.default.attributesOfItem(atPath: file.path)
+        guard (attributes[.size] as? NSNumber)?.intValue == m.bytes else { throw MediaEngineError.invalid }
+        let asset = AVURLAsset(url: file)
+        let duration = try await asset.load(.duration).seconds
+        let playable = try await asset.load(.isPlayable)
+        let video = try await asset.loadTracks(withMediaType: .video)
+        let audio = try await asset.loadTracks(withMediaType: .audio)
+        guard playable, duration.isFinite, abs(duration-m.duration) <= 3,
+              !video.isEmpty, !audio.isEmpty else { throw MediaEngineError.invalid }
+        try Task.checkCancellation()
+        // Retain only the media. Request/reply and transfer scratch are not persistent.
+        try? FileManager.default.removeItem(at: dir.appending(path: "request.json"))
+        try? FileManager.default.removeItem(at: dir.appending(path: "reply.json"))
+        retained = true
+        return PreparedMedia(url: file, bytes: m.bytes, directory: dir)
+    }
+
+    private func scratchDirectory() throws -> URL {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "clip-engine-" + UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        return dir
+    }
+
+    private func invoke<T: Decodable>(_ request: Request, install: Installation, limit: TimeInterval, directory: URL? = nil) async throws -> T {
         guard !running else { throw MediaEngineError.busy }
         running = true
         defer { running = false }
         try Task.checkCancellation()
-        // Inspect/capabilities never return playback URLs. Bounded private scratch is removed on all exits.
-        let dir = FileManager.default.temporaryDirectory.appending(path: "clip-engine-" + UUID().uuidString, directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
-        defer { try? FileManager.default.removeItem(at: dir) }
+        // Preparation may transfer one fixed output to a caller-owned private scratch directory.
+        let dir = try directory ?? scratchDirectory()
+        defer { if directory == nil { try? FileManager.default.removeItem(at: dir) } }
         let input = dir.appending(path: "request.json")
         let output = dir.appending(path: "reply.json")
         try JSONEncoder().encode(request).write(to: input, options: .atomic)
@@ -211,7 +273,10 @@ actor LocalMediaEngine {
             switch reply.error {
             case "AUTHORIZATION_REQUIRED", "ACCESS_DENIED", "PROTECTED_MEDIA": throw MediaEngineError.authorization
             case "UNSUPPORTED_SOURCE", "LIVE_UNSUPPORTED", "NO_FORMATS": throw MediaEngineError.unsupported
-            case "EXTRACTOR_TIMEOUT": throw MediaEngineError.timeout
+            case "EXTRACTOR_TIMEOUT", "PREPARE_TIMEOUT": throw MediaEngineError.timeout
+            case "PREPARE_UNAVAILABLE": throw MediaEngineError.prepareUnavailable
+            case "MEDIA_SIZE_LIMIT", "MEDIA_DURATION_LIMIT", "MEDIA_QUALITY_LIMIT": throw MediaEngineError.mediaLimit
+            case "NO_PREPARABLE_FORMAT": throw MediaEngineError.unsupported
             default: throw MediaEngineError.failed
             }
         }

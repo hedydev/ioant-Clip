@@ -2276,6 +2276,41 @@
         }
       }
     },
+    "mediaEngine.analysisOnly": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Analysis available; preparation unavailable"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "解析可用，播放准备不可用"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "解析可用，播放準備不可用"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "解析可能・再生準備不可"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "분석 가능, 재생 준비 불가"
+          }
+        }
+      }
+    },
     "mediaEngine.analyze": {
       "extractionState": "manual",
       "localizations": {
@@ -2801,37 +2836,72 @@
         }
       }
     },
+    "mediaEngine.mediaLimit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Media exceeds the current preparation limit."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "媒体超出当前准备上限。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "媒體超出目前準備上限。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メディアが現在の準備上限を超えています。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "미디어가 현재 준비 한도를 초과합니다."
+          }
+        }
+      }
+    },
     "mediaEngine.noDirect": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Formats were found, but native direct playback is not available yet."
+            "value": "Formats were found. Temporary playback preparation may be possible."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已识别视频格式，但暂不能直接播放。"
+            "value": "已识别视频格式，可尝试按需准备播放。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已辨識影片格式，但暫時無法直接播放。"
+            "value": "已辨識影片格式，可嘗試按需準備播放。"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "形式を検出しましたが、直接再生にはまだ対応していません。"
+            "value": "形式を検出しました。一時的な再生準備を試せます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "형식을 찾았지만 아직 직접 재생할 수 없습니다."
+            "value": "형식을 찾았습니다. 임시 재생 준비를 시도할 수 있습니다."
           }
         }
       }
@@ -2902,6 +2972,146 @@
           "stringUnit": {
             "state": "translated",
             "value": "플러그인 폴더 열기"
+          }
+        }
+      }
+    },
+    "mediaEngine.prepareUnavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Playback preparation needs a newer plugin and FFmpeg/FFprobe."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放准备需要新版插件及 FFmpeg/FFprobe。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放準備需要新版外掛及 FFmpeg/FFprobe。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再生準備には新しいプラグインと FFmpeg/FFprobe が必要です。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "재생 준비에는 새 플러그인과 FFmpeg/FFprobe가 필요합니다."
+          }
+        }
+      }
+    },
+    "mediaEngine.preparing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing video…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在准备视频…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在準備影片…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動画を準備中…"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "동영상 준비 중…"
+          }
+        }
+      }
+    },
+    "mediaEngine.release": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop and release"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止并释放"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止並釋放"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止して解放"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "중지 및 해제"
+          }
+        }
+      }
+    },
+    "mediaEngine.temporaryHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play prepares a temporary file. Save exports it to your chosen location. Up to 64 MiB, 30 minutes and 720 px short edge."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放时按需准备临时文件，保存时才导出到指定位置。暂限 64 MiB、30 分钟、短边 720 px。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放時按需準備暫存檔案，儲存時才匯出到指定位置。暫限 64 MiB、30 分鐘、短邊 720 px。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再生時に一時ファイルを作成し、保存時に指定先へ書き出します。64 MiB、30 分、短辺 720 px まで。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "재생 시 임시 파일을 준비하고 저장 시 지정 위치로 내보냅니다. 64 MiB, 30분, 짧은 변 720 px 한도입니다."
           }
         }
       }

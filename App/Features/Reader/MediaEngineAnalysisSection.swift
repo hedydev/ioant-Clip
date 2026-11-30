@@ -1,12 +1,20 @@
 #if os(macOS)
+import AVKit
+import Combine
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct MediaEngineAnalysisSection: View {
     let source: MediaEngineSource
     @EnvironmentObject private var language: LanguagePreferences
     @AppStorage(LocalMediaEngine.enabledKey) private var enabled = true
     @State private var task: Task<Void, Never>?
+    @State private var workingKey = "mediaEngine.analyze"
     @State private var analysis: LocalMediaEngine.Analysis?
+    @State private var prepared: LocalMediaEngine.PreparedMedia?
+    @State private var player: AVPlayer?
+    @State private var exportDocument: MediaEngineExportDocument?
+    @State private var exporting = false
     @State private var issue: String?
 
     var body: some View {
@@ -20,40 +28,132 @@ struct MediaEngineAnalysisSection: View {
                 Text(verbatim: analysis.heights.map { "\($0) px" }.joined(separator: " · ")).font(.caption)
                 ModalDescription(key: analysis.directCandidate ? "mediaEngine.candidate" : "mediaEngine.noDirect")
             } else { ModalDescription(key: "mediaEngine.analyzeHint") }
+            if let player, let item = player.currentItem {
+                VideoPlayer(player: player)
+                    .frame(height: 250)
+                    .onReceive(item.publisher(for: \.status).receive(on: RunLoop.main)) {
+                        if $0 == .failed { issue = "reader.preview.error" }
+                    }
+            }
+            if let prepared {
+                Text(verbatim: ByteCountFormatter.string(fromByteCount: Int64(prepared.bytes), countStyle: .file))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            ModalDescription(key: "mediaEngine.temporaryHint")
             if let issue { ModalDescription(key: issue) }
-            HStack {
-                Button {
-                    analyze()
-                } label: {
-                    if task != nil { ProgressView().controlSize(.small) }
-                    else { Label { Text(verbatim: language.localized("mediaEngine.analyze")) } icon: { Image(systemName: "magnifyingglass") } }
-                }.buttonStyle(.bordered).disabled(task != nil || !enabled)
-                if task != nil {
+            if task != nil {
+                HStack {
+                    ProgressView().controlSize(.small)
+                    Text(verbatim: language.localized(workingKey)).font(.caption)
+                    Spacer()
                     Button(language.localized("common.cancel")) { task?.cancel() }.buttonStyle(.bordered)
                 }
             }
+            HStack {
+                Button { analyze() } label: {
+                    Label { Text(verbatim: language.localized("mediaEngine.analyze")) } icon: { Image(systemName: "magnifyingglass") }
+                }
+                if player == nil {
+                    Button { prepare(export: false) } label: {
+                        Label { Text(verbatim: language.localized("reader.media.play")) } icon: { Image(systemName: "play") }
+                    }
+                } else {
+                    Button { releasePlayback() } label: {
+                        Label { Text(verbatim: language.localized("mediaEngine.release")) } icon: { Image(systemName: "stop") }
+                    }
+                }
+                Button { prepare(export: true) } label: {
+                    Label { Text(verbatim: language.localized("reader.media.saveFile")) } icon: { Image(systemName: "arrow.down.to.line") }
+                }
+            }
+            .buttonStyle(.bordered)
+            .disabled(task != nil || !enabled || exporting)
             if !enabled { ModalDescription(key: "mediaEngine.disabled") }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(LayoutMetrics.medium)
-        .onDisappear { task?.cancel() }
-        .onChange(of: enabled) { _, value in if !value { task?.cancel(); analysis = nil } }
+        .fileExporter(isPresented: $exporting, document: exportDocument, contentType: .mpeg4Movie,
+                      defaultFilename: "Clip-" + source.videoID + ".mp4") { result in
+            exportDocument = nil
+            if player == nil { prepared = nil }
+            if case .failure = result { issue = "reader.media.exportFailed" }
+        }
+        .onDisappear { task?.cancel(); releasePlayback() }
+        .onChange(of: enabled) { _, value in
+            if !value { task?.cancel(); analysis = nil; releasePlayback() }
+        }
         .accessibilityIdentifier("clip-media-engine-analysis")
     }
+
+    private func releasePlayback() {
+        player?.pause()
+        player?.replaceCurrentItem(with: nil)
+        player = nil
+        prepared = nil
+    }
+
     private func analyze() {
         guard task == nil, enabled else { return }
         issue = nil
+        workingKey = "mediaEngine.analyze"
         task = Task {
             defer { task = nil }
             do {
                 let result = try await LocalMediaEngine.shared.inspect(source)
-                guard !Task.isCancelled else { return }
+                try Task.checkCancellation()
                 analysis = result
             } catch {
                 guard !Task.isCancelled else { return }
                 issue = (error as? MediaEngineError)?.key ?? "mediaEngine.failed"
             }
         }
+    }
+
+    private func prepare(export: Bool) {
+        guard task == nil, enabled, !exporting else { return }
+        issue = nil
+        workingKey = "mediaEngine.preparing"
+        task = Task {
+            defer { task = nil }
+            do {
+                let media: LocalMediaEngine.PreparedMedia
+                if let prepared { media = prepared }
+                else { media = try await LocalMediaEngine.shared.prepare(source) }
+                try Task.checkCancellation()
+                prepared = media
+                if export {
+                    let document = try await Task.detached(priority: .userInitiated) {
+                        let data = try Data(contentsOf: media.url, options: .mappedIfSafe)
+                        guard data.count == media.bytes else { throw MediaEngineError.invalid }
+                        return MediaEngineExportDocument(data: data)
+                    }.value
+                    try Task.checkCancellation()
+                    exportDocument = document
+                    exporting = true
+                } else {
+                    let next = AVPlayer(url: media.url)
+                    player = next
+                    next.play()
+                }
+            } catch {
+                if player == nil { prepared = nil }
+                guard !Task.isCancelled else { return }
+                issue = (error as? MediaEngineError)?.key ?? "mediaEngine.failed"
+            }
+        }
+    }
+}
+
+private struct MediaEngineExportDocument: FileDocument, Sendable {
+    static let readableContentTypes: [UTType] = [.mpeg4Movie]
+    let data: Data
+    init(data: Data) { self.data = data }
+    init(configuration: ReadConfiguration) throws {
+        guard let data = configuration.file.regularFileContents else { throw CocoaError(.fileReadCorruptFile) }
+        self.data = data
+    }
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
     }
 }
 #endif
