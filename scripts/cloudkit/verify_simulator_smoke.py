@@ -4,8 +4,9 @@ app = pathlib.Path(sys.argv[1])
 info = plistlib.loads((app / "Info.plist").read_bytes())
 bundle = sys.argv[2] if len(sys.argv) >= 3 else "com.ioant.clip.ios.simsmoke"
 mode = sys.argv[3] if len(sys.argv) == 4 else "isolated"
-assert mode in ("isolated", "registered", "ui", "development")
-assert bundle in ("com.ioant.clip.ios.simsmoke", "com.ioant.clip.ios")
+assert mode in ("isolated", "registered", "ui", "development", "v2")
+assert bundle in ("com.ioant.clip.ios.simsmoke", "com.ioant.clip.ios", "com.ioant.clip.ios.simsmoke.v2")
+assert (mode == "v2") == (bundle == "com.ioant.clip.ios.simsmoke.v2")
 assert info["CFBundleIdentifier"] == bundle
 assert info["ClipCloudKitContainer"] == "iCloud.com.ioant.clip"
 assert info["ClipCloudKitEnvironment"] == "Development"

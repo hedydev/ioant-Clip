@@ -12,7 +12,7 @@ actor CloudKitV2TransactionTransport: ClipCloudTransactionTransport, ClipCloudDo
         store = CloudKitV2RecordStore(containerIdentifier:containerIdentifier,environment:environment)
     }
 
-    #if os(macOS) && CLIP_CLOUDKIT_REVIEW && CLIP_CLOUDKIT_SMOKE
+    #if CLIP_CLOUDKIT_REVIEW && ((os(macOS) && CLIP_CLOUDKIT_SMOKE) || (os(iOS) && targetEnvironment(simulator) && CLIP_CLOUDKIT_SIM_SMOKE))
     init(containerIdentifier: String, environment: String, smokeID: UUID) throws {
         store = try CloudKitV2RecordStore(containerIdentifier:containerIdentifier,environment:environment,smokeID:smokeID)
     }

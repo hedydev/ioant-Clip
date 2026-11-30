@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "title": "Build isolated V2 Mac and iPhone smoke programs",
+  "steps": [
+    {
+      "name": "signed_mac",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/build_signed_smoke_mac.sh",
+      "timeoutSeconds": 300
+    },
+    {
+      "name": "isolated_iphone",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/build_v2_simulator_smoke.sh",
+      "timeoutSeconds": 300
+    }
+  ],
+  "artifacts": []
+}

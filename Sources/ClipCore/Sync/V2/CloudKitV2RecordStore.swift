@@ -41,7 +41,7 @@ struct CloudKitV2RecordStore {
         self.init(containerIdentifier:containerIdentifier,environment:environment,zoneName:Self.zoneName)
     }
 
-    #if os(macOS) && CLIP_CLOUDKIT_REVIEW && CLIP_CLOUDKIT_SMOKE
+    #if CLIP_CLOUDKIT_REVIEW && ((os(macOS) && CLIP_CLOUDKIT_SMOKE) || (os(iOS) && targetEnvironment(simulator) && CLIP_CLOUDKIT_SIM_SMOKE))
     /// Only the separately signed smoke executable can select a test zone.
     /// The caller supplies a UUID, never a production/daily zone name.
     init(containerIdentifier: String, environment: String, smokeID: UUID) throws {
