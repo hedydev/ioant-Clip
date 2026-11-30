@@ -175,7 +175,7 @@ struct LibraryView: View {
             case .merge(let ids):
                 Button("library.merge") { Task { await merge(ids) } }.disabled(store.libraryWriteBusy)
             case .cloud(let exact):
-                Button(LocalizedStringKey(Confirmation.cloudTitle(exact.action))) {
+                Button(language.localized(Confirmation.cloudTitle(exact.action))) {
                     Task { await store.performCloudClipAction(exact) }
                 }.disabled(store.cloudBusy)
             }
@@ -183,23 +183,29 @@ struct LibraryView: View {
         } message: { action in
             if case .merge = action { Text("library.merge.createsNew") }
             if case .delete = action { Text("sync.v2.localDeleteConsent") }
-            if case .cloud(let exact) = action { Text(LocalizedStringKey(exact.restores ? "sync.v2.restoreConsent" : "sync.v2.clipActionConsent")) }
+            if case .cloud(let exact) = action { Text(verbatim: language.localized(exact.restores ? "sync.v2.restoreConsent" : "sync.v2.clipActionConsent")) }
         }
         .alert(Text(verbatim: store.error == nil ? language.localized("sync.v2.resultTitle") : "ioant-Clip"),
                isPresented: Binding(get: { store.error != nil || store.cloudBatchSummary != nil },
                                     set: { if !$0 { dismissResult() } })) {
             Button { dismissResult() } label: { Text(verbatim: language.localized("common.ok")) }
         } message: {
-            if let issue = store.error {
-                Text(verbatim: [language.localized(issue.key), issue.detail].compactMap { $0 }.joined(separator: "\n"))
-            } else if let summary = store.cloudBatchSummary {
-                Text(verbatim: cloudSummaryText(summary))
-            }
+            Text(verbatim: resultMessage)
         }
     }
     private func dismissResult() {
-        if store.error != nil { store.error = nil }
-        else { store.clearCloudBatchSummary() }
+        store.error = nil
+        store.clearCloudBatchSummary()
+    }
+
+    private var resultMessage: String {
+        var lines: [String] = []
+        if let issue = store.error {
+            lines.append(language.localized(issue.key))
+            if let detail = issue.detail { lines.append(detail) }
+        }
+        if let summary = store.cloudBatchSummary { lines.append(cloudSummaryText(summary)) }
+        return lines.joined(separator: "\n")
     }
 
     private func cloudSummaryText(_ summary: LocalLibraryStore.CloudBatchSummary) -> String {

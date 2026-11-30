@@ -20,19 +20,19 @@ struct CloudQueueSection: View {
     var body: some View {
         ModalSection(title:"sync.v2.queue") {
             ModalDescription(key:"sync.v2.queueDescription")
-            Button("sync.v2.refreshQueue") { Task { await reload() } }
+            Button(language.localized("sync.v2.refreshQueue")) { Task { await reload() } }
                 .disabled(store.cloudBusy)
                 .accessibilityIdentifier("clip-v2-queue-refresh")
             if failed { ModalDescription(key:"sync.v2.cloudError") }
-            if loaded && rows.isEmpty && !failed { Text("sync.v2.queueEmpty").foregroundStyle(.secondary) }
+            if loaded && rows.isEmpty && !failed { Text(verbatim: language.localized("sync.v2.queueEmpty")).foregroundStyle(.secondary) }
             ForEach(rows) { row in
                 HStack(alignment:.top) {
                     VStack(alignment:.leading,spacing:4) {
                         if let title = row.title { Text(verbatim:title).lineLimit(2) }
-                        else { Text("sync.v2.unknownClip") }
+                        else { Text(verbatim: language.localized("sync.v2.unknownClip")) }
                         Text(verbatim: language.localized(kind(row.kind))).font(.caption)
                         Text(verbatim: language.localized(status(row.state))).font(.caption).foregroundStyle(.secondary)
-                        if !row.localExists { Text("sync.v2.localAbsent").font(.caption).foregroundStyle(.secondary) }
+                        if !row.localExists { Text(verbatim: language.localized("sync.v2.localAbsent")).font(.caption).foregroundStyle(.secondary) }
                         Text(verbatim:row.id.uuidString).font(.caption2).foregroundStyle(.secondary).textSelection(.enabled)
                     }
                     Spacer(minLength:0)
@@ -50,7 +50,7 @@ struct CloudQueueSection: View {
                         }
                     } label: { Image(systemName:"ellipsis.circle") }
                     .disabled(store.cloudBusy)
-                    .accessibilityLabel(Text("sync.v2.queue"))
+                    .accessibilityLabel(Text(verbatim: language.localized("sync.v2.queue")))
                 }
                 Divider()
             }

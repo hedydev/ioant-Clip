@@ -36,7 +36,7 @@ struct SyncSettingsView: View {
                     ModalDescription(key:"sync.v2.localFirst")
                     HStack {
                         Button(language.localized("sync.pause")) { store.pauseV2Cloud() }
-                        Button("sync.v2.refreshUsage") { Task { await store.refreshV2CloudUsage() } }
+                        Button(language.localized("sync.v2.refreshUsage")) { Task { await store.refreshV2CloudUsage() } }
                             .buttonStyle(.borderedProminent)
                     }
                     .disabled(store.cloudBusy)
@@ -49,15 +49,15 @@ struct SyncSettingsView: View {
                         usageRow("sync.v2.metadata",bytes:usage.currentEntryMetadataBytes)
                         LabeledContent {
                             Text(usage.synchronizedClips,format:.number)
-                        } label: { Text("sync.v2.cloudClips") }
+                        } label: { Text(verbatim: language.localized("sync.v2.cloudClips")) }
                         LabeledContent {
                             if let bytes = usage.logicalBudgetBytes {
                                 Text(bytes,format:.byteCount(style:.binary)).monospacedDigit()
                             } else {
-                                Text("sync.v2.noLimit")
+                                Text(verbatim: language.localized("sync.v2.noLimit"))
                             }
-                        } label: { Text("sync.v2.budget") }
-                        Button("sync.v2.changeBudget") { showBudget = true }
+                        } label: { Text(verbatim: language.localized("sync.v2.budget")) }
+                        Button(language.localized("sync.v2.changeBudget")) { showBudget = true }
                             .disabled(store.cloudBusy)
                             .accessibilityIdentifier("clip-v2-cloud-budget")
                         ModalDescription(key:"sync.v2.estimateNotice")
@@ -86,16 +86,16 @@ struct SyncSettingsView: View {
         .confirmationDialog(Text(verbatim: language.localized("sync.consent.title")),isPresented:$confirmConnect,titleVisibility:.visible) {
             Button(language.localized("sync.connect")) { Task { await store.connectV2Cloud() } }
             Button(language.localized("common.cancel"),role:.cancel) {}
-        } message: { Text("sync.v2.connectConsent") }
-        .confirmationDialog(Text("sync.v2.changeBudget"),isPresented:$showBudget,titleVisibility:.visible) {
+        } message: { Text(verbatim: language.localized("sync.v2.connectConsent")) }
+        .confirmationDialog(Text(verbatim: language.localized("sync.v2.changeBudget")),isPresented:$showBudget,titleVisibility:.visible) {
             ForEach(limits,id:\.self) { bytes in
                 Button { Task { await store.changeV2CloudBudget(bytes) } } label: {
                     Text(bytes,format:.byteCount(style:.binary))
                 }
             }
-            Button("sync.v2.noLimit") { Task { await store.changeV2CloudBudget(nil) } }
+            Button(language.localized("sync.v2.noLimit")) { Task { await store.changeV2CloudBudget(nil) } }
             Button(language.localized("common.cancel"),role:.cancel) {}
-        } message: { Text("sync.v2.budgetConsent") }
+        } message: { Text(verbatim: language.localized("sync.v2.budgetConsent")) }
     }
 
     private func accountDisplayCode(_ account: SyncAccount) -> String {

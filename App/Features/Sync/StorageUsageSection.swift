@@ -24,16 +24,16 @@ struct LocalStorageSection: View {
             } label: { Text(verbatim: language.localized("sync.usage.details")) }
             if store.cleanupScheduled {
                 ModalDescription(key: "sync.v2.cleanupScheduled")
-                Button("sync.v2.cleanupCancel") { store.setCleanupScheduled(false) }
+                Button(language.localized("sync.v2.cleanupCancel")) { store.setCleanupScheduled(false) }
             } else {
-                Button("sync.v2.cleanup") { confirmCleanup = true }
+                Button(language.localized("sync.v2.cleanup")) { confirmCleanup = true }
             }
         }
-        .confirmationDialog(Text("sync.v2.cleanup"),isPresented:$confirmCleanup,titleVisibility:.visible) {
-            Button("sync.v2.cleanup",role:.destructive) { store.setCleanupScheduled(true) }
+        .confirmationDialog(Text(verbatim: language.localized("sync.v2.cleanup")),isPresented:$confirmCleanup,titleVisibility:.visible) {
+            Button(language.localized("sync.v2.cleanup"),role:.destructive) { store.setCleanupScheduled(true) }
             Button(language.localized("common.cancel"),role:.cancel) {}
         } message: {
-            Text("sync.v2.cleanupDescription")
+            Text(verbatim: language.localized("sync.v2.cleanupDescription"))
         }
     }
 }

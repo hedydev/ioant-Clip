@@ -35,7 +35,7 @@ struct CloudCatalogSection: View {
 
     var body: some View {
         ModalSection(title:"sync.v2.catalog") {
-            Button("sync.v2.refreshCatalog") { Task { await load(next:false) } }
+            Button(language.localized("sync.v2.refreshCatalog")) { Task { await load(next:false) } }
                 .disabled(store.cloudBusy)
                 .accessibilityIdentifier("clip-v2-cloud-catalog")
             if let page {
@@ -47,13 +47,13 @@ struct CloudCatalogSection: View {
                     Divider()
                 }
                 HStack {
-                    Button("sync.v2.downloadSelected") {
+                    Button(language.localized("sync.v2.downloadSelected")) {
                         pending = .download(page.rows.filter { selected.contains($0.id) }.map(selection),large:false)
                     }
                     .disabled(store.cloudBusy || selected.isEmpty)
                     Spacer(minLength:0)
                     if page.nextAfter != nil {
-                        Button("sync.v2.nextPage") { Task { await load(next:true) } }
+                        Button(language.localized("sync.v2.nextPage")) { Task { await load(next:true) } }
                             .disabled(store.cloudBusy)
                     }
                 }
@@ -66,13 +66,13 @@ struct CloudCatalogSection: View {
                         default: false
                         }
                     }.count,format:.number)
-                } label: { Text("sync.v2.downloadCompleted") }
+                } label: { Text(verbatim: language.localized("sync.v2.downloadCompleted")) }
                 LabeledContent {
                     Text(batch.rows.filter { $0.status == .imported(.conflict) }.count,format:.number)
-                } label: { Text("sync.v2.conflicts") }
+                } label: { Text(verbatim: language.localized("sync.v2.conflicts")) }
                 LabeledContent {
                     Text(batch.rows.filter { $0.status == .deferredBudget || $0.status == .remoteChanged }.count,format:.number)
-                } label: { Text("sync.v2.downloadDeferred") }
+                } label: { Text(verbatim: language.localized("sync.v2.downloadDeferred")) }
                 ModalDescription(key:"sync.v2.refreshAfterAction")
             }
             if savedCopy { ModalDescription(key:"sync.v2.copySaved") }
@@ -116,29 +116,29 @@ struct CloudCatalogSection: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(store.cloudBusy)
-                .accessibilityLabel(Text("sync.v2.downloadSelected"))
+                .accessibilityLabel(Text(verbatim: language.localized("sync.v2.downloadSelected")))
                 .accessibilityAddTraits(selected.contains(row.id) ? [.isSelected] : [])
             }
             VStack(alignment:.leading,spacing:4) {
                 if let title = row.title { Text(verbatim:title).lineLimit(2) }
-                else { Text("sync.v2.remoteRemoved") }
+                else { Text(verbatim: language.localized("sync.v2.remoteRemoved")) }
                 Text(verbatim: language.localized(status(row))).font(.caption).foregroundStyle(.secondary)
                 if let date = row.createdAt { Text(date,format:.dateTime.year().month().day()).font(.caption2).foregroundStyle(.secondary) }
             }
             Spacer(minLength:0)
             Menu {
                 if canDownload(row) {
-                    Button("sync.v2.download") { pending = .download([selection(row)],large:true) }
+                    Button(language.localized("sync.v2.download")) { pending = .download([selection(row)],large:true) }
                 }
                 if row.decision == .conflict && row.disposition == .synchronized {
-                    Button("sync.v2.copyRemote") { pending = .copy(selection(row)) }
+                    Button(language.localized("sync.v2.copyRemote")) { pending = .copy(selection(row)) }
                 }
                 if row.disposition == .synchronized {
-                    Button("sync.v2.withdrawClip",role:.destructive) { pending = .withdraw(selection(row)) }
+                    Button(language.localized("sync.v2.withdrawClip"),role:.destructive) { pending = .withdraw(selection(row)) }
                 }
             } label: { Image(systemName:"ellipsis.circle") }
             .disabled(store.cloudBusy || (!canDownload(row) && row.disposition != .synchronized))
-            .accessibilityLabel(Text("sync.v2.catalog"))
+            .accessibilityLabel(Text(verbatim: language.localized("sync.v2.catalog")))
         }
     }
 
@@ -182,7 +182,7 @@ struct CloudCleanupSection: View {
     var body: some View {
         ModalSection(title:"sync.v2.cloudCleanup") {
             ModalDescription(key:"sync.v2.cloudCleanupDescription")
-            Button("sync.v2.previewCleanup") {
+            Button(language.localized("sync.v2.previewCleanup")) {
                 Task {
                     completed = false
                     preview = await store.previewV2CloudCleanup(account:account)
@@ -193,23 +193,23 @@ struct CloudCleanupSection: View {
             if let preview {
                 LabeledContent {
                     Text(preview.assets.count,format:.number)
-                } label: { Text("sync.v2.cleanupAssets") }
+                } label: { Text(verbatim: language.localized("sync.v2.cleanupAssets")) }
                 LabeledContent {
                     Text(preview.estimatedAssetBytes,format:.byteCount(style:.file)).monospacedDigit()
-                } label: { Text("sync.v2.cleanupBytes") }
-                Button("sync.v2.cloudCleanup",role:.destructive) { confirm = true }
+                } label: { Text(verbatim: language.localized("sync.v2.cleanupBytes")) }
+                Button(language.localized("sync.v2.cloudCleanup"),role:.destructive) { confirm = true }
                     .disabled(store.cloudBusy || preview.assets.isEmpty)
             }
             if completed { ModalDescription(key:"sync.v2.cleanupDone") }
         }
-        .confirmationDialog(Text("sync.v2.cloudCleanup"),isPresented:$confirm,titleVisibility:.visible,presenting:preview) { exact in
-            Button("sync.v2.cloudCleanup",role:.destructive) {
+        .confirmationDialog(Text(verbatim: language.localized("sync.v2.cloudCleanup")),isPresented:$confirm,titleVisibility:.visible,presenting:preview) { exact in
+            Button(language.localized("sync.v2.cloudCleanup"),role:.destructive) {
                 Task {
                     preview = nil
                     completed = await store.confirmV2CloudCleanup(exact)
                 }
             }.disabled(store.cloudBusy)
             Button(language.localized("common.cancel"),role:.cancel) {}
-        } message: { _ in Text("sync.v2.cloudCleanupConsent") }
+        } message: { _ in Text(verbatim: language.localized("sync.v2.cloudCleanupConsent")) }
     }
 }
