@@ -1,0 +1,151 @@
+#!/usr/bin/env python3
+"""Verify a Clip ILS built application, including the embedded capture extensions.
+
+No install, launch, private-key read, profile creation or Apple portal action.
+"""
+from __future__ import annotations
+import pathlib
+import plistlib
+import subprocess
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+CONTAINER = "iCloud.com.ioant.clip"
+GROUP = "group.com.ioant.clip"
+PLATFORMS = {"macos-test", "ios-simulator", "ios-archive", "ios-adhoc"}
+
+
+def require(condition, message):
+    if not condition:
+        raise RuntimeError(message)
+
+
+def run(*args):
+    result = subprocess.run(args, capture_output=True, timeout=30)
+    if result.returncode:
+        raise RuntimeError("Verification command failed: " + str(args[0]))
+    return result.stdout, result.stderr
+
+
+def plist(path):
+    return plistlib.loads(pathlib.Path(path).read_bytes())
+
+
+def signature(path, team, expected_identity="", simulator=False):
+    if simulator:
+        run("/usr/bin/codesign", "--verify", "--strict", str(path))
+        return {}
+    run("/usr/bin/codesign", "--verify", "--deep", "--strict", str(path))
+    _, stderr = run("/usr/bin/codesign", "-dv", "--verbose=4", str(path))
+    details = dict(row.split("=", 1) for row in stderr.decode("utf-8", "replace").splitlines() if "=" in row)
+    require(details.get("TeamIdentifier") == team, "Code-signing TeamIdentifier mismatch")
+    if expected_identity:
+        require(details.get("Authority") == expected_identity, "App is not signed by selected Apple Development identity")
+    return details
+
+
+def entitlements(app):
+    stdout, _ = run("/usr/bin/codesign", "-d", "--entitlements", ":-", str(app))
+    return plistlib.loads(stdout)
+
+
+def profile_of(app, mac):
+    base = app / "Contents" if mac else app
+    path = base / ("embedded.provisionprofile" if mac else "embedded.mobileprovision")
+    require(path.is_file(), "Signed app/extension has no embedded provisioning profile")
+    stdout, _ = run("/usr/bin/security", "cms", "-D", "-i", str(path))
+    return plistlib.loads(stdout)
+
+
+def authorized_group(app, mac, team):
+    profile = profile_of(app, mac)
+    require(team in profile.get("TeamIdentifier", []), "Provisioning profile TeamIdentifier mismatch")
+    groups = profile.get("Entitlements", {}).get("com.apple.security.application-groups", [])
+    require(GROUP in groups, "Provisioning profile does not authorize Clip App Group")
+    return profile
+
+
+def check(mode, app, team, version, build, identity):
+    require(mode in PLATFORMS, "Unsupported Clip ILS verification mode")
+    mac = mode == "macos-test"
+    simulator = mode == "ios-simulator"
+    require(app.is_dir(), "App bundle is missing: " + str(app))
+    base = app / "Contents" if mac else app
+    info = plist(base / "Info.plist")
+    bundle = "com.ioant.clip.macos" if mac else "com.ioant.clip.ios"
+    require(info.get("CFBundleIdentifier") == bundle, "Clip bundle identifier mismatch")
+    require(str(info.get("CFBundleShortVersionString")) == version, "Clip app version mismatch")
+    require(str(info.get("CFBundleVersion")) == build, "Clip app build number mismatch")
+    require(info.get("ClipCloudKitContainer") == CONTAINER, "Clip app CloudKit container mismatch")
+    require(info.get("ClipCloudKitEnvironment") == "Development", "Clip currently only supports Development CloudKit")
+    require(info.get("ClipCloudKitSmoke") == "NO" and info.get("ClipCloudKitUIReview") == "NO", "Release package includes a smoke/UI review build flag")
+    require(info.get("ClipCloudKitDevelopment") == "YES", "Clip package is missing its Development feature flag")
+    if not mac:
+        platform = info.get("DTPlatformName")
+        require(platform == ("iphonesimulator" if simulator else "iphoneos"), "Wrong iOS platform in package")
+    exe = base / "MacOS" / info["CFBundleExecutable"] if mac else base / info["CFBundleExecutable"]
+    require(exe.is_file(), "Clip executable missing")
+    archs = run("/usr/bin/lipo", "-archs", str(exe))[0].decode().split()
+    require(archs == ["arm64"], "Expected arm64-only Clip executable")
+    signature(app, team, identity, simulator=simulator)
+
+    expected = {bundle + ".safari": "com.apple.Safari.web-extension"}
+    if not mac:
+        expected[bundle + ".share"] = "com.apple.share-services"
+    plug_ins = base / "PlugIns"
+    found = {}
+    for ext in plug_ins.glob("*.appex"):
+        ebase = ext / "Contents" if mac else ext
+        ext_info = plist(ebase / "Info.plist")
+        ext_id = ext_info["CFBundleIdentifier"]
+        require(ext_id in expected and ext_id not in found, "Unexpected or duplicate Clip extension")
+        require(ext_info["NSExtension"]["NSExtensionPointIdentifier"] == expected[ext_id], "Wrong Clip extension point")
+        require(str(ext_info.get("CFBundleShortVersionString")) == version, "Extension version mismatch")
+        require(str(ext_info.get("CFBundleVersion")) == build, "Extension build mismatch")
+        signature(ext, team, simulator=simulator)
+        if not simulator:
+            authorized_group(ext, mac, team)
+            signed_ext = entitlements(ext)
+            require(signed_ext.get("com.apple.security.application-groups") == [GROUP], "Extension App Group entitlement mismatch")
+            require("com.apple.developer.icloud-services" not in signed_ext, "Capture extension must not access CloudKit")
+        if ext_id.endswith(".safari"):
+            res = ebase / "Resources" if mac else ebase
+            require((res / "manifest.json").is_file(), "Safari extension manifest missing")
+            require((res / "Popup" / "popup.html").is_file(), "Safari popup missing")
+            require((res / "CaptureEngine" / "injected.js").is_file(), "Safari capture engine missing")
+        if ext_id.endswith(".share"):
+            attrs = ext_info["NSExtension"]["NSExtensionAttributes"]
+            script = attrs["NSExtensionJavaScriptPreprocessingFile"] + ".js"
+            require((ebase / script).is_file(), "Share extension preprocessor missing")
+        found[ext_id] = True
+    require(set(found) == set(expected), "Missing Clip Safari/Share extensions")
+
+    if simulator:
+        subprocess.run([sys.executable, str(ROOT / "scripts/cloudkit/verify_simulator_smoke.py"),
+                        str(app), bundle, "development"], check=True)
+        subprocess.run([sys.executable, str(ROOT / "scripts/cloudkit/verify_capture_extensions.py"),
+                        "simulator", str(app)], check=True)
+    else:
+        profile = authorized_group(app, mac, team)
+        signed = entitlements(app)
+        require(signed.get("com.apple.security.application-groups") == [GROUP], "Main Clip App Group entitlement mismatch")
+        require(signed.get("com.apple.developer.icloud-container-identifiers") == [CONTAINER], "Signed CloudKit container mismatch")
+        require("CloudKit" in signed.get("com.apple.developer.icloud-services", []), "Missing signed CloudKit service")
+        signed_env = signed.get("com.apple.developer.icloud-container-environment")
+        require(signed_env == "Development", "Signed CloudKit environment differs from current Development-only app; distribution not ready")
+        if mode == "ios-adhoc":
+            require(bool(profile.get("ProvisionedDevices")), "Ad Hoc provisioning profile has no registered devices")
+            for ext in plug_ins.glob("*.appex"):
+                ext_profile = profile_of(ext, mac=False)
+                require(bool(ext_profile.get("ProvisionedDevices")), "Ad Hoc extension provisioning profile has no registered devices")
+        if mac:
+            subprocess.run([sys.executable, str(ROOT / "scripts/cloudkit/verify_signed_review.py"),
+                            "macOS", str(app), team, CONTAINER], check=True)
+        subprocess.run([sys.executable, str(ROOT / "scripts/cloudkit/verify_capture_extensions.py"),
+                        "macOS" if mac else "iOS", str(app)], check=True)
+    print("ILS_CLIP_APP_VERIFIED mode=" + mode + " bundle=" + bundle + " version=" + version + " build=" + build)
+
+
+if __name__ == "__main__":
+    require(len(sys.argv) == 7, "usage: ils-verify-package.py MODE APP TEAM VERSION BUILD SIGNING_IDENTITY")
+    check(sys.argv[1], pathlib.Path(sys.argv[2]), *sys.argv[3:])
