@@ -16,6 +16,7 @@ struct LibrarySidebar: View {
     @Binding var query: String
     @Binding var appSettings: Bool
     @Binding var storageSettings: Bool
+    @Binding var usageGuide: Bool
     let requestConfirmation: (LibraryView.Confirmation) -> Void
     @Binding var tagFilter: TagFilter
     let visibleTags: [String]
@@ -102,6 +103,23 @@ struct LibrarySidebar: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            #if os(macOS)
+            Button { usageGuide = true } label: {
+                HStack(spacing: LayoutMetrics.small) {
+                    Label("settings.guide.title", systemImage: "book.closed")
+                        .font(.subheadline.weight(.semibold))
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                }
+                .foregroundStyle(theme.action)
+                .padding(.horizontal, LayoutMetrics.medium)
+                .padding(.vertical, LayoutMetrics.medium)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("clip-usage-guide")
+            Divider()
+            #endif
             LibraryFilters(store: store, selection: tagFilter, visibleTags: visibleTags, compact: compact,
                            select: applyFilter, edit: editVisibleTags)
             Divider()
@@ -149,6 +167,17 @@ struct LibrarySidebar: View {
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .toolbar {
+            #if os(iOS)
+            ToolbarItem(placement: .topBarLeading) {
+                Button { usageGuide = true } label: {
+                    Label("settings.guide.title", systemImage: "book.closed")
+                        .labelStyle(.iconOnly)
+                        .foregroundStyle(theme.action)
+                }
+                .accessibilityIdentifier("clip-usage-guide")
+                .accessibilityLabel(Text("settings.guide.title"))
+            }
+            #endif
             ToolbarItemGroup {
                 #if os(macOS)
                 if let screenshot {

@@ -1,0 +1,36 @@
+{
+  "schema_version": 2,
+  "event_id": "bed6c1a9-febf-4ac1-bebe-3448bb04d602",
+  "task_id": "93c4ae1d-9a95-43ce-ac31-96dd805b9d63",
+  "event_type": "task_created",
+  "occurred_at": "2026-11-30T12:39:00Z",
+  "actor": {
+    "actor_type": "ai",
+    "ai_name": "ChatGPT",
+    "ai_session_id": "7afc35aa-6e15-4c52-99b5-1633e2a8b940"
+  },
+  "ledger_branch": "main",
+  "development_branch": "main",
+  "observed_commit": "5b84b0cad2b2205f8b99ced7ba6c12e77514eeba",
+  "message": "Owner requested platform-specific help and cloud explanation; chose native SwiftUI flow cards and permanent entry, no forced initial modal.",
+  "changes": {
+    "status": {
+      "from": null,
+      "to": "awaiting_automated_validation"
+    },
+    "priority": {
+      "from": null,
+      "to": "P1"
+    },
+    "task_type": {
+      "from": null,
+      "to": "improvement"
+    },
+    "current_ai_session_id": {
+      "from": null,
+      "to": "7afc35aa-6e15-4c52-99b5-1633e2a8b940"
+    }
+  },
+  "evidence": [],
+  "supersedes_event_id": null
+}

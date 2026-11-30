@@ -17,6 +17,7 @@ struct LibraryView: View {
     @AppStorage("ioant.clip.library.search.v1") private var query = ""
     @State private var importing = false
     @State private var savingCapture = false
+    @State private var usageGuide = false
     @State private var appSettings = false
     @State private var storageSettings = false
     @State private var editingVisibleTags = false
@@ -72,7 +73,7 @@ struct LibraryView: View {
     private var visibleTags: [String] { VisibleLibraryTags.resolve(savedVisibleTags, available: tags) }
     var body: some View {
         NavigationSplitView(preferredCompactColumn: $compactColumn) {
-            LibrarySidebar(selected: $selected, compactColumn: $compactColumn, checked: $checked, selecting: $selecting, query: $query, appSettings: $appSettings, storageSettings: $storageSettings, requestConfirmation: { confirmation = $0 }, tagFilter: filterBinding, visibleTags: visibleTags, editVisibleTags: {
+            LibrarySidebar(selected: $selected, compactColumn: $compactColumn, checked: $checked, selecting: $selecting, query: $query, appSettings: $appSettings, storageSettings: $storageSettings, usageGuide: $usageGuide, requestConfirmation: { confirmation = $0 }, tagFilter: filterBinding, visibleTags: visibleTags, editVisibleTags: {
                 draftVisibleTags = Set(visibleTags.map(TagColor.key))
                 editingVisibleTags = true
             }, screenshot: screenshotAction, screenshotBusy: screenshotBusy)
@@ -145,6 +146,11 @@ struct LibraryView: View {
                     if let id = await store.importFile(url) { showSavedCapture(id) }
                 }
             case .failure(let error): store.error = LibraryIssue(error)
+            }
+        }
+        .sheet(isPresented: $usageGuide) {
+            ClipSheet(title: "settings.guide.title", size: .large, parentSize: sheetParentSize) {
+                UsageGuideView()
             }
         }
         .sheet(isPresented: $appSettings) {
