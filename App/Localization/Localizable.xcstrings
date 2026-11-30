@@ -7631,6 +7631,40 @@
         }
       }
     },
+    "sync.v2.batchInterrupted": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download interrupted. Earlier completed clips may already be saved; refresh before continuing."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下载中断，先前完成的收藏可能已保存，请刷新后继续。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下載中斷，先前完成的收藏可能已儲存，請重新整理後繼續。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ダウンロードが中断されました。完了した項目は保存済みの場合があります。更新してから続けてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다운로드가 중단되었습니다. 이전에 완료한 클립은 저장되었을 수 있습니다. 새로 고친 후 계속하세요."
+          }
+        }
+      }
+    },
     "sync.v2.budget": {
       "localizations": {
         "en": {
@@ -7733,6 +7767,40 @@
         }
       }
     },
+    "sync.v2.catalog": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cloud clips"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "云端收藏"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "雲端收藏"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クラウドクリップ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "클라우드 클립"
+          }
+        }
+      }
+    },
     "sync.v2.changeBudget": {
       "localizations": {
         "en": {
@@ -7798,6 +7866,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "미참조 로컬 리소스 정리"
+          }
+        }
+      }
+    },
+    "sync.v2.cleanupAssets": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unused resources in this batch"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本批未引用资源"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本批未引用資源"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今回の未使用リソース"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이번 미사용 리소스"
+          }
+        }
+      }
+    },
+    "sync.v2.cleanupBytes": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estimated removable bytes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "预计可清理容量"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "預計可清理容量"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "削除可能容量の推定"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "정리 가능 용량 추정"
           }
         }
       }
@@ -7868,6 +8004,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "다음 실행 시 어떤 클립에서도 참조하지 않는 등록된 리소스만 제거합니다. 기존 클립과 공유 리소스는 유지됩니다."
+          }
+        }
+      }
+    },
+    "sync.v2.cleanupDone": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cleanup confirmed. Usage refreshed."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清理已确认，容量已刷新。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清理已確認，容量已重新整理。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "削除を確認し、使用量を更新しました。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "정리가 확인되었으며 사용량을 갱신했습니다."
           }
         }
       }
@@ -7976,6 +8146,108 @@
         }
       }
     },
+    "sync.v2.cloudCleanup": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clean unused cloud resources"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清理未引用云端资源"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清理未引用雲端資源"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未使用のクラウドリソースを削除"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "미사용 클라우드 리소스 정리"
+          }
+        }
+      }
+    },
+    "sync.v2.cloudCleanupConsent": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove only these previewed unused cloud resources? The server checks the exact version and references again. Actual iCloud free space may update later."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅清理本次预览的未引用云端资源？服务器会再次核对版本和引用关系，实际 iCloud 剩余容量可能稍后更新。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "僅清理本次預覽的未引用雲端資源？伺服器會再次核對版本和引用關係，實際 iCloud 剩餘容量可能稍後更新。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "確認した未使用リソースのみ削除しますか？サーバーは版と参照を再確認します。iCloud の空き容量の反映には時間がかかる場合があります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "미리 본 미사용 리소스만 제거할까요? 서버가 버전과 참조를 다시 확인합니다. 실제 iCloud 여유 공간은 나중에 갱신될 수 있습니다."
+          }
+        }
+      }
+    },
+    "sync.v2.cloudCleanupDescription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview up to 40 unused resources at a time. Referenced assets and local clips are not removed."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每次预览最多40个未引用资源，不删除仍被引用的资源或本地收藏。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每次預覽最多40個未引用資源，不刪除仍被引用的資源或本機收藏。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一度に最大40件の未使用リソースを確認します。参照中のリソースやローカルクリップは削除されません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "한 번에 최대 40개의 미사용 리소스를 미리 봅니다. 참조 중인 리소스와 로컬 클립은 제거하지 않습니다."
+          }
+        }
+      }
+    },
     "sync.v2.cloudClips": {
       "localizations": {
         "en": {
@@ -8044,6 +8316,40 @@
         }
       }
     },
+    "sync.v2.conflicts": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conflicts"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "冲突"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "衝突"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "競合"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "충돌"
+          }
+        }
+      }
+    },
     "sync.v2.connectConsent": {
       "localizations": {
         "en": {
@@ -8078,6 +8384,278 @@
         }
       }
     },
+    "sync.v2.copyConsent": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save a separate local-only copy of this exact cloud version. The original conflict remains unchanged."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将此云端版本另存为独立的仅本地收藏，不改变原有冲突。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "將此雲端版本另存為獨立的僅本機收藏，不改變原有衝突。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このクラウド版を独立したローカルコピーとして保存します。元の競合は変更されません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 클라우드 버전을 별도 로컬 사본으로 저장합니다. 원래 충돌은 변경되지 않습니다."
+          }
+        }
+      }
+    },
+    "sync.v2.copyRemote": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save cloud version as local copy"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将云端版本另存本地"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "將雲端版本另存本機"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クラウド版をローカルコピーとして保存"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "클라우드 버전을 로컬 사본으로 저장"
+          }
+        }
+      }
+    },
+    "sync.v2.copySaved": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local copy saved."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本地副本已保存。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本機副本已儲存。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ローカルコピーを保存しました。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "로컬 사본을 저장했습니다."
+          }
+        }
+      }
+    },
+    "sync.v2.download": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download to this device"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下载到本机"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下載到本機"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この端末にダウンロード"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 기기에 다운로드"
+          }
+        }
+      }
+    },
+    "sync.v2.downloadCompleted": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Completed or already current"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已完成或无需更新"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已完成或無需更新"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完了または更新不要"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "완료 또는 최신 상태"
+          }
+        }
+      }
+    },
+    "sync.v2.downloadConsent": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download the selected versions with a 64 MiB asset transfer budget. Local changes and conflicts are preserved."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下载选中的版本，本批资源传输上限为 64 MiB。保留本地修改和冲突内容。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下載選取的版本，本批資源傳輸上限為 64 MiB。保留本機修改和衝突內容。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択した版をダウンロードします。転送上限は 64 MiB です。ローカルの変更と競合は保持されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "선택한 버전을 다운로드합니다. 전송 한도는 64 MiB이며 로컬 변경과 충돌은 유지됩니다."
+          }
+        }
+      }
+    },
+    "sync.v2.downloadDeferred": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deferred or cloud changed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "容量不足或云端已变化"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "容量不足或雲端已變更"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "延期またはクラウド変更"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "보류 또는 클라우드 변경"
+          }
+        }
+      }
+    },
+    "sync.v2.downloadSelected": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download selected"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下载选中收藏"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下載選取收藏"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択項目をダウンロード"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "선택 항목 다운로드"
+          }
+        }
+      }
+    },
     "sync.v2.estimateNotice": {
       "localizations": {
         "en": {
@@ -8108,6 +8686,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Clip 사용량 추정치이며 Apple 계정의 iCloud 여유 공간이 아닙니다."
+          }
+        }
+      }
+    },
+    "sync.v2.largeDownloadConsent": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download this exact version without the batch size limit? Large clips may use significant storage and network data. Local changes are preserved."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下载此指定版本，不受批量传输上限限制？大型收藏可能占用较多空间和网络流量，本地修改仍会保留。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下載此指定版本，不受批次傳輸上限限制？大型收藏可能占用較多空間及網路流量，本機修改仍會保留。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この版を一括転送上限なしでダウンロードしますか？大きなクリップは容量や通信量を消費します。ローカル変更は保持されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "일괄 전송 한도 없이 이 버전을 다운로드할까요? 큰 클립은 저장 공간과 데이터를 많이 사용할 수 있으며 로컬 변경은 유지됩니다."
           }
         }
       }
@@ -8214,6 +8826,40 @@
         }
       }
     },
+    "sync.v2.nextPage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next page"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下一页"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下一頁"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "次のページ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다음 페이지"
+          }
+        }
+      }
+    },
     "sync.v2.noLimit": {
       "localizations": {
         "en": {
@@ -8313,6 +8959,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "동기화 대기"
+          }
+        }
+      }
+    },
+    "sync.v2.previewCleanup": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview cleanup"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "预览清理"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "預覽清理"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "削除内容を確認"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "정리 미리 보기"
           }
         }
       }
@@ -8454,6 +9134,74 @@
         }
       }
     },
+    "sync.v2.refreshAfterAction": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refresh the cloud directory before further actions."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "继续操作前请刷新云端目录。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "繼續操作前請重新整理雲端目錄。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "次の操作前にクラウド一覧を更新してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다음 작업 전에 클라우드 목록을 새로 고치세요."
+          }
+        }
+      }
+    },
+    "sync.v2.refreshCatalog": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refresh cloud clips"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刷新云端收藏"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新整理雲端收藏"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クラウドクリップを更新"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "클라우드 클립 새로 고침"
+          }
+        }
+      }
+    },
     "sync.v2.refreshUsage": {
       "localizations": {
         "en": {
@@ -8484,6 +9232,108 @@
           "stringUnit": {
             "state": "translated",
             "value": "클라우드 사용량 새로 고침"
+          }
+        }
+      }
+    },
+    "sync.v2.remoteOnly": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only in cloud"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅云端"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "僅雲端"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クラウドのみ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "클라우드에만 있음"
+          }
+        }
+      }
+    },
+    "sync.v2.remoteRemoved": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cloud copy removed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "云端副本已移除"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "雲端副本已移除"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クラウドコピー削除済み"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "클라우드 사본 제거됨"
+          }
+        }
+      }
+    },
+    "sync.v2.remoteUpdate": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cloud update available"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "云端有更新"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "雲端有更新"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クラウドに更新あり"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "클라우드 업데이트 있음"
           }
         }
       }
@@ -8689,6 +9539,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "클라우드 사본 제거"
+          }
+        }
+      }
+    },
+    "sync.v2.withdrawDone": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cloud copy removed. Local clips retained."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "云端副本已移除，本地收藏已保留。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "雲端副本已移除，本機收藏已保留。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クラウドコピーを削除しました。ローカルクリップは保持されています。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "클라우드 사본을 제거했습니다. 로컬 클립은 유지됩니다."
+          }
+        }
+      }
+    },
+    "sync.v2.withdrawRemoteConsent": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove this exact cloud version from iCloud? Existing local copies are retained, including copies on other devices."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从 iCloud 移除此指定版本？包括其他设备在内的已有本地副本会保留。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "從 iCloud 移除此指定版本？包括其他裝置在內的已有本機副本會保留。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この版を iCloud から削除しますか？他の端末を含む既存のローカルコピーは保持されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud에서 이 버전을 제거할까요? 다른 기기를 포함한 기존 로컬 사본은 유지됩니다."
           }
         }
       }

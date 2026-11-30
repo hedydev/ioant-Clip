@@ -61,6 +61,10 @@ struct SyncSettingsView: View {
                     ModalDescription(key:issue)
                 }
             }
+            if store.cloudAvailable, let account = store.activeCloudAccount {
+                CloudCatalogSection(account:account).id(account)
+                CloudCleanupSection(account:account).id(account)
+            }
         }
         .confirmationDialog(Text("sync.consent.title"),isPresented:$confirmConnect,titleVisibility:.visible) {
             Button("sync.connect") { Task { await store.connectV2Cloud() } }

@@ -187,6 +187,134 @@ import OSLog
         }
     }
 
+    func loadRemoteCloudPage(account: SyncAccount, generation: UUID? = nil,
+                             after: UUID? = nil) async -> ClipCloudImportWorker.RemotePage? {
+        guard cloudAvailable, !cloudBusy, activeCloudAccount == account else { return nil }
+        cloudBusy = true
+        cloudIssue = nil
+        defer { cloudBusy = false }
+        do {
+            let worker = try ClipCloudImportWorker(root:root,transport:try v2Transport())
+            return try await worker.remotePage(account:account,generation:generation,after:after,limit:40)
+        } catch {
+            cloudIssue = "sync.v2.cloudError"
+            return nil
+        }
+    }
+
+    private func refreshAfterCloudImport() {
+        if let repository {
+            do { try refresh(repository) }
+            catch { captureRefreshPending = true; self.error = LibraryIssue(error) }
+        }
+    }
+
+    func downloadRemoteClips(account: SyncAccount, selections: [ClipCloudImportWorker.Selection],
+                             singleLargeClip: Bool = false) async -> ClipCloudImportWorker.BatchResult? {
+        guard cloudAvailable, !cloudBusy, activeCloudAccount == account,
+              !singleLargeClip || selections.count == 1 else { return nil }
+        cloudBusy = true
+        cloudIssue = nil
+        defer {
+            refreshAfterCloudImport()
+            cloudBusy = false
+        }
+        do {
+            let worker = try ClipCloudImportWorker(root:root,transport:try v2Transport())
+            return try await worker.pullBatch(account:account,selections:selections,
+                                              maxDownloadBytes:singleLargeClip ? Int64.max : 64*1024*1024)
+        } catch {
+            // Earlier per-clip commits can survive an interrupted batch.
+            cloudIssue = "sync.v2.batchInterrupted"
+            return nil
+        }
+    }
+
+    func saveRemoteConflictCopy(account: SyncAccount, selection: ClipCloudImportWorker.Selection) async -> Bool {
+        guard cloudAvailable, !cloudBusy, activeCloudAccount == account else { return false }
+        cloudBusy = true
+        cloudIssue = nil
+        defer {
+            refreshAfterCloudImport()
+            cloudBusy = false
+        }
+        do {
+            let worker = try ClipCloudImportWorker(root:root,transport:try v2Transport())
+            return try await worker.keepRemoteCopy(account:account,clipID:selection.id,version:selection.version) != nil
+        } catch {
+            cloudIssue = "sync.v2.cloudError"
+            return false
+        }
+    }
+
+    /// Explicit remote-directory version, including clips absent locally.
+    /// A stale selection cannot withdraw a newer remote version.
+    func withdrawRemoteClip(account: SyncAccount, selection: ClipCloudImportWorker.Selection) async -> Bool {
+        guard cloudAvailable, !cloudBusy, activeCloudAccount == account else { return false }
+        cloudBusy = true
+        cloudIssue = nil
+        defer {
+            cloudUsage = nil
+            listRevision += 1
+            cloudBusy = false
+        }
+        do {
+            let transport = try v2Transport()
+            let manifest = try await transport.fetchManifest(account:account)
+            try ClipCloudPlanner.validateManifest(manifest,expectedAccount:account)
+            guard manifest.entries[selection.id]?.version == selection.version,
+                  manifest.entries[selection.id]?.disposition == .synchronized else {
+                throw ClipCloudPlanningError.staleVersion
+            }
+            let root = root
+            let intent = try await Task.detached(priority:.utility) {
+                let db = try ClipLocalRepository(root:root,create:false)
+                guard try db.activeCloudAccount() == account else { throw ClipCloudQueueError.inactiveAccount }
+                return try db.enqueueCloudRemoval(account:account,clipID:selection.id,expectedVersion:selection.version)
+            }.value
+            let worker = try ClipCloudDispatchWorker(root:root,transport:transport)
+            let result = try await worker.dispatch(account:account,id:intent.id)
+            guard result == .acknowledged else {
+                cloudIssue = "sync.v2.reconcileNeeded"
+                return false
+            }
+            return true
+        } catch {
+            cloudIssue = "sync.v2.cloudError"
+            return false
+        }
+    }
+
+    func previewV2CloudCleanup(account: SyncAccount) async -> ClipCloudCleanupPreview? {
+        guard cloudAvailable, !cloudBusy, activeCloudAccount == account else { return nil }
+        cloudBusy = true
+        cloudIssue = nil
+        defer { cloudBusy = false }
+        do {
+            let worker = try ClipCloudMaintenanceWorker(root:root,transport:try v2Transport())
+            return try await worker.previewCleanup(account:account)
+        } catch {
+            cloudIssue = "sync.v2.cloudError"
+            return nil
+        }
+    }
+
+    func confirmV2CloudCleanup(_ preview: ClipCloudCleanupPreview) async -> Bool {
+        guard cloudAvailable, !cloudBusy, activeCloudAccount == preview.account else { return false }
+        cloudBusy = true
+        cloudIssue = nil
+        defer { cloudBusy = false }
+        do {
+            let worker = try ClipCloudMaintenanceWorker(root:root,transport:try v2Transport())
+            cloudUsage = try await worker.cleanup(account:preview.account,confirmed:preview)
+            return true
+        } catch {
+            cloudUsage = nil
+            cloudIssue = "sync.v2.cloudError"
+            return false
+        }
+    }
+
     func changeV2CloudBudget(_ bytes: Int64?) async {
         guard !cloudBusy, let account = activeCloudAccount, let snapshot = cloudUsage, cloudAvailable else { return }
         cloudBusy = true
