@@ -326,6 +326,16 @@ public final class ClipLocalRepository {
     public func readPage(query text: String = "", filter: TagFilter = .all, after: Row? = nil, limit: Int = 40) throws -> Page {
         try transaction(begin: "BEGIN") {
             var (condition,args) = predicate(text,filter)
+            // Search first page and exact total in one statement: the window
+            // counts matches before LIMIT, avoiding a second full-text scan.
+            if !text.isEmpty, after == nil {
+                args.append(.integer(max(1,min(limit,100))))
+                let matches = try query("SELECT c.id,COUNT(*) OVER () FROM clips c" + condition +
+                    " ORDER BY c.created DESC,c.id ASC LIMIT ?",args) {
+                    (try uuid($0,0),Int(sqlite3_column_int64($0,1)))
+                }
+                return Page(rows:try matches.map(\.0).compactMap(row),total:matches.first?.1 ?? 0)
+            }
             let total = after == nil ? try count(where: condition,args: args) : nil
             if let after {
                 let time = after.createdAt.timeIntervalSinceReferenceDate
@@ -343,7 +353,16 @@ public final class ClipLocalRepository {
         var args: [Value] = []
         if !text.isEmpty {
             let key = Value.text(Self.searchKey(text))
-            sql += " AND (instr(c.title_search,?)>0 OR EXISTS(SELECT 1 FROM clip_parts p WHERE p.note_id=c.id AND instr(p.search,?)>0) OR EXISTS(SELECT 1 FROM clip_tags t WHERE t.note_id=c.id AND instr(t.key,?)>0))"
+            // Set-based matching scans each normalized search field once.
+            // IN deduplicates IDs even if multiple fields or parts match.
+            // Keep literal instr semantics (including CJK and punctuation).
+            sql += """
+                 AND c.id IN (
+                    SELECT id FROM clips WHERE instr(title_search,?)>0
+                    UNION ALL SELECT note_id FROM clip_parts WHERE instr(search,?)>0
+                    UNION ALL SELECT note_id FROM clip_tags WHERE instr(key,?)>0
+                 )
+                """
             args += [key,key,key]
         }
         switch filter {
