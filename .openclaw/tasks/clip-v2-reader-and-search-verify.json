@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "title": "Paired search comparison, reader scale and complete regression",
+  "steps": [
+    {
+      "name": "paired_search",
+      "runtime": "bash",
+      "script": "scripts/run_v2_search_ab.sh",
+      "timeoutSeconds": 900
+    },
+    {
+      "name": "reader_scale",
+      "runtime": "bash",
+      "script": "scripts/run_v2_reader_scale.sh",
+      "timeoutSeconds": 300
+    },
+    {
+      "name": "full_regression",
+      "runtime": "bash",
+      "script": "scripts/validate.sh",
+      "timeoutSeconds": 900
+    }
+  ],
+  "artifacts": []
+}

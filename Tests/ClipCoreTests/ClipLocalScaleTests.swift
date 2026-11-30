@@ -1,4 +1,5 @@
 import Foundation
+import SQLite3
 import XCTest
 @testable import ClipCore
 
@@ -20,6 +21,68 @@ final class ClipLocalScaleTests: XCTestCase {
         values.sort()
         print(String(format:"SCALE n=%d %@ p50=%.2fms p95=%.2fms max=%.2fms",
                      count,name,values[9],values[18],values[19]))
+    }
+
+    // Compare the exact first-page SQL algorithms on one read-only
+    // connection and identical fixture, alternating order to reduce drift.
+    // Row hydration is identical and intentionally excluded.
+    private func compareSearchSQL(root: URL) throws {
+        var handle: OpaquePointer?
+        let rc = sqlite3_open_v2(root.appendingPathComponent("library-v2.sqlite3").path,&handle,SQLITE_OPEN_READONLY,nil)
+        defer { sqlite3_close(handle) }
+        guard rc == SQLITE_OK, let db = handle else { throw NSError(domain:"SearchAB",code:Int(rc)) }
+        let old = " WHERE (instr(c.title_search,?)>0 OR EXISTS(SELECT 1 FROM clip_parts p WHERE p.note_id=c.id AND instr(p.search,?)>0) OR EXISTS(SELECT 1 FROM clip_tags t WHERE t.note_id=c.id AND instr(t.key,?)>0))"
+        let new = " WHERE c.id IN (SELECT id FROM clips WHERE instr(title_search,?)>0 UNION ALL SELECT note_id FROM clip_parts WHERE instr(search,?)>0 UNION ALL SELECT note_id FROM clip_tags WHERE instr(key,?)>0)"
+        let order = " ORDER BY c.created DESC,c.id ASC LIMIT 40"
+        func run(_ sql: String,_ key: String) throws -> [(String,Int)] {
+            var stmt: OpaquePointer?
+            let status = sqlite3_prepare_v2(db,sql,-1,&stmt,nil)
+            guard status == SQLITE_OK, let stmt else { throw NSError(domain:"SearchAB.prepare",code:Int(status)) }
+            defer { sqlite3_finalize(stmt) }
+            let transient = unsafeBitCast(-1,to:sqlite3_destructor_type.self)
+            for i in 1...3 {
+                guard key.withCString({ sqlite3_bind_text(stmt,Int32(i),$0,-1,transient) }) == SQLITE_OK else {
+                    throw NSError(domain:"SearchAB.bind",code:1)
+                }
+            }
+            var rows: [(String,Int)] = []
+            while true {
+                let code = sqlite3_step(stmt)
+                if code == SQLITE_DONE { return rows }
+                guard code == SQLITE_ROW else { throw NSError(domain:"SearchAB.step",code:Int(code)) }
+                let id = String(cString:sqlite3_column_text(stmt,0))
+                let total = sqlite3_column_count(stmt) > 1 ? Int(sqlite3_column_int64(stmt,1)) : 0
+                rows.append((id,total))
+            }
+        }
+        for key in ["topic 99","not-present-7fbc","generated searchable"] {
+            func original() throws -> (Int,[String]) {
+                let total = try run("SELECT CAST(COUNT(*) AS TEXT) FROM clips c"+old,key)
+                let rows = try run("SELECT c.id FROM clips c"+old+order,key)
+                return (Int(total.first?.0 ?? "") ?? -1,rows.map(\.0))
+            }
+            func optimized() throws -> (Int,[String]) {
+                let rows = try run("SELECT c.id,COUNT(*) OVER () FROM clips c"+new+order,key)
+                return (rows.first?.1 ?? 0,rows.map(\.0))
+            }
+            var a: [Double] = [], b: [Double] = []
+            for i in 0..<22 {
+                let first: ((Int,[String]),Double)
+                let second: ((Int,[String]),Double)
+                if i%2 == 0 {
+                    first = try measureMillis(original)
+                    second = try measureMillis(optimized)
+                } else {
+                    second = try measureMillis(optimized)
+                    first = try measureMillis(original)
+                }
+                XCTAssertEqual(first.0.0,second.0.0)
+                XCTAssertEqual(first.0.1,second.0.1)
+                if i >= 2 { a.append(first.1); b.append(second.1) }
+            }
+            a.sort(); b.sort()
+            print(String(format:"SEARCH_AB n=10000 key=%@ old_p50=%.2fms old_p95=%.2fms new_p50=%.2fms new_p95=%.2fms",key,a[9],a[18],b[9],b[18]))
+        }
     }
 
     func testSyntheticLibraryScale() throws {
@@ -82,6 +145,9 @@ final class ClipLocalScaleTests: XCTestCase {
                 let u = try reader.usage()
                 XCTAssertEqual(u.clips,size)
                 XCTAssertEqual(u.referencedAssets,201)
+            }
+            if size == 10000, ProcessInfo.processInfo.environment["CLIP_RUN_SEARCH_AB"] == "1" {
+                try compareSearchSQL(root:root)
             }
             let firstID = try XCTUnwrap(first.rows.first?.id)
             try report("detail_read",count:size) {
