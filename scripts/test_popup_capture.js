@@ -7,7 +7,8 @@ const buttons = Object.fromEntries(['viewport','page','selection'].map(name => [
   name, {addEventListener(event, handler) { this[event] = handler; }}
 ]));
 const status = {dataset:{}};
-const elements = {...buttons,status};
+const connection = {dataset:{}};
+const elements = {...buttons,status,connection};
 const sample = {version:1,html:'<p>Fixture</p>',text:'Fixture',mode:'page'};
 const tab = {id:7,windowId:1,url:'https://example.com/'};
 let injectedResult, browserFailure = false, nativeFailure = false, queued, expectedMode = 'page', sent = 0;
@@ -43,10 +44,11 @@ const context = vm.createContext({
   capture(){},viewportCapture(meta,image){assert.equal(meta.sourceURL,tab.url);assert.ok(image.startsWith('data:image/png'));return screenshot;},
   localizePopup(){},message:key=>key,localizedError:error=>error.message,
   requestAnimationFrame: cb => { afterFrame = cb; },
-  setTimeout: cb => { deferred = cb; }
+  setTimeout: cb => { deferred = cb; return 1; }, clearTimeout:()=>{}
 });
 vm.runInContext(fs.readFileSync(path.join(base,'Popup/popup.js'),'utf8'),context);
 async function check(){
+  assert.equal(connection.textContent,'status_bridge_checking');
   assert.equal(pingCount,0);
   assert.deepEqual(engineLoads,[]);
   assert.ok(Object.values(buttons).every(button=>!button.disabled));
@@ -84,6 +86,8 @@ async function check(){
   assert.equal(status.textContent,'status_import_unconfirmed\nerror_native');
   assert.equal(status.dataset.state,'error');
   assert.equal(sent,4);
+  deferred();
+  assert.equal(connection.textContent,'status_bridge_unavailable');
   assert.ok(Object.values(buttons).every(button=>!button.disabled));
   assert.deepEqual(engineLoads,['../CaptureEngine/injected.js','../CaptureEngine/viewport.js']);
   console.log('PASS: deferred bridge ping, lazy engines; all three modes queue directly; errors, partial capture and duplicate-click guard verified');

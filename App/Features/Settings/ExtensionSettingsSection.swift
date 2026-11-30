@@ -27,6 +27,7 @@ struct ExtensionSettingsSection: View {
     @State private var shareEvidence: SharedExtensionEvidence?
     #if os(macOS)
     @State private var chrome = ChromeExtensionEvidence(registration: .unknown, lastContact: nil)
+    @State private var chromeInstalled = false
     #else
     @State private var shareEmbedded = false
     #endif
@@ -34,7 +35,7 @@ struct ExtensionSettingsSection: View {
     var body: some View {
         ModalSection(title: "settings.extensions") {
             #if os(macOS)
-            details("Chrome", icon: "globe", status: chrome.registration.label,
+            details("Chrome", icon: "globe", status: chromeInstalled ? chrome.registration.label : "settings.extensions.browserNotFound",
                     description: "settings.extensions.chrome.description")
             if let date = chrome.lastContact {
                 LabeledContent {
@@ -50,6 +51,7 @@ struct ExtensionSettingsSection: View {
                     NSWorkspace.shared.open([target], withApplicationAt: chromeURL, configuration: NSWorkspace.OpenConfiguration(), completionHandler: nil)
                 }
             } label: { Text(verbatim: language.localized("settings.extensions.openChrome")) }.buttonStyle(.bordered)
+                .disabled(!chromeInstalled)
             #else
             details("Chrome", icon: "globe", status: shareEmbedded ? "settings.extensions.shareAvailable" : "settings.extensions.notEmbedded",
                     description: "settings.extensions.mobileChrome.description")
@@ -125,6 +127,7 @@ struct ExtensionSettingsSection: View {
         let safariBundle = embedded.first { extensionPoint($0) == "com.apple.Safari.web-extension" }
         safariIdentifier = safariBundle?.bundleIdentifier
         #if os(macOS)
+        chromeInstalled = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.google.Chrome") != nil
         chrome = ChromeExtensionEvidence.read()
         #else
         shareEmbedded = embedded.contains { extensionPoint($0) == "com.apple.share-services" }
@@ -148,11 +151,12 @@ struct ExtensionSettingsSection: View {
 #if os(macOS)
 private struct ChromeExtensionEvidence {
     enum Registration {
-        case registered, absent, unknown
+        case registered, absent, wrongTarget, unknown
         var label: String {
             switch self {
             case .registered: "settings.extensions.registered"
             case .absent: "settings.extensions.notRegistered"
+            case .wrongTarget: "settings.extensions.wrongTarget"
             case .unknown: "settings.extensions.unknown"
             }
         }
@@ -180,7 +184,10 @@ private struct ChromeExtensionEvidence {
                let path = entry["path"] as? String,
                URL(fileURLWithPath: path).standardizedFileURL.path == root.appending(path: "host.py").standardizedFileURL.path,
                FileManager.default.isExecutableFile(atPath: path) {
-                status = .registered
+                if let target = config["app_path"] as? String,
+                   URL(fileURLWithPath: target).resolvingSymlinksInPath() == Bundle.main.bundleURL.resolvingSymlinksInPath() {
+                    status = .registered
+                } else { status = .wrongTarget }
             }
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
             status = .absent

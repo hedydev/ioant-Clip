@@ -3,7 +3,20 @@ if (typeof document !== 'undefined') {
   const status = document.querySelector('#status');
   const buttons = Array.from(document.querySelectorAll('button'));
   const viewportButton = document.querySelector('#viewport');
+  const connection = document.querySelector('#connection');
   let busy = false;
+  function connectionStatus(key, state = '') {
+    connection.dataset.i18n = key;
+    connection.dataset.state = state;
+    connection.textContent = message(key);
+  }
+  function applyConnection(reply) {
+    if (!reply?.ok || reply.state !== 'reachable') return connectionStatus('status_bridge_unavailable', 'error');
+    if (reply.appState === 'available') return connectionStatus('status_app_available', 'success');
+    if (reply.appState === 'missing' || reply.appState === 'invalid') return connectionStatus('status_app_target_missing', 'error');
+    connectionStatus('status_bridge_reachable');
+  }
+  connectionStatus('status_bridge_checking');
   function showStatus(text, state = '') { status.textContent = text; status.dataset.state = state; }
   function updateCapabilities() {
     const canScreenshot = typeof chrome.tabs.captureVisibleTab === 'function';
@@ -16,10 +29,16 @@ if (typeof document !== 'undefined') {
   // A slow or unavailable host must not block a capture action.
   requestAnimationFrame(() => setTimeout(() => {
     try {
+      const timeout = setTimeout(() => connectionStatus('status_bridge_unavailable', 'error'), 1500);
       Promise.resolve(chrome.runtime.sendNativeMessage('com.ioant.clip.capture', {version:1, action:'ping'}))
-        .then(reply => reply?.ok && reply.language ? applyAppLanguage(reply.language, document) : undefined)
-        .catch(() => {}).then(updateCapabilities);
-    } catch {}
+        .then(async reply => {
+          clearTimeout(timeout);
+          applyConnection(reply);
+          if (reply?.ok && reply.language) await applyAppLanguage(reply.language, document);
+        })
+        .catch(() => { clearTimeout(timeout); connectionStatus('status_bridge_unavailable', 'error'); })
+        .then(updateCapabilities);
+    } catch { connectionStatus('status_bridge_unavailable', 'error'); }
   }, 0));
   const scripts = new Map();
   function loadEngine(mode) {

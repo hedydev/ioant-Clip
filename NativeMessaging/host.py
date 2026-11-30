@@ -3,6 +3,7 @@
 import json
 import os
 import pathlib
+import plistlib
 import stat
 import struct
 import subprocess
@@ -94,14 +95,36 @@ def read_language(path):
         pass
     return None
 
+def app_state(config):
+    # A configured local bundle, not a process or global installation scan.
+    try:
+        app = pathlib.Path(config["app_path"])
+        if not app.is_absolute() or app.suffix != ".app":
+            return "invalid"
+        if not app.is_dir():
+            return "missing"
+        with (app / "Contents/Info.plist").open("rb") as handle:
+            info = plistlib.load(handle)
+        executable = info.get("CFBundleExecutable")
+        if (info.get("CFBundleIdentifier") != "com.ioant.clip.macos" or
+            not isinstance(executable, str) or not executable or pathlib.Path(executable).name != executable or executable in (".", "..")):
+            return "invalid"
+        binary = app / "Contents/MacOS" / executable
+        return "available" if binary.is_file() and os.access(binary, os.X_OK) else "invalid"
+    except (OSError, ValueError, KeyError, TypeError, plistlib.InvalidFileException):
+        return "invalid"
+
 def serve(input_stream, output_stream, origin, config, inbox, launch, contact_path=None):
     try:
         if origin not in config["allowed_origins"]:
             raise ValueError("Extension origin is not authorized.")
         message = receive(input_stream)
         if message == {"version": 1, "action": "ping"}:
-            record_contact(contact_path)
-            response = {"ok": True, "state": "reachable", "version": 1}
+            try:
+                record_contact(contact_path)
+            except OSError:
+                pass
+            response = {"ok": True, "state": "reachable", "version": 1, "appState": app_state(config)}
             language = read_language(contact_path.with_name("interface-language.json") if contact_path else None)
             if language:
                 response["language"] = language

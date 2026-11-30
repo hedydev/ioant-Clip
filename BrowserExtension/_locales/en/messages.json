@@ -88,5 +88,20 @@
   },
   "popup_selection_detail": {
     "message": "Save the content you selected"
+  },
+  "status_bridge_checking": {
+    "message": "Checking connection…"
+  },
+  "status_app_available": {
+    "message": "Clip app found · bridge reachable"
+  },
+  "status_bridge_reachable": {
+    "message": "Bridge reachable · app unverified"
+  },
+  "status_app_target_missing": {
+    "message": "Clip app path needs repair"
+  },
+  "status_bridge_unavailable": {
+    "message": "Connection not verified"
   }
 }

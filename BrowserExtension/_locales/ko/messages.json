@@ -88,5 +88,20 @@
   },
   "popup_selection_detail": {
     "message": "선택한 웹 콘텐츠 저장"
+  },
+  "status_bridge_checking": {
+    "message": "연결 확인 중…"
+  },
+  "status_app_available": {
+    "message": "Clip 앱 확인 · 브리지 사용 가능"
+  },
+  "status_bridge_reachable": {
+    "message": "브리지 연결 · 앱 미확인"
+  },
+  "status_app_target_missing": {
+    "message": "Clip 앱 경로 수정 필요"
+  },
+  "status_bridge_unavailable": {
+    "message": "연결 미확인"
   }
 }

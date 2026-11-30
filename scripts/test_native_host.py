@@ -49,7 +49,7 @@ class NativeHostTests(unittest.TestCase):
         self.assertFalse(self.run_message(message, origin="chrome-extension://unknown/")["ok"])
         self.assertFalse(self.contact.exists())
         result = self.run_message(message, launch=fail_launch)
-        self.assertEqual(result, {"ok": True, "state": "reachable", "version": 1})
+        self.assertEqual(result, {"ok": True, "state": "reachable", "version": 1, "appState": "invalid"})
         self.assertFalse(self.inbox.exists())
         self.assertEqual(set(json.loads(self.contact.read_text())), {"version", "unixSeconds"})
         (self.root / "interface-language.json").write_text(json.dumps({"version":1,"language":"zh-Hans"}))
@@ -57,6 +57,21 @@ class NativeHostTests(unittest.TestCase):
         (self.root / "interface-language.json").write_text(json.dumps({"version":1,"language":"../../bad"}))
         self.assertNotIn("language", self.run_message(message, launch=fail_launch))
         self.assertEqual(self.contact.stat().st_mode & 0o777, 0o600)
+    def test_ping_valid_missing_and_wrong_app(self):
+        app = self.root / "Clip.app"
+        self.config["app_path"] = str(app)
+        ping = {"version":1,"action":"ping"}
+        self.assertEqual(self.run_message(ping)["appState"], "missing")
+        (app/"Contents/MacOS").mkdir(parents=True)
+        info = app/"Contents/Info.plist"
+        info.write_bytes(plistlib.dumps({"CFBundleIdentifier":"com.ioant.clip.macos","CFBundleExecutable":"Clip"}))
+        self.assertEqual(self.run_message(ping)["appState"], "invalid")
+        exe = app/"Contents/MacOS/Clip"
+        exe.write_text("fixture"); exe.chmod(0o700)
+        self.assertEqual(self.run_message(ping)["appState"], "available")
+        info.write_bytes(plistlib.dumps({"CFBundleIdentifier":"com.example.other","CFBundleExecutable":"Clip"}))
+        self.assertEqual(self.run_message(ping)["appState"], "invalid")
+        self.assertFalse(self.inbox.exists())
     def test_viewport_capture(self):
         self.capture["mode"] = "viewport"
         self.capture["html"] = '<img src="data:image/png;base64,AA==">'

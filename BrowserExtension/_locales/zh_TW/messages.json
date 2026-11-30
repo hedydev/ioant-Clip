@@ -88,5 +88,20 @@
   },
   "popup_selection_detail": {
     "message": "儲存網頁中選取的內容"
+  },
+  "status_bridge_checking": {
+    "message": "正在檢查連線…"
+  },
+  "status_app_available": {
+    "message": "已找到 Clip App · 橋接可用"
+  },
+  "status_bridge_reachable": {
+    "message": "橋接可用 · App 未確認"
+  },
+  "status_app_target_missing": {
+    "message": "Clip App 路徑需要修復"
+  },
+  "status_bridge_unavailable": {
+    "message": "尚未確認連線"
   }
 }

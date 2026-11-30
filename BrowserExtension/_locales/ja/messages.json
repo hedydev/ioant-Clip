@@ -88,5 +88,20 @@
   },
   "popup_selection_detail": {
     "message": "選択範囲の内容を保存"
+  },
+  "status_bridge_checking": {
+    "message": "接続を確認中…"
+  },
+  "status_app_available": {
+    "message": "Clip アプリあり・接続可能"
+  },
+  "status_bridge_reachable": {
+    "message": "接続可能・アプリ未確認"
+  },
+  "status_app_target_missing": {
+    "message": "Clip のパスを修復してください"
+  },
+  "status_bridge_unavailable": {
+    "message": "接続を確認できません"
   }
 }

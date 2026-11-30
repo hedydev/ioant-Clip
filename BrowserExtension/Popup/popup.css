@@ -32,7 +32,7 @@ html { width: 320px; min-width: 320px; background: var(--background); }
 html[data-platform="ios"] { width: 320px; min-width: 0; max-width: 100%; }
 body { width: 100%; margin: 0; padding: 16px 12px 12px; background: var(--background); color: var(--label); }
 .brand { display: flex; align-items: center; gap: 11px; padding: 0 3px; margin-bottom: 17px; }
-.brand-mark { width: 32px; height: 32px; flex: none; color: var(--focus); }
+.brand-mark { width: 32px; height: 32px; flex: none; object-fit: contain; }
 .brand > div { flex: 1; min-width: 0; }
 h1 { margin: 0 0 3px; font-size: 18px; line-height: 1.25; font-weight: 600; letter-spacing: -.35px; white-space: nowrap; }
 .brand p { margin: 0; color: var(--secondary); font-size: 12px; line-height: 1.45; }
@@ -52,3 +52,6 @@ button:disabled { opacity: .45; cursor: default; }
 #status:empty { display: none; }
 #status[data-state="success"] { color: var(--success); }
 #status[data-state="error"] { color: var(--error); }
+
+#connection[data-state="success"] { color: var(--success); }
+#connection[data-state="error"] { color: var(--error); }

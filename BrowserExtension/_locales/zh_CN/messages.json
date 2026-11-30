@@ -88,5 +88,20 @@
   },
   "popup_selection_detail": {
     "message": "保存网页中选中的内容"
+  },
+  "status_bridge_checking": {
+    "message": "正在检测连接…"
+  },
+  "status_app_available": {
+    "message": "已找到 Clip 客户端 · 桥接可用"
+  },
+  "status_bridge_reachable": {
+    "message": "桥接可用 · 客户端未确认"
+  },
+  "status_app_target_missing": {
+    "message": "Clip 客户端路径需要修复"
+  },
+  "status_bridge_unavailable": {
+    "message": "未确认连接"
   }
 }
