@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Validate simplified browser popup and shared extension resources",
+  "steps": [
+    {
+      "name": "popup_contract",
+      "runtime": "bash",
+      "script": "scripts/test_extension_popup.sh",
+      "timeoutSeconds": 90
+    }
+  ],
+  "artifacts": []
+}

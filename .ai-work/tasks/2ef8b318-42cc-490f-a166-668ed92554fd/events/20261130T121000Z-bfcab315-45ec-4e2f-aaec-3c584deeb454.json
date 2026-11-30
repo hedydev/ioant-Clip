@@ -1,0 +1,36 @@
+{
+  "schema_version": 2,
+  "event_id": "bfcab315-45ec-4e2f-aaec-3c584deeb454",
+  "task_id": "2ef8b318-42cc-490f-a166-668ed92554fd",
+  "event_type": "task_created",
+  "occurred_at": "2026-11-30T12:10:00Z",
+  "actor": {
+    "actor_type": "ai",
+    "ai_name": "ChatGPT",
+    "ai_session_id": "7afc35aa-6e15-4c52-99b5-1633e2a8b940"
+  },
+  "ledger_branch": "main",
+  "development_branch": "main",
+  "observed_commit": "c2bbeea7de314ca61409c61d9256f78d679d8cce",
+  "message": "Owner removed ChatGPT-specific, copy-only and capture-file export popup actions; use iOS-style three action list.",
+  "changes": {
+    "status": {
+      "from": null,
+      "to": "awaiting_automated_validation"
+    },
+    "priority": {
+      "from": null,
+      "to": "P1"
+    },
+    "task_type": {
+      "from": null,
+      "to": "improvement"
+    },
+    "current_ai_session_id": {
+      "from": null,
+      "to": "7afc35aa-6e15-4c52-99b5-1633e2a8b940"
+    }
+  },
+  "evidence": [],
+  "supersedes_event_id": null
+}

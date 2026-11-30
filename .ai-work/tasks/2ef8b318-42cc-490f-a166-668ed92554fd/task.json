@@ -1,0 +1,40 @@
+{
+  "schema_version": 2,
+  "task_id": "2ef8b318-42cc-490f-a166-668ed92554fd",
+  "created_at": "2026-11-30T12:10:00Z",
+  "created_by": {
+    "actor_type": "ai",
+    "ai_name": "ChatGPT",
+    "ai_session_id": "7afc35aa-6e15-4c52-99b5-1633e2a8b940"
+  },
+  "ledger_branch": "main",
+  "development_branch": "main",
+  "objective": "Simplify extension popup to three universal direct-save actions in iOS-style grouped layout",
+  "scope": [
+    "BrowserExtension/Popup",
+    "BrowserExtension/_locales",
+    "BrowserExtension/manifest.json",
+    "scripts/test_popup_capture.js",
+    "scripts/test_extension_localization.py"
+  ],
+  "target_ids": [
+    "browser-extension",
+    "macos-client",
+    "ios-client"
+  ],
+  "acceptance_criteria": [
+    "Only page, viewport, selection visible",
+    "No clipboard-only or capture-file export actions",
+    "Three actions use existing native bridge and clear localized errors",
+    "Five-language dark/light styles and Safari resource generation",
+    "Visual browser acceptance"
+  ],
+  "deduplication_key": "browser-extension-popup-three-direct-actions",
+  "parent_task_id": null,
+  "relations": [
+    {
+      "type": "relates_to",
+      "task_id": "c433cb34-4db4-4883-a58c-46d8a92a7cc2"
+    }
+  ]
+}

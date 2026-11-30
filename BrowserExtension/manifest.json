@@ -1,12 +1,11 @@
 {
   "manifest_version": 3,
   "name": "__MSG_extension_name__",
-  "version": "0.4.6",
+  "version": "0.4.7",
   "description": "__MSG_extension_description__",
   "permissions": [
     "activeTab",
     "scripting",
-    "clipboardWrite",
     "nativeMessaging"
   ],
   "action": {

@@ -9,34 +9,19 @@
     "message": "收藏至 ioant-Clip"
   },
   "popup_description": {
-    "message": "擷取網頁內容並保留樣式。"
-  },
-  "popup_answer": {
-    "message": "最新 ChatGPT 回答"
+    "message": "直接儲存至 ioant-Clip。"
   },
   "popup_page": {
-    "message": "整頁 · 保留版面"
+    "message": "整頁擷取"
   },
   "popup_viewport": {
-    "message": "可見頁面 · 原貌截圖"
+    "message": "可見頁面"
   },
   "popup_selection": {
     "message": "選取內容"
   },
-  "popup_export": {
-    "message": "匯出擷取檔案"
-  },
-  "popup_copy": {
-    "message": "僅複製帶樣式內容（在 Clip 中貼上）"
-  },
   "status_capturing": {
     "message": "正在擷取…"
-  },
-  "status_copied": {
-    "message": "已複製帶樣式內容，在 ioant-Clip 中貼上即可收藏。"
-  },
-  "status_copy_unavailable": {
-    "message": "無法複製，請匯出擷取檔案。"
   },
   "status_sent": {
     "message": "已傳送至 ioant-Clip，應用程式將自動匯入。"
@@ -45,13 +30,10 @@
     "message": "已在本機排隊，開啟 ioant-Clip 即可匯入。"
   },
   "status_import_unconfirmed": {
-    "message": "尚未確認直接匯入，可在下方匯出擷取檔案。"
+    "message": "尚未確認匯入。請檢查 ioant-Clip 與瀏覽器連線後再試。"
   },
   "status_partial": {
     "message": "部分內容或圖片未能擷取。"
-  },
-  "status_exported": {
-    "message": "已匯出擷取檔案，僅在需要時手動匯入。"
   },
   "error_no_tab": {
     "message": "沒有作用中的分頁。"
@@ -97,5 +79,14 @@
   },
   "error_viewport_unavailable": {
     "message": "目前瀏覽器不支援可見網頁截圖。"
+  },
+  "popup_page_detail": {
+    "message": "保留網頁版面與樣式"
+  },
+  "popup_viewport_detail": {
+    "message": "儲存目前頁面原貌截圖"
+  },
+  "popup_selection_detail": {
+    "message": "儲存網頁中選取的內容"
   }
 }

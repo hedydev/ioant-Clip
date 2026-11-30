@@ -2,18 +2,14 @@ if (typeof document !== 'undefined') {
   localizePopup(document);
   const status = document.querySelector('#status');
   const buttons = Array.from(document.querySelectorAll('button'));
-  const exportButton = document.querySelector('#export');
-  let latestCapture = null;
   const viewportButton = document.querySelector('#viewport');
-  const copyToggle = document.querySelector('#copy');
+  let busy = false;
+  function showStatus(text, state = '') { status.textContent = text; status.dataset.state = state; }
   function updateCapabilities() {
     const canScreenshot = typeof chrome.tabs.captureVisibleTab === 'function';
-    viewportButton.disabled = !canScreenshot;
+    buttons.forEach(button => button.disabled = busy);
+    viewportButton.disabled = busy || !canScreenshot;
     viewportButton.title = canScreenshot ? '' : message('error_viewport_unavailable');
-    const canCopy = typeof navigator.clipboard?.write === 'function' && typeof ClipboardItem !== 'undefined';
-    copyToggle.disabled = !canCopy;
-    if (!canCopy) copyToggle.checked = false;
-    copyToggle.title = canCopy ? '' : message('status_copy_unavailable');
   }
   updateCapabilities();
   // Opening the popup verifies the native bridge without reading or sending a page.
@@ -24,15 +20,12 @@ if (typeof document !== 'undefined') {
       new Promise(resolve => setTimeout(() => resolve(null), 1500))
     ]).then(reply => reply?.ok && reply.language ? applyAppLanguage(reply.language, document) : undefined).catch(() => {}).then(updateCapabilities);
   } catch {}
-  function download(data) {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
-    const a = document.createElement('a'); a.href = url;
-    a.download = (data.title.replace(/[\\/:*?"<>|]/g,'_').slice(0,70) || 'web-capture') + '.ioantclip.json';
-    a.click(); setTimeout(() => URL.revokeObjectURL(url), 30000);
-  }
   async function save(mode) {
-    buttons.forEach(b => b.disabled = true); await languageReady; status.textContent = message('status_capturing');
-    latestCapture = null;
+    if (busy) return;
+    busy = true;
+    updateCapabilities();
+    await languageReady;
+    showStatus(message('status_capturing'));
     try {
       const [tab] = await chrome.tabs.query({active:true,currentWindow:true});
       if (!tab?.id) throw new Error('error_no_tab');
@@ -60,28 +53,20 @@ if (typeof document !== 'undefined') {
         if (!result?.capture) throw new Error('error_capture_result');
         data = result.capture;
       }
-      latestCapture = data;
-      let resultMessage;
-      const copyOnly = document.querySelector('#copy').checked;
-      if (copyOnly) {
-        try {
-          await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([data.html],{type:'text/html'}),'text/plain':new Blob([data.text],{type:'text/plain'})})]);
-          resultMessage = message('status_copied');
-        } catch { resultMessage = message('status_copy_unavailable'); }
-      } else try {
+      let resultMessage, state = 'success';
+      try {
         const reply = await chrome.runtime.sendNativeMessage('com.ioant.clip.capture', {version:1, action:'capture', capture:data});
         if (!reply?.ok || reply.state !== 'queued') throw new Error(reply?.error || 'error_native');
         resultMessage = reply.opened ? message('status_sent') : message('status_queued');
       } catch(error) {
+        state = 'error';
         resultMessage = [message('status_import_unconfirmed'), localizedError(error, 'error_native')].join('\n');
       }
-      status.textContent = [resultMessage, data.truncated ? message('status_partial') : ''].filter(Boolean).join('\n');
-    } catch(error) { status.textContent = localizedError(error); }
-    finally { buttons.forEach(b => b.disabled = false); exportButton.disabled = !latestCapture; updateCapabilities(); }
+      showStatus([resultMessage, data.truncated ? message('status_partial') : ''].filter(Boolean).join('\n'), state === 'success' && data.truncated ? '' : state);
+    } catch(error) { showStatus(localizedError(error), 'error'); }
+    finally { busy = false; updateCapabilities(); }
   }
   document.querySelector('#viewport').addEventListener('click', () => save('viewport'));
   document.querySelector('#page').addEventListener('click', () => save('page'));
-  document.querySelector('#answer').addEventListener('click', () => save('answer'));
   document.querySelector('#selection').addEventListener('click', () => save('selection'));
-  exportButton.addEventListener('click', () => { if (latestCapture) { download(latestCapture); status.textContent = message('status_exported'); } });
 }
