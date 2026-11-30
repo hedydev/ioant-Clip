@@ -13,6 +13,12 @@ Requires macOS 14+, Xcode 15+ (with iOS 17+ SDK), and XcodeGen. Run from the rep
 
 Select ioant-Clip-macOS or ioant-Clip-iOS. For an iPhone/iPad device, select your signing team in Xcode. macOS and generic iOS Simulator builds were verified for the R1 baseline; physical device installation is separate.
 
+## Build from Ioant Local Service (ILS)
+
+The Mac-local ILS server at `http://127.0.0.1:8787` now has a dedicated **ioant-Clip** project linked to this checkout. Three package-only Profiles are declared in `.ils/project.json`: **macOS Internal Test** (Apple Development DMG), **iOS Simulator** (ZIP), and **iOS Ad Hoc** (registered-device IPA). They use the extension-enabled XcodeGen project, not the bare app-only project. ILS handles job status and downloadable artifacts; the project build scripts never auto-install or launch Clip.
+
+The actual Mac ILS project/profile import completed on 2026-11-30. Full signed packaging and real iPhone/iPad installation remain separate validation, and **TestFlight/App Store/Production CloudKit are not enabled** until release-readiness gates pass. See [ILS build and signing contract](docs/ILS-BUILD.md) and [release readiness](docs/RELEASE-READINESS.md).
+
 ## Chrome / Edge extension (unpacked)
 
 1. Open chrome://extensions (Edge: edge://extensions).
