@@ -6,6 +6,7 @@ struct ClipListRow: View {
     let selecting: Bool
     let checked: Bool
     let color: (String) -> TagColor
+    var cloudState: ClipCloudLocalState? = nil
     private var source: String? {
         guard let raw = note.sourceURL else { return nil }
         return URL(string: raw)?.host ?? raw
@@ -45,6 +46,13 @@ struct ClipListRow: View {
                 if !note.tags.isEmpty { TagChipRow(tags: note.tags, color: color) }
             }
             Spacer(minLength: 0)
+            if let cloudState {
+                let style = cloudPresentation(cloudState)
+                Image(systemName:style.symbol)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel(Text(LocalizedStringKey(style.key)))
+            }
         }
         .padding(.vertical, LayoutMetrics.xSmall)
         .padding(.horizontal, LayoutMetrics.large)
@@ -63,6 +71,16 @@ struct ClipListRow: View {
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
+    private func cloudPresentation(_ state: ClipCloudLocalState) -> (symbol:String,key:String) {
+        switch state {
+        case .localOnly,.withdrawn,.deleted: return ("internaldrive","sync.local")
+        case .synchronized: return ("icloud","sync.v2.synced")
+        case .localChanges: return ("icloud.and.arrow.up","sync.v2.localChanges")
+        case .pending: return ("clock","sync.v2.pendingClip")
+        case .stalePending,.reconciliationRequired: return ("exclamationmark.icloud","sync.v2.reconcileNeeded")
+        }
+    }
+
     @ViewBuilder private var metadata: some View {
         ClipTimestampView(date: note.createdAt)
         if let source { Text(verbatim: source).lineLimit(1).truncationMode(.middle) }

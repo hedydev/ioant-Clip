@@ -7699,6 +7699,40 @@
         }
       }
     },
+    "sync.v2.cancelPending": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel pending sync"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消待同步任务"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消待同步工作"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保留中の同期をキャンセル"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대기 중인 동기화 취소"
+          }
+        }
+      }
+    },
     "sync.v2.changeBudget": {
       "localizations": {
         "en": {
@@ -7908,6 +7942,40 @@
         }
       }
     },
+    "sync.v2.clipActionConsent": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only selected clips are affected. Removing a cloud copy preserves local content. A changed remote version is not overwritten. A batch stops on an unconfirmed result."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅处理选中的收藏。移除云端副本会保留本地内容；不会覆盖已变化的云端版本。批量操作遇到未确认结果时停止。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "僅處理選取的收藏。移除雲端副本會保留本機內容；不會覆寫已變更的雲端版本。批次操作遇到未確認結果時停止。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択したクリップのみが対象です。クラウドのコピーを削除してもローカル内容は保持されます。変更されたリモート版は上書きされません。未確認の結果で一括処理を停止します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "선택한 클립만 처리됩니다. 클라우드 사본을 제거해도 로컬 콘텐츠는 유지됩니다. 변경된 원격 버전은 덮어쓰지 않습니다. 확인되지 않은 결과가 있으면 일괄 작업을 중지합니다."
+          }
+        }
+      }
+    },
     "sync.v2.cloudClips": {
       "localizations": {
         "en": {
@@ -8040,6 +8108,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Clip 사용량 추정치이며 Apple 계정의 iCloud 여유 공간이 아닙니다."
+          }
+        }
+      }
+    },
+    "sync.v2.localChanges": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local changes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本地有修改"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本機有修改"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ローカルに変更あり"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "로컬 변경 사항"
           }
         }
       }
@@ -8181,6 +8283,142 @@
         }
       }
     },
+    "sync.v2.pendingClip": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pending sync"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待同步"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待同步"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同期保留中"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "동기화 대기"
+          }
+        }
+      }
+    },
+    "sync.v2.publishClip": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sync selected clips"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同步选中收藏"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同步選取收藏"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択したクリップを同期"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "선택한 클립 동기화"
+          }
+        }
+      }
+    },
+    "sync.v2.reconcile": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check sync result"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "核对同步结果"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "核對同步結果"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同期結果を確認"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "동기화 결과 확인"
+          }
+        }
+      }
+    },
+    "sync.v2.reconcileNeeded": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sync needs attention. Check the pending result or cancel it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同步需要处理，请核对待同步结果或取消任务。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同步需要處理，請核對待同步結果或取消工作。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同期の確認が必要です。結果を確認するか、キャンセルしてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "동기화 확인이 필요합니다. 결과를 확인하거나 취소하세요."
+          }
+        }
+      }
+    },
     "sync.v2.referenced": {
       "extractionState": "manual",
       "localizations": {
@@ -8284,6 +8522,40 @@
         }
       }
     },
+    "sync.v2.resumePending": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue pending upload"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "继续待同步任务"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "繼續待同步工作"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保留中の同期を続行"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대기 중인 동기화 계속"
+          }
+        }
+      }
+    },
     "sync.v2.staged": {
       "localizations": {
         "en": {
@@ -8314,6 +8586,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "업로드 완료, 확정 대기"
+          }
+        }
+      }
+    },
+    "sync.v2.synced": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synced (last confirmed)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已同步（上次确认）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已同步（上次確認）"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同期済み（前回確認）"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "동기화됨 (마지막 확인)"
           }
         }
       }
@@ -8349,6 +8655,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "보관된 미참조 리소스"
+          }
+        }
+      }
+    },
+    "sync.v2.withdrawClip": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove cloud copy"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除云端副本"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除雲端副本"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クラウドのコピーを削除"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "클라우드 사본 제거"
           }
         }
       }

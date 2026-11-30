@@ -1,0 +1,48 @@
+{
+  "schema_version": 2,
+  "event_id": "3267d7ad-a7e4-479a-ae8f-d1c9504381ad",
+  "task_id": "abe08c62-d285-4b23-a6b5-2f33f34596dd",
+  "event_type": "task_created",
+  "occurred_at": "2026-11-30T06:12:00Z",
+  "actor": {
+    "actor_type": "ai",
+    "ai_name": "ChatGPT",
+    "ai_session_id": "2795857c-adf2-489f-a229-3aa6b44af88a"
+  },
+  "ledger_branch": "main",
+  "development_branch": "main",
+  "observed_commit": "768352839be0c15a68b042fd36e0fde8fde98f5f",
+  "message": "S5b local status and explicit selection actions candidate.",
+  "changes": {
+    "display_id": {
+      "to": "CLIP-019"
+    },
+    "task_type": {
+      "to": "feature"
+    },
+    "module": {
+      "to": "Storage V2 / Client UI"
+    },
+    "status": {
+      "to": "awaiting_automated_validation"
+    },
+    "priority": {
+      "to": "P1"
+    },
+    "current_ai_session_id": {
+      "to": "2795857c-adf2-489f-a229-3aa6b44af88a"
+    },
+    "verification_methods": {
+      "to": [
+        "unit",
+        "mac",
+        "simulator"
+      ]
+    },
+    "next_action": {
+      "to": "Validate after S5a; signed isolated UI and CloudKit verification separate"
+    }
+  },
+  "evidence": [],
+  "supersedes_event_id": null
+}

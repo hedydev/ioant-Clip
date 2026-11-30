@@ -90,6 +90,103 @@ import OSLog
         }
     }
 
+    enum CloudClipAction: Sendable {
+        case publish, withdraw, resumePending, reconcile, cancel
+    }
+
+    func loadCloudStates(_ ids: [UUID], account: SyncAccount) async throws -> [UUID:ClipCloudLocalState] {
+        try await read { db in
+            guard try db.activeCloudAccount() == account else { throw ClipCloudQueueError.inactiveAccount }
+            var states: [UUID:ClipCloudLocalState] = [:]
+            for id in ids {
+                try Task.checkCancellation()
+                states[id] = try db.cloudState(account:account,clipID:id)
+            }
+            return states
+        }
+    }
+
+    /// Explicit selection only. A previously acknowledged version is the
+    /// CAS baseline; never choose a newer remote version on the user's behalf.
+    /// Existing pending work is not implicitly retried by a new publish.
+    func performCloudClipAction(_ action: CloudClipAction, ids: Set<UUID>) async {
+        guard cloudAvailable, !cloudBusy, let account = activeCloudAccount,
+              !ids.isEmpty, ids.count <= 40 else { return }
+        cloudBusy = true
+        cloudIssue = nil
+        defer {
+            cloudBusy = false
+            cloudUsage = nil
+            listRevision += 1
+        }
+        do {
+            let transport = try v2Transport()
+            let worker = try ClipCloudDispatchWorker(root:root,transport:transport)
+            for id in ids.sorted(by:{ $0.uuidString < $1.uuidString }) {
+                try Task.checkCancellation()
+                let root = root
+                let operation = try await Task.detached(priority:.utility) { () throws -> UUID? in
+                    let db = try ClipLocalRepository(root:root,create:false)
+                    guard try db.activeCloudAccount() == account else { throw ClipCloudQueueError.inactiveAccount }
+                    let state = try db.cloudState(account:account,clipID:id)
+                    switch action {
+                    case .publish:
+                        let expected: UUID?
+                        let restore: Bool
+                        switch state {
+                        case .localOnly: expected = nil; restore = false
+                        case .localChanges(let version): expected = version; restore = false
+                        case .withdrawn(let version), .deleted(let version): expected = version; restore = true
+                        case .synchronized: return nil
+                        default: throw ClipCloudQueueError.reconciliationRequired
+                        }
+                        guard let record = try db.record(id) else { throw ClipCloudQueueError.staleLocalClip }
+                        return try db.enqueueCloudPublish(account:account,clipID:id,expectedGeneration:record.generation,
+                                                          expectedVersion:expected,explicitlyRestore:restore).id
+                    case .withdraw:
+                        switch state {
+                        case .synchronized(let version), .localChanges(let version):
+                            return try db.enqueueCloudRemoval(account:account,clipID:id,expectedVersion:version).id
+                        case .localOnly,.withdrawn,.deleted: return nil
+                        default: throw ClipCloudQueueError.reconciliationRequired
+                        }
+                    case .resumePending:
+                        guard case .pending(let operation) = state else { throw ClipCloudQueueError.reconciliationRequired }
+                        return operation
+                    case .reconcile:
+                        guard case .reconciliationRequired(let operation) = state else { throw ClipCloudQueueError.reconciliationRequired }
+                        return operation
+                    case .cancel:
+                        switch state {
+                        case .pending(let operation),.stalePending(let operation):
+                            _ = try db.cancelUndispatchedCloudIntent(account:account,id:operation)
+                            return nil
+                        case .reconciliationRequired(let operation): return operation
+                        default: return nil
+                        }
+                    }
+                }.value
+                guard let operation else { continue }
+                try Task.checkCancellation()
+                let result: ClipCloudDispatchWorker.Result
+                switch action {
+                case .publish,.withdraw,.resumePending:
+                    result = try await worker.dispatch(account:account,id:operation)
+                case .reconcile:
+                    result = try await worker.reconcile(account:account,id:operation)
+                case .cancel:
+                    result = try await worker.cancelReserved(account:account,id:operation)
+                }
+                if result == .needsReconciliation {
+                    cloudIssue = "sync.v2.reconcileNeeded"
+                    break
+                }
+            }
+        } catch {
+            cloudIssue = "sync.v2.cloudError"
+        }
+    }
+
     func changeV2CloudBudget(_ bytes: Int64?) async {
         guard !cloudBusy, let account = activeCloudAccount, let snapshot = cloudUsage, cloudAvailable else { return }
         cloudBusy = true

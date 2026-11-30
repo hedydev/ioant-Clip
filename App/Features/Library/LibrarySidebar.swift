@@ -31,6 +31,7 @@ struct LibrarySidebar: View {
     }
     @State private var rows: [ClipLocalRepository.Row] = []
     @State private var total = 0
+    @State private var cloudStates: [UUID:ClipCloudLocalState] = [:]
     @State private var loadedRequest: PageRequest?
     @State private var moreTask: Task<Void, Never>?
     private struct PageRequest: Equatable {
@@ -52,6 +53,8 @@ struct LibrarySidebar: View {
             total = page.total ?? page.rows.count
             rows = page.rows
             loadedRequest = key
+            cloudStates = [:]
+            await updateCloudStates(page.rows,key:key)
         } catch {
             guard !Task.isCancelled, request == key else { return }
             store.error = LibraryIssue(error)
@@ -59,6 +62,13 @@ struct LibrarySidebar: View {
             total = 0
             loadedRequest = key
         }
+    }
+
+    private func updateCloudStates(_ page: [ClipLocalRepository.Row], key: PageRequest) async {
+        guard let account = store.activeCloudAccount, store.cloudAvailable else { return }
+        guard let states = try? await store.loadCloudStates(page.map(\.id),account:account),
+              !Task.isCancelled, request == key, store.activeCloudAccount == account else { return }
+        cloudStates.merge(states) { _,new in new }
     }
 
     private func cancelPagination() {
@@ -76,7 +86,10 @@ struct LibrarySidebar: View {
                 let page = try await store.loadPage(query: key.query, filter: key.tagFilter, after: cursor)
                 guard !Task.isCancelled, request == key, rows.last?.id == cursor.id else { return }
                 if page.rows.isEmpty { total = rows.count }
-                else { rows += page.rows }
+                else {
+                    rows += page.rows
+                    await updateCloudStates(page.rows,key:key)
+                }
             } catch {
                 guard !Task.isCancelled, request == key else { return }
                 store.error = LibraryIssue(error)
@@ -106,9 +119,14 @@ struct LibrarySidebar: View {
                 }
                 ForEach(rows) { note in
                     Button { open(note) } label: {
-                        ClipListRow(note: note, selecting: selecting, checked: checked.contains(note.id), color: store.color(for:))
+                        ClipListRow(note: note, selecting: selecting, checked: checked.contains(note.id), color: store.color(for:), cloudState:store.activeCloudAccount == nil ? nil : cloudStates[note.id])
                     }
                     .buttonStyle(.plain)
+                    .contextMenu {
+                        if store.activeCloudAccount != nil, let state = cloudStates[note.id] {
+                            cloudActions(id:note.id,state:state)
+                        }
+                    }
                     .draggable(ClipDragReference(id: note.id))
                     .listRowInsets(clipRowInsets)
                     .listRowSeparator(.hidden)
@@ -157,6 +175,29 @@ struct LibrarySidebar: View {
         #endif
     }
 
+    @ViewBuilder private func cloudActions(id: UUID, state: ClipCloudLocalState) -> some View {
+        switch state {
+        case .localOnly,.localChanges,.withdrawn,.deleted:
+            Button("sync.v2.publishClip") { requestConfirmation(.cloud(.publish,[id])) }
+                .disabled(store.cloudBusy)
+        default: EmptyView()
+        }
+        switch state {
+        case .synchronized,.localChanges:
+            Button("sync.v2.withdrawClip") { requestConfirmation(.cloud(.withdraw,[id])) }
+                .disabled(store.cloudBusy)
+        case .pending:
+            Button("sync.v2.resumePending") { requestConfirmation(.cloud(.resumePending,[id])) }.disabled(store.cloudBusy)
+            Button("sync.v2.cancelPending") { requestConfirmation(.cloud(.cancel,[id])) }.disabled(store.cloudBusy)
+        case .stalePending:
+            Button("sync.v2.cancelPending") { requestConfirmation(.cloud(.cancel,[id])) }.disabled(store.cloudBusy)
+        case .reconciliationRequired:
+            Button("sync.v2.reconcile") { requestConfirmation(.cloud(.reconcile,[id])) }.disabled(store.cloudBusy)
+            Button("sync.v2.cancelPending") { requestConfirmation(.cloud(.cancel,[id])) }.disabled(store.cloudBusy)
+        default: EmptyView()
+        }
+    }
+
     private var collectionHeader: some View {
         HStack(spacing: LayoutMetrics.small) {
             if selecting {
@@ -168,6 +209,14 @@ struct LibrarySidebar: View {
             if store.libraryWriteBusy {
                 ProgressView().controlSize(.small)
             } else if selecting {
+                if store.activeCloudAccount != nil {
+                    Menu {
+                        Button("sync.v2.publishClip") { requestConfirmation(.cloud(.publish,checked)) }
+                        Button("sync.v2.withdrawClip") { requestConfirmation(.cloud(.withdraw,checked)) }
+                    } label: { Image(systemName:"icloud") }
+                    .disabled(store.cloudBusy || checked.isEmpty || checked.count > 40)
+                    .accessibilityLabel(Text("sync.icloud"))
+                }
                 LibrarySelectionBar(count: checked.count, merge: {
                     requestConfirmation(.merge(checked))
                 }, delete: {
