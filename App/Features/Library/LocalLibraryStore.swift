@@ -14,6 +14,96 @@ import OSLog
     @Published private(set) var captureInboxIssue: String?
     @Published var error: LibraryIssue?
     @Published private(set) var cleanupScheduled = false
+    @Published private(set) var activeCloudAccount: SyncAccount?
+    @Published private(set) var cloudBusy = false
+    @Published private(set) var cloudUsage: ClipCloudUsage?
+    @Published private(set) var cloudIssue: String?
+    private var cloudTransport: CloudKitV2TransactionTransport?
+
+    /// Only the explicitly signed development lane may construct a native
+    /// V2 provider. Never call the legacy transport or enroll at launch.
+    var cloudAvailable: Bool {
+        #if CLIP_CLOUDKIT_DEVELOPMENT
+        CloudKitReviewConfiguration.current() != nil
+        #else
+        false
+        #endif
+    }
+
+    private func v2Transport() throws -> CloudKitV2TransactionTransport {
+        guard cloudAvailable, let config = CloudKitReviewConfiguration.current() else {
+            throw ClipCloudQueueError.inactiveAccount
+        }
+        if let cloudTransport { return cloudTransport }
+        let created = CloudKitV2TransactionTransport(containerIdentifier:config.container,environment:config.environment)
+        cloudTransport = created
+        return created
+    }
+
+    /// Called only after explicit consent; does not enumerate or upload clips.
+    func connectV2Cloud() async {
+        guard cloudAvailable, !cloudBusy, let repository else { return }
+        cloudBusy = true
+        cloudIssue = nil
+        defer { cloudBusy = false }
+        do {
+            let transport = try v2Transport()
+            let account = try await transport.identity()
+            _ = try await transport.initializeNewZone(account:account)
+            try Task.checkCancellation()
+            guard try await transport.identity() == account else { throw ClipCloudQueueError.inactiveAccount }
+            try repository.setActiveCloudAccount(account)
+            activeCloudAccount = account
+            cloudUsage = nil
+            listRevision += 1
+            cloudUsage = try await transport.usage(account:account)
+        } catch {
+            cloudIssue = "sync.v2.cloudError"
+        }
+    }
+
+    /// Pause clears only the active authorization; queue, clips and cloud
+    /// data are retained. No provider call or implicit remote deletion.
+    func pauseV2Cloud() {
+        guard !cloudBusy, let repository else { return }
+        do {
+            try repository.setActiveCloudAccount(nil)
+            activeCloudAccount = nil
+            cloudUsage = nil
+            cloudIssue = nil
+            listRevision += 1
+        } catch { cloudIssue = "sync.v2.cloudError" }
+    }
+
+    func refreshV2CloudUsage() async {
+        guard !cloudBusy, let account = activeCloudAccount, cloudAvailable else { return }
+        cloudBusy = true
+        cloudIssue = nil
+        defer { cloudBusy = false }
+        do {
+            let transport = try v2Transport()
+            let worker = try ClipCloudMaintenanceWorker(root:root,transport:transport)
+            cloudUsage = try await worker.usage(account:account)
+        } catch {
+            cloudUsage = nil
+            cloudIssue = "sync.v2.cloudError"
+        }
+    }
+
+    func changeV2CloudBudget(_ bytes: Int64?) async {
+        guard !cloudBusy, let account = activeCloudAccount, let snapshot = cloudUsage, cloudAvailable else { return }
+        cloudBusy = true
+        cloudIssue = nil
+        defer { cloudBusy = false }
+        do {
+            let worker = try ClipCloudMaintenanceWorker(root:root,transport:try v2Transport())
+            cloudUsage = try await worker.setBudget(account:account,expectedGeneration:snapshot.generation,bytes:bytes)
+        } catch {
+            cloudUsage = nil
+            cloudIssue = "sync.v2.cloudError"
+        }
+    }
+
     private static let cleanupKey = "storage.v2.cleanupNextLaunch"
     private var colors: [String:TagColor] = [:]
     private var repository: ClipLocalRepository?
@@ -42,6 +132,8 @@ import OSLog
             let db = try ClipLocalRepository(root: root)
             try refresh(db)
             repository = db
+            // Restore local authorization state only. No network at launch.
+            if cloudAvailable { activeCloudAccount = try db.activeCloudAccount() }
         } catch { self.error = LibraryIssue("error.library.open", detail: error.localizedDescription) }
     }
 

@@ -1,0 +1,34 @@
+{
+  "schema_version": 2,
+  "event_id": "d7ff9cb3-c8d8-45d3-8a28-24ea808987ad",
+  "task_id": "2dc63a52-fbd4-4c77-950a-b85fcae78456",
+  "event_type": "validation_recorded",
+  "occurred_at": "2026-11-30T06:07:00Z",
+  "actor": {
+    "actor_type": "ai",
+    "ai_name": "ChatGPT",
+    "ai_session_id": "2795857c-adf2-489f-a229-3aa6b44af88a"
+  },
+  "ledger_branch": "main",
+  "development_branch": "main",
+  "observed_commit": "418b527111222764aada250c4326e9c4a6e5f2ce",
+  "message": "Full exact-commit regression passed; user acceptance outstanding.",
+  "changes": {
+    "status": {
+      "from": "awaiting_automated_validation",
+      "to": "awaiting_user_acceptance"
+    },
+    "next_action": {
+      "to": "Signed CloudKit verification separate"
+    }
+  },
+  "evidence": [
+    {
+      "kind": "execution_receipt",
+      "operation_id": "clip_v2_s4d1_validate_20261130",
+      "sha256": "942fbf1dfa0409bde41e3d38d9dae615d3e691dd31ff7aad914cc2677cf5496a",
+      "summary": "Full validate.sh exited 0"
+    }
+  ],
+  "supersedes_event_id": null
+}

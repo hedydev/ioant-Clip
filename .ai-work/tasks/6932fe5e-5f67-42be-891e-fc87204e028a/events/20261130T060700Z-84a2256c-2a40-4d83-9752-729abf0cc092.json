@@ -1,0 +1,48 @@
+{
+  "schema_version": 2,
+  "event_id": "84a2256c-2a40-4d83-9752-729abf0cc092",
+  "task_id": "6932fe5e-5f67-42be-891e-fc87204e028a",
+  "event_type": "task_created",
+  "occurred_at": "2026-11-30T06:07:00Z",
+  "actor": {
+    "actor_type": "ai",
+    "ai_name": "ChatGPT",
+    "ai_session_id": "2795857c-adf2-489f-a229-3aa6b44af88a"
+  },
+  "ledger_branch": "main",
+  "development_branch": "main",
+  "observed_commit": "e77406a0bc82155cd2a91a8f8cc2af25698e808a",
+  "message": "S5a signed development settings UI candidate.",
+  "changes": {
+    "display_id": {
+      "to": "CLIP-018"
+    },
+    "task_type": {
+      "to": "feature"
+    },
+    "module": {
+      "to": "Storage V2 / Client UI"
+    },
+    "status": {
+      "to": "awaiting_automated_validation"
+    },
+    "priority": {
+      "to": "P1"
+    },
+    "current_ai_session_id": {
+      "to": "2795857c-adf2-489f-a229-3aa6b44af88a"
+    },
+    "verification_methods": {
+      "to": [
+        "unit",
+        "mac",
+        "simulator"
+      ]
+    },
+    "next_action": {
+      "to": "Validate after S4d2; no live enrollment without explicit signed test"
+    }
+  },
+  "evidence": [],
+  "supersedes_event_id": null
+}
