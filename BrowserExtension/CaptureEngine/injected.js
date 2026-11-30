@@ -833,7 +833,6 @@ async function capture(mode, options = {}) {
     if (new TextEncoder().encode(JSON.stringify(result)).length > 32*1024*1024) throw new Error('error_large');
     return result;
   }
-
   if (!options.returnOutcome) return captureDocument(mode, options);
   try {
     return {capture: await captureDocument(mode, options)};
