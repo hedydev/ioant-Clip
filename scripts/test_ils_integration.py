@@ -4,7 +4,9 @@ import ast
 import json
 from pathlib import Path
 import subprocess
+import tempfile
 import unittest
+import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / ".ils/project.json"
@@ -79,6 +81,47 @@ class ClipILSIntegration(unittest.TestCase):
         self.assertIn("Safari", validator)
         self.assertIn("Share", validator)
         self.assertIn("TeamIdentifier", validator)
+
+    def test_chromium_zip_and_bridge_are_portable_and_non_mutating(self):
+        import importlib.util
+        source=ROOT / "scripts/ils-package-chromium.py"
+        ast.parse(source.read_text())
+        spec=importlib.util.spec_from_file_location("clip_chromium_package",source)
+        module=importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory(prefix="clip-ils-chromium-") as temp:
+            root=Path(temp)
+            zip_path,ext_id=module.build(root)
+            self.assertTrue(zip_path.is_file())
+            self.assertEqual(len(ext_id),32)
+            with zipfile.ZipFile(zip_path) as archive:
+                files=set(archive.namelist())
+                manifest=json.loads(archive.read("manifest.json"))
+                self.assertEqual(manifest["manifest_version"],3)
+                self.assertIn("nativeMessaging",manifest["permissions"])
+                self.assertIn(manifest["action"]["default_popup"],files)
+                self.assertIn("CaptureEngine/injected.js",files)
+                self.assertIn("Icons/icon-128.png",files)
+                self.assertIn("_locales/zh_CN/messages.json",files)
+                self.assertFalse(any(name.startswith("/") or ".." in Path(name).parts for name in files))
+                self.assertFalse(any(name.endswith(".pem") or name.endswith(".crx") for name in files))
+            bridge=root / "Chrome/Bridge"
+            self.assertTrue((bridge/"scripts/install_native_host.py").is_file())
+            self.assertTrue((bridge/"NativeMessaging/host.py").is_file())
+            self.assertTrue((bridge/"BrowserExtension/manifest.json").is_file())
+            self.assertTrue((root/"Chrome/README.txt").is_file())
+            self.assertIn("chrome://extensions",(root/"Chrome/README.txt").read_text())
+            # Build only: no host installation or browser state changes.
+            self.assertNotIn("installer.install(",source.read_text())
+            self.assertNotIn("subprocess.run([\"open\"",source.read_text())
+
+    def test_macos_ils_includes_chromium_companion_not_ios(self):
+        source=COMMON.read_text()
+        self.assertIn('python3 scripts/ils-package-chromium.py --destination "$STAGE"',source)
+        self.assertIn('CHROMIUM_ZIP="$STAGE/Chrome/ioant-Clip-Chromium-Extension.zip"',source)
+        self.assertIn('CHROMIUM_COMPANION="$OUT/ioant-Clip-$VERSION-$BUILD-Chromium-Extension.zip"',source)
+        self.assertIn('hdiutil create -volname ioant-Clip -srcfolder "$STAGE"',source)
+        self.assertNotIn("chrome://extensions",source)
 
     def test_entrypoints_reject_unsupported_modes_before_xcode(self):
         cases = [
