@@ -1,0 +1,47 @@
+# ioant-Clip → ILS Build Profiles (2026-11-30)
+
+## Scope and status
+
+Clip is linked to the existing **Mac-local ILS** service (normally `http://127.0.0.1:8787`), using project ID **`ioant-clip`** and source directory `~/Documents/workspace/ioant-Clip`. ILS stores its administrator token, Apple Team selection, source binding, build jobs and published artifacts outside the Clip Git repository. Clip's `.ils/project.json` only declares its safe build lanes. No ILS daemon restart is required for manifest discovery/import.
+
+The 2026-11-30 ILS registration was performed with the existing `ioant-localservice/scripts/import-ils-project.py` through the pinned Clip OpenClaw Mac project. It created the project, linked the source checkout and registered three Profiles without building, installing or launching an app. The archived result of this operation is `clip_ils_register_20261130_v1`. The offline script syntax/manifest safety suite passed six tests in `clip_ils_contract_20261130_v1`. **Real DMG/IPA export and device install have not yet been accepted.**
+
+| ILS Profile | Entry command | Artifact | Expected signing |
+| --- | --- | --- | --- |
+| `macos-test` | `bash scripts/ils-build-macos.sh --test` | Apple Silicon DMG with `ioant-Clip-macOS.app` and Safari extension | ILS-selected Apple Development identity, same actual Team ID and authorized App Group/iCloud Development |
+| `ios-simulator` | `bash scripts/ils-build-ios-simulator.sh` | ZIP containing `ioant-Clip-iOS.app` and Safari/Share extensions | local simulator-only ad-hoc signature; no Apple device provisioning |
+| `ios-adhoc` | `bash scripts/ils-build-ios.sh --adhoc` | `release-testing` IPA with registered devices, signed main app and Safari/Share extensions | ILS-selected paid Apple Team; all three App IDs and profiles must authorize App Group and CloudKit |
+
+**TestFlight, App Store, Production CloudKit, notarized/public DMG:** *not registered as available lanes*. The 1.0 launch freeze and `docs/RELEASE-READINESS.md` remain authoritative: no production promotion, public store submission or silent CloudKit environment switch without completing the product/credential/privacy/device acceptance gates.
+
+## Packaging boundary
+
+The root `project.yml` contains only the base app targets and **cannot be used alone** for a distributable Clip with Safari/Share capture. All three ILS entrypoints use the existing generator `scripts/prepare_capture_extensions.py` to produce the extension-enabled XcodeGen spec in ignored `GeneratedExtensions/`, temporarily copy that spec to ignored `.clip-extension-build.yml`, and build with XcodeGen. The temporary spec is removed on success/failure; the generated extension source and derived compiler cache are not user library content. The script refuses an already present temporary spec, avoiding interference with an active local build.
+
+- macOS Internal Test builds a Release-configuration application, verifies Bundle ID, version/build, arm64, full Apple Development signature, team, embedded provisioning, App Group and CloudKit Development, Safari extension and icons/localization. It stages with `ditto`, creates a compressed DMG using `hdiutil create`, verifies the image, signs it with the selected Apple Development certificate, computes SHA-256 and writes `$ILS_OUTPUT_DIR/ils-result.json`. **No DMG attach, Finder automation, install, process relaunch, notarization or public Release is performed.**
+- Simulator builds a Release-configuration `iphonesimulator` arm64 app with Safari/Share extensions and simulator-only signatures; it produces a self-contained ZIP and records a `ios-simulator` Build Job. A simulator app cannot be installed on a physical phone.
+- iOS Ad Hoc builds a genuine `iphoneos` Release archive, exports with Xcode `release-testing` rather than `debugging`, validates the IPA's bundled main app, extensions, signatures, provisioning groups, device eligibility, app version and Team ID, and returns the IPA to ILS for normal Release/OTA management. The project script itself does **not** register devices, install, submit TestFlight, publish releases or contact the OTA Gateway. Xcode automatic provisioning may update signing profiles as requested by the selected build lane; it never intentionally invokes the separate automatic device-registration option.
+
+## Important remaining CloudKit/extension gates
+
+Clip's existing generated app and iOS extension spec currently hardcode the **Development** CloudKit environment (`Config/CloudKitExtensions.entitlements`, `Config/CloudKitReview-Info.plist`). This is correct for the existing signed daily Mac/device testing setup but is not evidence of production release readiness. An Ad Hoc export may need different distribution provisioning/CloudKit configuration; the verifier deliberately rejects a mismatched signed environment rather than claiming that a nonfunctional cloud-enabled IPA is ready. All main and extension profiles must authorize `group.com.ioant.clip`. User-owned test data, library databases and iCloud account data must never be wiped to solve a signing problem.
+
+Actual next acceptance steps: run **macos-test** on the Mac, verify the DMG and icons; run **ios-simulator** without booting unrelated simulators; confirm Ad Hoc signing/profile/environment readiness before exporting a device IPA; install and verify on the intended iPhone/iPad only with specific authorization. Also verify Safari/Share capture, optional cloud, offline reading, screenshot permissions, localization, and user-data preservation on signed applications. Neither the six offline tests nor the ILS import proves these device behaviors.
+
+## Local commands and provenance
+
+Offline contract tests (no compile, install or upload):
+
+```sh
+cd ~/Documents/workspace/ioant-Clip
+PYTHONDONTWRITEBYTECODE=1 python3 scripts/test_ils_integration.py
+```
+
+Repository-owned OpenClaw tasks:
+- `.openclaw/tasks/clip-ils-package-contract.json` — offline contract/syntax.
+- `.openclaw/tasks/clip-ils-register-local.json` — explicit ILS project/profile registration (already executed; do not replay for testing).
+- `.openclaw/tasks/clip-ils-readback.json` — live read-only ILS project, source and Profile check.
+
+For a deliberate manual re-import to a new Mac ILS installation, the project-specific `scripts/ils-register-project.sh` calls the installed ILS importer with `--dry-run` before the Clip-scoped import, requiring the local administrator credential; **do not invoke from an ILS build Profile**. It never imports the other projects or exposes a token in the build result.
+
+Under ILS, select **ioant-Clip → Build → Profile**. An Apple Silicon Mac with Xcode, XcodeGen, necessary existing Apple Development identities, authorized profiles and network access to Apple's signing service as required is needed for signed builds. The Clip repository has separate Apple extension entitlements; the Mac and iOS Bundle IDs remain `com.ioant.clip.macos` and `com.ioant.clip.ios`.
