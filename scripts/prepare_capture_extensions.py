@@ -21,6 +21,9 @@ for platform, suffix in (("macOS","macos"), ("iOS","ios")):
     safari = target + "-Safari"
     dest = generated / (platform + "Safari")
     shutil.copytree(source, dest, dirs_exist_ok=True)
+    if platform == "iOS":
+        popup = dest/"Popup/popup.html"
+        popup.write_text(popup.read_text().replace('data-platform="desktop"', 'data-platform="ios"'))
     manifest = json.loads((dest/"manifest.json").read_text())
     manifest.pop("key",None)
     (dest/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")

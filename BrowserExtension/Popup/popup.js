@@ -12,21 +12,37 @@ if (typeof document !== 'undefined') {
     viewportButton.title = canScreenshot ? '' : message('error_viewport_unavailable');
   }
   updateCapabilities();
-  // Opening the popup verifies the native bridge without reading or sending a page.
-  let languageReady = Promise.resolve();
-  try {
-    languageReady = Promise.race([
-      Promise.resolve(chrome.runtime.sendNativeMessage('com.ioant.clip.capture', {version:1, action:'ping'})),
-      new Promise(resolve => setTimeout(() => resolve(null), 1500))
-    ]).then(reply => reply?.ok && reply.language ? applyAppLanguage(reply.language, document) : undefined).catch(() => {}).then(updateCapabilities);
-  } catch {}
+  // First render and register click handlers before contacting the native host.
+  // A slow or unavailable host must not block a capture action.
+  requestAnimationFrame(() => setTimeout(() => {
+    try {
+      Promise.resolve(chrome.runtime.sendNativeMessage('com.ioant.clip.capture', {version:1, action:'ping'}))
+        .then(reply => reply?.ok && reply.language ? applyAppLanguage(reply.language, document) : undefined)
+        .catch(() => {}).then(updateCapabilities);
+    } catch {}
+  }, 0));
+  const scripts = new Map();
+  function loadEngine(mode) {
+    const source = mode === 'viewport' ? '../CaptureEngine/viewport.js' : '../CaptureEngine/injected.js';
+    if (!scripts.has(source)) {
+      const pending = new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = source;
+        script.onload = resolve;
+        script.onerror = () => reject(new Error('error_capture'));
+        document.head.appendChild(script);
+      }).catch(error => { scripts.delete(source); throw error; });
+      scripts.set(source, pending);
+    }
+    return scripts.get(source);
+  }
   async function save(mode) {
     if (busy) return;
     busy = true;
     updateCapabilities();
-    await languageReady;
     showStatus(message('status_capturing'));
     try {
+      await loadEngine(mode);
       const [tab] = await chrome.tabs.query({active:true,currentWindow:true});
       if (!tab?.id) throw new Error('error_no_tab');
       let data;

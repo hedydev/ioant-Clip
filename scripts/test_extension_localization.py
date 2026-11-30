@@ -11,6 +11,11 @@ assert set(re.findall(r'data-i18n="([^"]+)"',html)) == {"popup_description","pop
 assert re.findall(r'<button id="([^"]+)"',html) == ["page","viewport","selection"]
 assert not re.search(r'<input\b',html)
 assert (root/"Icons/icon-48.png").is_file()
+assert "<img" not in html
+assert "CaptureEngine/" not in html
+assert 'data-platform="desktop"' in html
+assert 'min-width: 320px' in (root/"Popup/popup.css").read_text()
+assert 'max-width: 100vw' not in (root/"Popup/popup.css").read_text()
 for path in [root/"Popup/popup.js",root/"Popup/localization.js",root/"CaptureEngine/capture.js",root/"CaptureEngine/viewport.js"]:
     for key in re.findall(r"'((?:error|status)_[a-z_]+)'",path.read_text()):
         assert key in keys,(path,key)

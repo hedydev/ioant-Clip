@@ -11,9 +11,12 @@ const elements = {...buttons,status};
 const sample = {version:1,html:'<p>Fixture</p>',text:'Fixture',mode:'page'};
 const tab = {id:7,windowId:1,url:'https://example.com/'};
 let injectedResult, browserFailure = false, nativeFailure = false, queued, expectedMode = 'page', sent = 0;
+let pingCount = 0, afterFrame, deferred, engineLoads = [];
 let screenshot = {version:1,html:'<img>',text:'Screenshot',mode:'viewport'};
 const context = vm.createContext({
   document:{
+    createElement: tag => { assert.equal(tag,'script'); return {}; },
+    head:{appendChild: script => { engineLoads.push(script.src); script.onload(); }},
     querySelector: selector => {assert.ok(elements[selector.slice(1)], selector);return elements[selector.slice(1)];},
     querySelectorAll: selector => selector === 'button' ? Object.values(buttons) : []
   },
@@ -29,7 +32,7 @@ const context = vm.createContext({
       return [{result:injectedResult}];
     }},
     runtime:{sendNativeMessage:async(_,message)=>{
-      if(message.action==='ping') return {ok:true};
+      if(message.action==='ping') { pingCount++; return new Promise(()=>{}); }
       assert.equal(message.action,'capture');
       sent++;
       if(nativeFailure) throw Error('error_native');
@@ -39,10 +42,16 @@ const context = vm.createContext({
   },
   capture(){},viewportCapture(meta,image){assert.equal(meta.sourceURL,tab.url);assert.ok(image.startsWith('data:image/png'));return screenshot;},
   localizePopup(){},message:key=>key,localizedError:error=>error.message,
-  setTimeout:()=>{}
+  requestAnimationFrame: cb => { afterFrame = cb; },
+  setTimeout: cb => { deferred = cb; }
 });
 vm.runInContext(fs.readFileSync(path.join(base,'Popup/popup.js'),'utf8'),context);
 async function check(){
+  assert.equal(pingCount,0);
+  assert.deepEqual(engineLoads,[]);
+  assert.ok(Object.values(buttons).every(button=>!button.disabled));
+  afterFrame(); deferred();
+  assert.equal(pingCount,1); // Deliberately never resolves.
   injectedResult={error:'error_empty'};
   await buttons.page.click();
   assert.equal(status.textContent,'error_empty');
@@ -76,6 +85,7 @@ async function check(){
   assert.equal(status.dataset.state,'error');
   assert.equal(sent,4);
   assert.ok(Object.values(buttons).every(button=>!button.disabled));
-  console.log('PASS: all three modes queue directly; errors, partial capture and duplicate-click guard verified');
+  assert.deepEqual(engineLoads,['../CaptureEngine/injected.js','../CaptureEngine/viewport.js']);
+  console.log('PASS: deferred bridge ping, lazy engines; all three modes queue directly; errors, partial capture and duplicate-click guard verified');
 }
 check().catch(error=>{console.error(error);process.exitCode=1;});

@@ -25,25 +25,28 @@
   }
 }
 * { box-sizing: border-box; }
-body { width: 320px; max-width: 100vw; margin: 0; padding: 18px 14px 14px; background: var(--background); color: var(--label); }
+/* Chromium sizes action popups from their intrinsic document width.
+   A viewport-relative maximum feeds the provisional narrow width back
+   into layout, causing a permanently collapsed popup. */
+html { width: 320px; min-width: 320px; background: var(--background); }
+html[data-platform="ios"] { width: 320px; min-width: 0; max-width: 100%; }
+body { width: 100%; margin: 0; padding: 16px 12px 12px; background: var(--background); color: var(--label); }
 .brand { display: flex; align-items: center; gap: 11px; padding: 0 3px; margin-bottom: 17px; }
-.brand img { flex: none; }
-h1 { margin: 0 0 3px; font-size: 18px; line-height: 1.25; font-weight: 680; letter-spacing: -.35px; }
-.brand p { margin: 0; color: var(--secondary); font-size: 11px; line-height: 1.45; }
+.brand-mark { width: 32px; height: 32px; flex: none; color: var(--focus); }
+.brand > div { flex: 1; min-width: 0; }
+h1 { margin: 0 0 3px; font-size: 18px; line-height: 1.25; font-weight: 600; letter-spacing: -.35px; white-space: nowrap; }
+.brand p { margin: 0; color: var(--secondary); font-size: 12px; line-height: 1.45; }
 .actions { background: var(--card); border-radius: 15px; overflow: hidden; }
-button { position: relative; display: flex; align-items: center; gap: 11px; width: 100%; min-height: 68px; padding: 12px; margin: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; }
-button + button::before { position: absolute; content: ""; top: 0; left: 57px; right: 12px; height: 1px; background: var(--separator); }
+button { position: relative; display: flex; align-items: center; gap: 11px; width: 100%; min-height: 60px; padding: 11px 12px; margin: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+button + button::before { position: absolute; content: ""; top: 0; left: 49px; right: 12px; height: 1px; background: var(--separator); }
 button:hover:not(:disabled), button:active:not(:disabled) { background: var(--pressed); }
 button:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; border-radius: 8px; z-index: 1; }
 button:disabled { opacity: .45; cursor: default; }
-.action-icon { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 9px; color: white; }
+.action-icon { display: grid; place-items: center; flex: none; width: 26px; height: 30px; color: var(--focus); }
 .action-icon svg { width: 22px; height: 22px; }
-.page-icon { background: #3478c5; }
-.viewport-icon { background: #248463; }
-.selection-icon { background: #7856bc; }
 .action-copy { display: grid; gap: 4px; flex: 1; min-width: 0; }
-.action-title { font-size: 14px; line-height: 1.35; font-weight: 600; }
-.action-detail { font-size: 11px; line-height: 1.4; color: var(--secondary); overflow-wrap: anywhere; }
+.action-title { font-size: 14px; line-height: 1.35; font-weight: 500; }
+.action-detail { font-size: 12px; line-height: 1.4; color: var(--secondary); overflow-wrap: break-word; }
 .chevron { flex: none; width: 10px; height: 17px; color: var(--secondary); opacity: .65; }
 #status { margin: 12px 3px 0; white-space: pre-line; overflow-wrap: anywhere; color: var(--secondary); font-size: 12px; line-height: 1.45; }
 #status:empty { display: none; }
