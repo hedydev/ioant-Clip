@@ -144,6 +144,11 @@ struct ClipMediaDetail: View {
                     if playbackFailed || media.source == nil {
                         Text("reader.preview.error").foregroundStyle(.secondary)
                     }
+                    #if os(macOS)
+                    if media.kind == .video, media.embedded == nil, let url = media.source, let source = MediaEngineSource(url) {
+                        MediaEngineAnalysisSection(source: source)
+                    }
+                    #endif
                     if let url = media.source {
                         Link(destination: url) {
                             Label("reader.media.source", systemImage: "arrow.up.right")

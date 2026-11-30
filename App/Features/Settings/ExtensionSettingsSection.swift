@@ -10,6 +10,7 @@ struct ExtensionSettingsSection: View {
     @StateObject private var model = ExtensionStatusModel()
 
     var body: some View {
+        VStack(alignment: .leading, spacing: LayoutMetrics.large) {
         ModalSection(title: "settings.extensions") {
             #if os(macOS)
             details("Chrome", icon: "globe", status: model.chromeSummary,
@@ -57,6 +58,11 @@ struct ExtensionSettingsSection: View {
             .disabled(model.checking)
             .buttonStyle(.bordered)
             .accessibilityIdentifier("clip-extensions-refresh")
+        }
+        #if os(macOS)
+        Divider()
+        MediaEngineSettingsSection()
+        #endif
         }
         .task { await model.refresh() }
         .onChange(of: phase) { _, next in
