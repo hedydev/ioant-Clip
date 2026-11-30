@@ -85,6 +85,29 @@ class ClipILSIntegration(unittest.TestCase):
         self.assertEqual(options["signingStyle"], "automatic")
         self.assertIn('signed_env == "Development"', VERIFIER.read_text())
 
+    def test_mac_architecture_is_explicit_and_checked_in_embedded_extension(self):
+        source = COMMON.read_text()
+        mac = source.split("\nmacos-test)", 1)[1].split("\nios-simulator)", 1)[0]
+        self.assertIn("ARCHS=arm64 ONLY_ACTIVE_ARCH=NO", mac)
+        self.assertIn('"${ILS_ARCHITECTURE:-arm64}" == arm64', mac)
+        verifier = VERIFIER.read_text()
+        self.assertIn("verify_arm64(exe)", verifier)
+        self.assertIn('verify_arm64(ebase / "MacOS" / ext_info["CFBundleExecutable"])', verifier)
+        import importlib.util
+        from unittest.mock import patch
+        spec = importlib.util.spec_from_file_location("clip_ils_verifier", VERIFIER)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory(prefix="clip-arch-check-") as tmp:
+            executable = Path(tmp) / "Clip"
+            executable.touch()
+            with patch.object(module, "run", return_value=(b"arm64\n", b"")):
+                module.verify_arm64(executable)
+            for slices in (b"x86_64 arm64\n", b"x86_64\n"):
+                with patch.object(module, "run", return_value=(slices, b"")):
+                    with self.assertRaisesRegex(RuntimeError, "actual architectures:"):
+                        module.verify_arm64(executable)
+
     def test_fails_closed_on_missing_real_signing(self):
         common = COMMON.read_text()
         validator = VERIFIER.read_text()
