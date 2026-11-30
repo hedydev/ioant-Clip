@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "title": "Verify optional version notices and build Mac/iOS clients",
+  "steps": [
+    {
+      "name": "update_policy",
+      "runtime": "bash",
+      "script": "scripts/test_update_policy.sh",
+      "timeoutSeconds": 60
+    },
+    {
+      "name": "localization",
+      "runtime": "python",
+      "script": "scripts/test_localization.py",
+      "timeoutSeconds": 30
+    },
+    {
+      "name": "build_mac",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/build_capture_extensions_mac.sh",
+      "timeoutSeconds": 300
+    },
+    {
+      "name": "build_ios",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/build_capture_extensions_simulator.sh",
+      "timeoutSeconds": 300
+    },
+    {
+      "name": "bundle_locales",
+      "runtime": "bash",
+      "script": "scripts/verify_guide_development_bundles.sh",
+      "timeoutSeconds": 60
+    },
+    {
+      "name": "activate_mac",
+      "runtime": "bash",
+      "script": "scripts/relaunch_v2_mac.sh",
+      "timeoutSeconds": 120
+    }
+  ],
+  "artifacts": []
+}

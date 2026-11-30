@@ -1,0 +1,9 @@
+# Non-disruptive version updates
+
+The client checks only while its main window is active, starting after ten seconds; one automatic attempt per 24 hours, including failures. Manual check is available in Settings. No notifications, automatic installation, app restart, library access or telemetry. The settings page always shows the installed version; Mac sidebar reminder and mobile settings dot appear only for a validated compatible newer release. Snooze 24h or ignore the exact release; next version remains eligible.
+
+Build settings CLIP_UPDATE_CHANNEL and CLIP_UPDATE_FEED_URL must be set explicitly to enable HTTPS fetching. They default to empty (no network requests until a real endpoint is approved). ILS sets channel from the exact build lane and uses CLIP_ILS_UPDATE_FEED_URL only when explicitly configured. Public channels mac-app-store, mac-direct, ios-app-store and testflight are separate. Internal channels macos-test, ios-adhoc and ios-simulator compare build numbers when marketing versions match. Public store versions compare marketing versions. No inference from receipt or signing.
+
+Website/updates.json is an intentionally empty, safe deployment template. Each release object has channel, version (numeric dotted), build (positive integer), minimumOS, url (HTTPS), notes (five locale keys en, zh-Hans, zh-Hant, ja, ko, each array of strings). One release per channel. Publish only after real installable artifact acceptance. App Store links must use apps.apple.com; TestFlight links testflight.apple.com; direct/ILS links must share the configured feed hostname. No redirects for the feed; max 128 KiB; ephemeral session without cookies. The client opens the approved destination on explicit user click. No Sparkle, auto-installer or actual store submission in this stage.
+
+Website deployment and ILS feed configuration are pending real endpoint selection. Never publish test builds in public channels.

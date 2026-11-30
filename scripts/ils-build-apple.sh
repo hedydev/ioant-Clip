@@ -90,6 +90,8 @@ XCODE_ARGS+=( -configuration Release )
 XCODE_ARGS+=( -derivedDataPath "$DERIVED" )
 XCODE_ARGS+=( "MARKETING_VERSION=$VERSION" "CURRENT_PROJECT_VERSION=$BUILD" )
 XCODE_ARGS+=( "CLIP_CLOUDKIT_CONTAINER=iCloud.com.ioant.clip" )
+# Internal builds never consume a public release channel.
+XCODE_ARGS+=( "CLIP_UPDATE_CHANNEL=$MODE" "CLIP_UPDATE_FEED_URL=${CLIP_ILS_UPDATE_FEED_URL:-}" )
 run_build() {
   if ! xcodebuild "$@" >"$LOG" 2>&1; then
     /usr/bin/grep -E 'error:|fatal error:|BUILD FAILED|Signing for|provisioning profile|certificate' "$LOG" | /usr/bin/tail -n 45 >&2 || true

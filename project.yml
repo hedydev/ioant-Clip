@@ -12,6 +12,10 @@ settings:
     CURRENT_PROJECT_VERSION: '1'
     INFOPLIST_KEY_CFBundleDisplayName: ioant-Clip
     CODE_SIGN_STYLE: Automatic
+    CLIP_UPDATE_CHANNEL: ''
+    CLIP_UPDATE_FEED_URL: ''
+    INFOPLIST_KEY_ClipUpdateChannel: $(CLIP_UPDATE_CHANNEL)
+    INFOPLIST_KEY_ClipUpdateFeedURL: $(CLIP_UPDATE_FEED_URL)
 targets:
   ioant-Clip-macOS:
     type: application

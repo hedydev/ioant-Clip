@@ -5,6 +5,7 @@ import SwiftUI
     @StateObject private var store = LocalLibraryStore()
     @StateObject private var language: LanguagePreferences
     @StateObject private var theme: ThemePreferences
+    @StateObject private var updates = UpdateController()
 
     init() {
         let defaults = ClipPreferencesScope.defaults
@@ -16,7 +17,7 @@ import SwiftUI
     var body: some Scene {
         WindowGroup(ClipPreferencesScope.windowTitle, id: "clip-main") {
             AppThemeScope(preferences: theme) {
-                AppLocaleScope(preferences: language) { LibraryView().environmentObject(store) }
+                AppLocaleScope(preferences: language) { LibraryView().environmentObject(store).environmentObject(updates) }
             }
                 .defaultAppStorage(ClipPreferencesScope.defaults)
             #if os(macOS)

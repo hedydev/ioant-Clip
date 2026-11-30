@@ -4,6 +4,7 @@ struct LibrarySidebar: View {
     @EnvironmentObject var store: LocalLibraryStore
     @Environment(\.clipTheme) private var theme
     @EnvironmentObject private var language: LanguagePreferences
+    @EnvironmentObject private var updates: UpdateController
     #if os(macOS)
     @Environment(\.openWindow) private var openWindow
     #endif
@@ -16,6 +17,7 @@ struct LibrarySidebar: View {
     @Binding var selecting: Bool
     @Binding var query: String
     @Binding var appSettings: Bool
+    @Binding var updateDetails: Bool
     @Binding var storageSettings: Bool
     @Binding var usageGuide: Bool
     @Binding var extensionDetails: Bool
@@ -177,6 +179,23 @@ struct LibrarySidebar: View {
             .listStyle(.plain)
             .contentMargins(.top, 0, for: .scrollContent)
             .accessibilityIdentifier("clip-list")
+            #if os(macOS)
+            if updates.showReminder, let release = updates.release {
+                Divider()
+                Button { updateDetails = true } label: {
+                    HStack(spacing: LayoutMetrics.small) {
+                        Image(systemName: "arrow.up.circle").foregroundStyle(theme.action)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: language.localized("settings.update.available")).font(.subheadline.weight(.medium))
+                            Text(verbatim: release.version).font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                    }
+                    .padding(LayoutMetrics.medium).contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityIdentifier("clip-update-reminder")
+            }
+            #endif
         }
         .task(id: request) { [key = request] in await reload(key) }
         .onDisappear { cancelPagination() }
@@ -217,8 +236,16 @@ struct LibrarySidebar: View {
                 #endif
                 CloudStorageToolbarButton { storageSettings = true }
                 Button { appSettings = true } label: {
-                    Label("settings.title", systemImage: "gearshape")
-                        .foregroundStyle(theme.action)
+                    Label { Text(verbatim: language.localized("settings.title")) } icon: {
+                        Image(systemName: "gearshape")
+                            .overlay(alignment: .topTrailing) {
+                                #if os(iOS)
+                                if updates.showReminder {
+                                    Circle().fill(theme.action).frame(width: 7, height: 7).offset(x: 4, y: -3)
+                                }
+                                #endif
+                            }
+                    }.foregroundStyle(theme.action)
                 }
                     .accessibilityIdentifier("clip-settings")
             }

@@ -4,6 +4,8 @@ import UniformTypeIdentifiers
 struct LibraryView: View {
     @EnvironmentObject var store: LocalLibraryStore
     @EnvironmentObject private var language: LanguagePreferences
+    @EnvironmentObject private var updates: UpdateController
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.clipTheme) private var theme
     @Environment(\.displayScale) private var displayScale
     @Environment(\.colorScheme) private var colorScheme
@@ -23,6 +25,7 @@ struct LibraryView: View {
     @State private var usageGuide = false
     @State private var extensionDetails = false
     @State private var appSettings = false
+    @State private var updateDetails = false
     @State private var storageSettings = false
     @State private var editingVisibleTags = false
     @State private var draftVisibleTags = Set<String>()
@@ -77,7 +80,7 @@ struct LibraryView: View {
     private var visibleTags: [String] { VisibleLibraryTags.resolve(savedVisibleTags, available: tags) }
     var body: some View {
         NavigationSplitView(preferredCompactColumn: $compactColumn) {
-            LibrarySidebar(selected: $selected, compactColumn: $compactColumn, checked: $checked, selecting: $selecting, query: $query, appSettings: $appSettings, storageSettings: $storageSettings, usageGuide: $usageGuide, extensionDetails: $extensionDetails, requestConfirmation: { confirmation = $0 }, tagFilter: filterBinding, visibleTags: visibleTags, editVisibleTags: {
+            LibrarySidebar(selected: $selected, compactColumn: $compactColumn, checked: $checked, selecting: $selecting, query: $query, appSettings: $appSettings, updateDetails: $updateDetails, storageSettings: $storageSettings, usageGuide: $usageGuide, extensionDetails: $extensionDetails, requestConfirmation: { confirmation = $0 }, tagFilter: filterBinding, visibleTags: visibleTags, editVisibleTags: {
                 draftVisibleTags = Set(visibleTags.map(TagColor.key))
                 editingVisibleTags = true
             }, addCapture: showCaptureActions, screenshot: screenshotAction, screenshotBusy: screenshotBusy)
@@ -138,6 +141,20 @@ struct LibraryView: View {
         .sheet(isPresented: $usageGuide) {
             ClipSheet(title: "settings.guide.title", size: .large, parentSize: sheetParentSize) {
                 UsageGuideView()
+            }
+        }
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            updates.refreshReminder()
+            do { try await Task.sleep(for: .seconds(10)) } catch { return }
+            while !Task.isCancelled {
+                await updates.check()
+                do { try await Task.sleep(for: .seconds(3600)) } catch { return }
+            }
+        }
+        .sheet(isPresented: $updateDetails) {
+            ClipSheet(title: "settings.update.title", parentSize: sheetParentSize) {
+                ModalScrollPage { UpdateSection() }
             }
         }
         .sheet(isPresented: $appSettings) {
