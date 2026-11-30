@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Read-only verify Clip project, local source and all three Release Profiles in currently running ILS",
+  "steps": [
+    {
+      "name": "clip_ils_readback",
+      "runtime": "python",
+      "script": "scripts/ils-verify-registration.py",
+      "timeoutSeconds": 70
+    }
+  ],
+  "artifacts": []
+}
