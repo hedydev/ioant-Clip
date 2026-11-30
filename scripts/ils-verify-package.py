@@ -72,6 +72,15 @@ def authorized_group(app, mac, team):
     return profile
 
 
+def verify_arm64(executable):
+    require(executable.is_file(), "Missing executable: " + str(executable))
+    archs = run("/usr/bin/lipo", "-archs", str(executable))[0].decode().split()
+    require(archs == ["arm64"],
+            "Expected arm64-only executable: " + executable.name +
+            "; actual architectures: " + (" ".join(archs) or "(none)"))
+    print("Verified arm64 executable:", executable.name, flush=True)
+
+
 def check(mode, app, team, version, build, identity):
     require(mode in PLATFORMS, "Unsupported Clip ILS verification mode")
     mac = mode == "macos-test"
@@ -92,8 +101,7 @@ def check(mode, app, team, version, build, identity):
         require(platform == ("iphonesimulator" if simulator else "iphoneos"), "Wrong iOS platform in package")
     exe = base / "MacOS" / info["CFBundleExecutable"] if mac else base / info["CFBundleExecutable"]
     require(exe.is_file(), "Clip executable missing")
-    archs = run("/usr/bin/lipo", "-archs", str(exe))[0].decode().split()
-    require(archs == ["arm64"], "Expected arm64-only Clip executable")
+    verify_arm64(exe)
     signature(app, team, identity, simulator=simulator)
 
     expected = {bundle + ".safari": "com.apple.Safari.web-extension"}
@@ -109,6 +117,8 @@ def check(mode, app, team, version, build, identity):
         require(ext_info["NSExtension"]["NSExtensionPointIdentifier"] == expected[ext_id], "Wrong Clip extension point")
         require(str(ext_info.get("CFBundleShortVersionString")) == version, "Extension version mismatch")
         require(str(ext_info.get("CFBundleVersion")) == build, "Extension build mismatch")
+        if mac:
+            verify_arm64(ebase / "MacOS" / ext_info["CFBundleExecutable"])
         signature(ext, team, simulator=simulator)
         if not simulator:
             authorized_group(ext, mac, team)
