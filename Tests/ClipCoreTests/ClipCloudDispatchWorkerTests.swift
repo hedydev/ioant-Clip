@@ -10,6 +10,7 @@ private actor DispatchFixture: ClipCloudTransactionTransport {
     private(set) var reserves = 0
     private(set) var uploads = 0
     private(set) var commits = 0
+    private(set) var batchSizes: [Int] = []
     init(account: SyncAccount, loseCommit: Bool = false, loseReserve: Bool = false) {
         model = .init(manifest:.init(account:account,generation:UUID()))
         self.loseCommit = loseCommit
@@ -28,6 +29,16 @@ private actor DispatchFixture: ClipCloudTransactionTransport {
         uploads += 1
         try model.stage(account:account,operation:operation,asset:asset,bytes:Data(contentsOf:verifiedLocalFile))
     }
+    func uploadBatch(account: SyncAccount, operation: UUID, files: [ClipCloudUpload]) async throws {
+        var next = model
+        for file in files {
+            try next.stage(account:account,operation:operation,asset:file.reference,
+                           bytes:Data(contentsOf:file.verifiedLocalFile))
+        }
+        model = next
+        batchSizes.append(files.count)
+        uploads += files.count
+    }
     func commit(account: SyncAccount, operation: UUID) async throws -> ClipCloudTransactionOutcome {
         commits += 1
         let result = try model.commit(account:account,operation:operation)
@@ -45,6 +56,28 @@ private actor DispatchFixture: ClipCloudTransactionTransport {
 final class ClipCloudDispatchWorkerTests: XCTestCase {
     private let account = SyncAccount(provider:"icloud",namespace:"test:v2",accountID:"one")
     private let other = SyncAccount(provider:"icloud",namespace:"test:v2",accountID:"two")
+
+    func testDispatchUsesBoundedAssetBatches() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at:root) }
+        let db = try ClipLocalRepository(root:root)
+        let parts = (1...11).map { NotePart(text:"body",image:Data(repeating:UInt8($0),count:8192)) }
+        let note = Note(title:"Batch",parts:parts)
+        try db.insert(note)
+        try db.setActiveCloudAccount(account)
+        let item = try db.enqueueCloudPublish(account:account,clipID:note.id,expectedGeneration:0,expectedVersion:nil)
+        let expected = try item.plan(in:.init(account:account,generation:UUID())).uploads.count
+        XCTAssertGreaterThan(expected,8)
+        let fixture = DispatchFixture(account:account)
+        let worker = try ClipCloudDispatchWorker(root:root,transport:fixture)
+        let result = try await worker.dispatch(account:account,id:item.id)
+        XCTAssertEqual(result,.acknowledged)
+        let batches = await fixture.batchSizes
+        XCTAssertTrue(batches.allSatisfy { $0 > 0 && $0 <= 8 })
+        XCTAssertEqual(batches.reduce(0,+),expected)
+        XCTAssertEqual(batches.count,(expected+7)/8)
+        XCTAssertEqual(try db.cloudState(account:account,clipID:note.id),.synchronized(item.id))
+    }
 
     func testLostCommitReplyReconcilesAfterWorkerRecreationWithoutReplay() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

@@ -159,7 +159,7 @@ struct CloudKitV2RecordStore {
     /// including on ambiguous network errors; never retry blindly.
     func updateControl(_ prior: ControlSnapshot, next: ClipCloudV2Control,
                        account: SyncAccount, operation: OperationMutation? = nil,
-                       asset: AssetUpload? = nil) async throws {
+                       assets: [AssetUpload] = []) async throws {
         try prior.value.validate(account:account)
         try next.validate(account:account)
         guard prior.record.recordID == controlID, prior.record.recordType == Self.controlType,
@@ -167,7 +167,7 @@ struct CloudKitV2RecordStore {
         let layout = try ClipCloudShards.layout(next)
         let companionBytes = try operation.map { try ClipCloudV2Wire.encode($0.value).count } ?? 0
         try ClipCloudShards.validateMutation(prior:prior.layout,next:layout,companionBytes:companionBytes,
-                                            companionRecords:(operation == nil ? 0 : 1) + (asset == nil ? 0 : 1))
+                                            companionRecords:(operation == nil ? 0 : 1) + assets.count)
         let changes = try metadataChanges(prior,next:layout)
         var records = [prior.record] + changes.saving
         if let operation {
@@ -188,16 +188,22 @@ struct CloudKitV2RecordStore {
             record["payload"] = try ClipCloudV2Wire.encode(operation.value) as CKRecordValue
             records.append(record)
         }
-        if let asset {
+        if !assets.isEmpty {
+            let references = assets.map(\.reference)
+            let unique = Set(references)
             guard operation == nil, let old = prior.value.pending, let new = next.pending,
                   old.intent == new.intent, prior.value.manifest == next.manifest,
-                  !old.staged.contains(asset.reference),
-                  new.staged == old.staged.union([asset.reference]) else { throw Failure.invalidRecord }
-            try ClipAssetStore.verifyExternalFile(asset.file,expected:asset.reference)
-            let record = CKRecord(recordType:Self.assetType,recordID:try assetID(asset.reference))
-            record["reference"] = try ClipCloudV2Wire.encode(asset.reference) as CKRecordValue
-            record["payload"] = CKAsset(fileURL:asset.file)
-            records.append(record)
+                  unique.count == assets.count, old.staged.isDisjoint(with:unique),
+                  ClipCloudVerificationBatch.plan(references).count == 1,
+                  new.staged == old.staged.union(unique) else { throw Failure.invalidRecord }
+            for asset in assets {
+                try Task.checkCancellation()
+                try ClipAssetStore.verifyExternalFile(asset.file,expected:asset.reference)
+                let record = CKRecord(recordType:Self.assetType,recordID:try assetID(asset.reference))
+                record["reference"] = try ClipCloudV2Wire.encode(asset.reference) as CKRecordValue
+                record["payload"] = CKAsset(fileURL:asset.file)
+                records.append(record)
+            }
         }
         prior.record["payload"] = layout.rootBytes as CKRecordValue
         try await saveAtomic(records,deleting:changes.deleting,account:account)

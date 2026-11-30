@@ -48,6 +48,28 @@ final class ClipCloudV2TransitionsTests: XCTestCase {
         try committed.operation.validate(account:account,id:second.id)
     }
 
+    func testBatchStageMatchesSerialAndRejectsUnexpectedOrDuplicate() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at:root) }
+        let db = try ClipLocalRepository(root:root)
+        let note = Note(title:"Batch",parts:(1...3).map { NotePart(text:"body",image:Data(repeating:UInt8($0),count:8192)) })
+        try db.insert(note)
+        let item = try db.enqueueCloudPublish(account:account,clipID:note.id,expectedGeneration:0,expectedVersion:nil)
+        let blank = ClipCloudV2Control(manifest:.init(account:account,generation:UUID()),pending:nil)
+        let reserved = try ClipCloudV2Transitions.reserve(blank,intent:item,expectedGeneration:blank.manifest.generation).control
+        let assets = Array(try item.plan(in:blank.manifest).uploads)
+        let first = try XCTUnwrap(assets.first)
+        XCTAssertGreaterThan(assets.count,1)
+        let batched = try ClipCloudV2Transitions.stageBatch(reserved,account:account,operation:item.id,assets:assets)
+        var serial = reserved
+        for ref in assets { serial = try ClipCloudV2Transitions.stage(serial,account:account,operation:item.id,asset:ref) }
+        XCTAssertEqual(batched,serial)
+        XCTAssertThrowsError(try ClipCloudV2Transitions.stageBatch(reserved,account:account,operation:item.id,assets:[first,first]))
+        XCTAssertThrowsError(try ClipCloudV2Transitions.stageBatch(reserved,account:account,operation:item.id,assets:[first,.init(sha256:String(repeating:"f",count:64),byteCount:1)]))
+        XCTAssertTrue(reserved.pending?.staged.isEmpty == true)
+        XCTAssertNil(try ClipCloudV2Transitions.commit(batched,account:account,operation:item.id).control.pending)
+    }
+
     func testMetadataLimitRejectsBeforeReservation() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at:root) }

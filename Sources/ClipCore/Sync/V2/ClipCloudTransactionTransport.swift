@@ -8,9 +8,30 @@ public protocol ClipCloudTransactionTransport: Sendable {
     func fetchManifest(account: SyncAccount) async throws -> ClipCloudManifest
     func reserve(intent: ClipCloudIntent, expectedGeneration: UUID) async throws
     func upload(account: SyncAccount, operation: UUID, asset: ClipAssetReference, verifiedLocalFile: URL) async throws
+    func uploadBatch(account: SyncAccount, operation: UUID, files: [ClipCloudUpload]) async throws
     func commit(account: SyncAccount, operation: UUID) async throws -> ClipCloudTransactionOutcome
     func outcome(account: SyncAccount, operation: UUID) async throws -> ClipCloudTransactionOutcome
     func fence(account: SyncAccount, operation: UUID) async throws -> ClipCloudTransactionOutcome
+}
+
+public struct ClipCloudUpload: Sendable {
+    public let reference: ClipAssetReference
+    public let verifiedLocalFile: URL
+    public init(reference: ClipAssetReference, verifiedLocalFile: URL) {
+        self.reference = reference
+        self.verifiedLocalFile = verifiedLocalFile
+    }
+}
+
+public extension ClipCloudTransactionTransport {
+    /// Existing adapters remain correct without a native batch implementation.
+    func uploadBatch(account: SyncAccount, operation: UUID, files: [ClipCloudUpload]) async throws {
+        for file in files {
+            try Task.checkCancellation()
+            try await upload(account:account,operation:operation,asset:file.reference,
+                             verifiedLocalFile:file.verifiedLocalFile)
+        }
+    }
 }
 
 public enum ClipCloudTransactionOutcome: Equatable, Sendable {

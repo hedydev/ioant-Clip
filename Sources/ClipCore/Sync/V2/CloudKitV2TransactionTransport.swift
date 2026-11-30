@@ -84,18 +84,23 @@ actor CloudKitV2TransactionTransport: ClipCloudTransactionTransport, ClipCloudDo
 
     func upload(account: SyncAccount, operation: UUID, asset: ClipAssetReference,
                 verifiedLocalFile: URL) async throws {
+        try await uploadBatch(account:account,operation:operation,
+                              files:[.init(reference:asset,verifiedLocalFile:verifiedLocalFile)])
+    }
+
+    func uploadBatch(account: SyncAccount, operation: UUID, files: [ClipCloudUpload]) async throws {
         let prior = try await store.readControl(account:account)
         guard let receipt = try await store.readOperation(account:account,id:operation),
               receipt.value.status == .reserved else { throw ClipCloudTransactionError.missingReservation }
         let pending = try ClipCloudV2Transitions.pending(prior.value,account:account,operation:operation)
-        let next = try ClipCloudV2Transitions.stage(prior.value,account:account,operation:operation,asset:asset)
-        if pending.staged.contains(asset) {
-            // A prior successful upload is reusable only after server readback.
-            try await store.verifyAsset(asset,account:account)
-            return
-        }
+        let next = try ClipCloudV2Transitions.stageBatch(prior.value,account:account,operation:operation,
+                                                        assets:files.map(\.reference))
+        let existing = files.filter { pending.staged.contains($0.reference) }.map(\.reference)
+        try await store.verifyAssets(existing,account:account)
+        let fresh = files.filter { !pending.staged.contains($0.reference) }
+        guard !fresh.isEmpty else { return }
         try await store.updateControl(prior,next:next,account:account,
-                                      asset:.init(reference:asset,file:verifiedLocalFile))
+                                      assets:fresh.map { .init(reference:$0.reference,file:$0.verifiedLocalFile) })
     }
 
     func commit(account: SyncAccount, operation: UUID) async throws -> ClipCloudTransactionOutcome {

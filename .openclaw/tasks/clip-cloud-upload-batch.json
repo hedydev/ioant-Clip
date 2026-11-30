@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "title": "Validate bounded atomic CloudKit upload batches",
+  "steps": [
+    {
+      "name": "upload_contract",
+      "runtime": "bash",
+      "script": "scripts/test_cloud_upload_batch.sh",
+      "timeoutSeconds": 360
+    },
+    {
+      "name": "build_mac",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/build_capture_extensions_mac.sh",
+      "timeoutSeconds": 900
+    },
+    {
+      "name": "build_ios",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/build_capture_extensions_simulator.sh",
+      "timeoutSeconds": 900
+    },
+    {
+      "name": "activate_mac",
+      "runtime": "bash",
+      "script": "scripts/relaunch_v2_mac.sh",
+      "timeoutSeconds": 120
+    }
+  ],
+  "artifacts": []
+}

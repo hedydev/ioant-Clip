@@ -65,13 +65,18 @@ public actor ClipCloudDispatchWorker {
         let plan = try repository.reserveCloudDispatch(account:account,id:id,manifest:manifest)
         try requireReservation(account,id)
         try await transport.reserve(intent:item,expectedGeneration:plan.expectedGeneration)
-        let uploads = plan.uploads.sorted(by:{ $0.sha256 < $1.sha256 })
-        for (index, ref) in uploads.enumerated() {
-            await progress?(.uploading(completed:index,total:uploads.count))
+        let uploads = Array(plan.uploads)
+        var completed = 0
+        for batch in ClipCloudVerificationBatch.plan(uploads) {
+            await progress?(.uploading(completed:completed,total:uploads.count))
             try requireReservation(account,id)
-            let file = try repository.assets.file(for:ref)
+            let files = try batch.map { ref -> ClipCloudUpload in
+                try requireReservation(account,id)
+                return .init(reference:ref,verifiedLocalFile:try repository.assets.file(for:ref))
+            }
             try requireReservation(account,id)
-            try await transport.upload(account:account,operation:id,asset:ref,verifiedLocalFile:file)
+            try await transport.uploadBatch(account:account,operation:id,files:files)
+            completed += files.count
         }
         try requireReservation(account,id)
         await progress?(.committing)

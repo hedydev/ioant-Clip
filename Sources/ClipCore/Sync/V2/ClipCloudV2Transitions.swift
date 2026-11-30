@@ -46,10 +46,22 @@ enum ClipCloudV2Transitions {
 
     static func stage(_ control: ClipCloudV2Control, account: SyncAccount,
                       operation: UUID, asset: ClipAssetReference) throws -> ClipCloudV2Control {
+        try stageBatch(control,account:account,operation:operation,assets:[asset])
+    }
+
+    /// A whole batch is one logical stage mutation. The native transport saves
+    /// all new CKAssets together with the control CAS, or none of them.
+    static func stageBatch(_ control: ClipCloudV2Control, account: SyncAccount,
+                           operation: UUID, assets: [ClipAssetReference]) throws -> ClipCloudV2Control {
         var pending = try pending(control,account:account,operation:operation)
         let plan = try pending.intent.plan(in:control.manifest)
-        guard plan.uploads.contains(asset) else { throw ClipCloudTransactionError.unexpectedAsset }
-        pending.staged.insert(asset)
+        let unique = Set(assets)
+        guard !assets.isEmpty, unique.count == assets.count,
+              unique.isSubset(of:plan.uploads),
+              ClipCloudVerificationBatch.plan(assets).count == 1 else {
+            throw ClipCloudTransactionError.unexpectedAsset
+        }
+        pending.staged.formUnion(unique)
         var next = control
         next.pending = pending
         try next.validate(account:account)

@@ -9,5 +9,5 @@ assert ".symbolEffect(.pulse" in icon and "accessibilityReduceMotion" in icon
 assert "cloudActivity?.clipID == note.id" in (root/"App/Features/Library/LibrarySidebar.swift").read_text()
 assert "defer { clearCloudActivity() }" in store
 assert "await progress?(.checking)" in worker and "await progress?(.committing)" in worker
-assert "await progress?(.uploading(completed:index,total:uploads.count))" in worker
+assert "await progress?(.uploading(completed:completed,total:uploads.count))" in worker
 print("PASS: per-clip activity, native reduce-motion-aware animation, real dispatch stages")
