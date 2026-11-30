@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "title": "Diagnose reported cloud queue read-only and validate real per-clip sync activity",
+  "steps": [
+    {
+      "name": "queue_metadata",
+      "runtime": "python",
+      "script": "scripts/inspect_cloud_queue_metadata.py",
+      "timeoutSeconds": 20
+    },
+    {
+      "name": "activity_contract",
+      "runtime": "bash",
+      "script": "scripts/test_cloud_activity.sh",
+      "timeoutSeconds": 240
+    },
+    {
+      "name": "localization",
+      "runtime": "python",
+      "script": "scripts/test_localization.py",
+      "timeoutSeconds": 30
+    },
+    {
+      "name": "build_mac",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/build_capture_extensions_mac.sh",
+      "timeoutSeconds": 300
+    },
+    {
+      "name": "build_ios",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/build_capture_extensions_simulator.sh",
+      "timeoutSeconds": 300
+    },
+    {
+      "name": "activate_mac",
+      "runtime": "bash",
+      "script": "scripts/relaunch_v2_mac.sh",
+      "timeoutSeconds": 120
+    }
+  ],
+  "artifacts": []
+}

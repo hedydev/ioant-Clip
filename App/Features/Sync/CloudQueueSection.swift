@@ -31,7 +31,12 @@ struct CloudQueueSection: View {
                         if let title = row.title { Text(verbatim:title).lineLimit(2) }
                         else { Text(verbatim: language.localized("sync.v2.unknownClip")) }
                         Text(verbatim: language.localized(kind(row.kind))).font(.caption)
-                        Text(verbatim: language.localized(status(row.state))).font(.caption).foregroundStyle(.secondary)
+                        if let activity = store.cloudActivity, activity.clipID == row.clipID {
+                            CloudActivityLabel(activity:activity)
+                        } else {
+                            Text(verbatim: language.localized(status(row.state))).font(.caption)
+                                .foregroundStyle(row.state == .reconciliationRequired(row.id) ? Color.orange : .secondary)
+                        }
                         if !row.localExists { Text(verbatim: language.localized("sync.v2.localAbsent")).font(.caption).foregroundStyle(.secondary) }
                         Text(verbatim:row.id.uuidString).font(.caption2).foregroundStyle(.secondary).textSelection(.enabled)
                     }
@@ -58,6 +63,7 @@ struct CloudQueueSection: View {
             if let result { ModalDescription(key:result.key) }
         }
         .task(id:store.listRevision) { await reload() }
+        .onChange(of: store.cloudActivity?.clipID) { _, _ in Task { await reload() } }
         .confirmationDialog(Text(verbatim: language.localized(pending?.action.title ?? "sync.v2.queue")),
                             isPresented:Binding(get:{ pending != nil },set:{ if !$0 { pending = nil } }),
                             titleVisibility:.visible,presenting:pending) { exact in

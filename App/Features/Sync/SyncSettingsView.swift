@@ -63,7 +63,9 @@ struct SyncSettingsView: View {
                         ModalDescription(key:"sync.v2.estimateNotice")
                     }
                 }
-                if store.cloudBusy {
+                if let activity = store.cloudActivity {
+                    CloudActivityLabel(activity:activity)
+                } else if store.cloudBusy {
                     ProgressView().controlSize(.small)
                 }
                 if let issue = store.cloudIssue {

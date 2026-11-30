@@ -100,7 +100,8 @@ public actor ClipCloudImportWorker {
     /// stops the batch; previous commits remain valid and a fresh directory
     /// refresh shows them. No automatic retry, upload or local deletion.
     public func pullBatch(account: SyncAccount, selections: [Selection],
-                          maxDownloadBytes: Int64 = 64 * 1024 * 1024) async throws -> BatchResult {
+                          maxDownloadBytes: Int64 = 64 * 1024 * 1024,
+                          progress: (@Sendable (UUID, ClipCloudActivityStage) async -> Void)? = nil) async throws -> BatchResult {
         guard !working else { throw ClipCloudTransactionError.busy }
         guard !selections.isEmpty, selections.count <= 40,
               Set(selections.map(\.id)).count == selections.count,
@@ -111,6 +112,7 @@ public actor ClipCloudImportWorker {
         var rows: [BatchRow] = []
         var used: Int64 = 0
         for selection in selections {
+            await progress?(selection.id,.checking)
             try requireAccount(account)
             let manifest = try await transport.fetchManifest(account:account)
             try requireAccount(account)
@@ -140,13 +142,15 @@ public actor ClipCloudImportWorker {
                 rows.append(.init(selection:selection,status:.deferredBudget))
                 continue
             }
-            for ref in missing {
+            for (index,ref) in missing.enumerated() {
+                await progress?(selection.id,.downloading(completed:index,total:missing.count))
                 try requireAccount(account)
                 used += ref.byteCount
                 try await transport.downloadAsset(ref,account:account,into:repository.assets)
                 try requireAccount(account)
                 _ = try repository.assets.file(for:ref)
             }
+            await progress?(selection.id,.committing)
             let latest = try await transport.fetchManifest(account:account)
             try requireAccount(account)
             try ClipCloudPlanner.validateManifest(latest,expectedAccount:account)

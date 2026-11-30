@@ -122,7 +122,11 @@ struct CloudCatalogSection: View {
             VStack(alignment:.leading,spacing:4) {
                 if let title = row.title { Text(verbatim:title).lineLimit(2) }
                 else { Text(verbatim: language.localized("sync.v2.remoteRemoved")) }
-                Text(verbatim: language.localized(status(row))).font(.caption).foregroundStyle(.secondary)
+                if let activity = store.cloudActivity, activity.clipID == row.id {
+                    CloudActivityLabel(activity:activity)
+                } else {
+                    Text(verbatim: language.localized(status(row))).font(.caption).foregroundStyle(.secondary)
+                }
                 if let date = row.createdAt { Text(date,format:.dateTime.year().month().day()).font(.caption2).foregroundStyle(.secondary) }
             }
             Spacer(minLength:0)

@@ -160,7 +160,8 @@ struct LibrarySidebar: View {
                 }
                 ForEach(rows) { note in
                     Button { open(note) } label: {
-                        ClipListRow(note: note, selecting: selecting, checked: checked.contains(note.id), color: store.color(for:), cloudState:store.activeCloudAccount == nil ? nil : cloudStates[note.id])
+                        ClipListRow(note: note, selecting: selecting, checked: checked.contains(note.id), color: store.color(for:), cloudState:store.activeCloudAccount == nil ? nil : cloudStates[note.id],
+                                    cloudActivity:store.cloudActivity?.clipID == note.id ? store.cloudActivity?.stage : nil)
                     }
                     .buttonStyle(.plain)
                     .contextMenu {

@@ -36,7 +36,8 @@ public actor ClipCloudDispatchWorker {
     /// Execute one explicitly queued, never-dispatched intent. Network or
     /// cancellation failures after local reservation leave the durable intent
     /// reserved. This method never retries, silently fences or re-enqueues.
-    public func dispatch(account: SyncAccount, id: UUID) async throws -> Result {
+    public func dispatch(account: SyncAccount, id: UUID,
+                         progress: (@Sendable (ClipCloudActivityStage) async -> Void)? = nil) async throws -> Result {
         guard !working else { throw ClipCloudTransactionError.busy }
         working = true
         defer { working = false }
@@ -50,6 +51,7 @@ public actor ClipCloudDispatchWorker {
         case .stalePending(id): throw ClipCloudQueueError.staleLocalClip
         default: throw ClipCloudQueueError.reconciliationRequired
         }
+        await progress?(.checking)
         let manifest = try await transport.fetchManifest(account:account)
         try requireAccount(account)
         // A stale or over-budget plan fails before local reservation. Verify
@@ -59,16 +61,20 @@ public actor ClipCloudDispatchWorker {
             try Task.checkCancellation()
             _ = try repository.assets.file(for:ref)
         }
+        await progress?(.reserving)
         let plan = try repository.reserveCloudDispatch(account:account,id:id,manifest:manifest)
         try requireReservation(account,id)
         try await transport.reserve(intent:item,expectedGeneration:plan.expectedGeneration)
-        for ref in plan.uploads.sorted(by:{ $0.sha256 < $1.sha256 }) {
+        let uploads = plan.uploads.sorted(by:{ $0.sha256 < $1.sha256 })
+        for (index, ref) in uploads.enumerated() {
+            await progress?(.uploading(completed:index,total:uploads.count))
             try requireReservation(account,id)
             let file = try repository.assets.file(for:ref)
             try requireReservation(account,id)
             try await transport.upload(account:account,operation:id,asset:ref,verifiedLocalFile:file)
         }
         try requireReservation(account,id)
+        await progress?(.committing)
         let outcome = try await transport.commit(account:account,operation:id)
         return try apply(outcome,account:account,id:id)
     }

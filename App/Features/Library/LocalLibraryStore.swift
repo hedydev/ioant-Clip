@@ -16,6 +16,18 @@ import OSLog
     @Published private(set) var cleanupScheduled = false
     @Published private(set) var activeCloudAccount: SyncAccount?
     @Published private(set) var cloudBusy = false
+    struct CloudActivity: Equatable, Sendable {
+        let clipID: UUID
+        let stage: ClipCloudActivityStage
+        let started: Date
+    }
+    @Published private(set) var cloudActivity: CloudActivity?
+    private func showCloudActivity(_ id: UUID, _ stage: ClipCloudActivityStage) {
+        guard cloudBusy else { return }
+        let start = cloudActivity?.clipID == id ? cloudActivity?.started ?? Date() : Date()
+        cloudActivity = .init(clipID:id,stage:stage,started:start)
+    }
+    private func clearCloudActivity() { cloudActivity = nil }
     @Published private(set) var cloudUsage: ClipCloudUsage?
     @Published private(set) var cloudIssue: String?
     private var cloudTransport: CloudKitV2TransactionTransport?
@@ -160,6 +172,7 @@ import OSLog
         cloudBatchSummary = nil
         var summary = CloudBatchSummary(notProcessed:confirmation.selections.count)
         defer {
+            clearCloudActivity()
             cloudBusy = false
             cloudUsage = nil
             cloudBatchSummary = summary
@@ -177,7 +190,11 @@ import OSLog
                             publish:confirmation.action == .publish,allowRestore:confirmation.restores)
                     }
                     guard let item else { summary.skipped += 1; continue }
-                    let result = try await worker.dispatch(account:account,id:item.id)
+                    showCloudActivity(selection.id,.checking)
+                    defer { clearCloudActivity() }
+                    let result = try await worker.dispatch(account:account,id:item.id) { [weak self] stage in
+                        await self?.showCloudActivity(selection.id,stage)
+                    }
                     guard result == .acknowledged else {
                         summary.unconfirmed += 1
                         cloudIssue = "sync.v2.reconcileNeeded"
@@ -234,6 +251,7 @@ import OSLog
         cloudBusy = true
         cloudIssue = nil
         defer {
+            clearCloudActivity()
             cloudBusy = false
             cloudUsage = nil
             listRevision += 1
@@ -250,12 +268,17 @@ import OSLog
             switch action {
             case .resume:
                 guard expected.state == .pending(expected.id) else { throw ClipCloudQueueError.reconciliationRequired }
-                result = try await worker.dispatch(account:account,id:expected.id)
+                showCloudActivity(expected.clipID,.checking)
+                result = try await worker.dispatch(account:account,id:expected.id) { [weak self] stage in
+                    await self?.showCloudActivity(expected.clipID,stage)
+                }
             case .check:
                 guard expected.state == .reconciliationRequired(expected.id) else { throw ClipCloudQueueError.notDispatched }
+                showCloudActivity(expected.clipID,.reconciling)
                 result = try await worker.reconcile(account:account,id:expected.id)
             case .fence:
                 guard expected.state == .reconciliationRequired(expected.id) else { throw ClipCloudQueueError.notDispatched }
+                showCloudActivity(expected.clipID,.removing)
                 result = try await worker.cancelReserved(account:account,id:expected.id)
             case .cancelLocal: return nil
             }
@@ -299,13 +322,16 @@ import OSLog
         cloudBusy = true
         cloudIssue = nil
         defer {
+            clearCloudActivity()
             refreshAfterCloudImport()
             cloudBusy = false
         }
         do {
             let worker = try ClipCloudImportWorker(root:root,transport:try v2Transport())
             return try await worker.pullBatch(account:account,selections:selections,
-                                              maxDownloadBytes:singleLargeClip ? Int64.max : 64*1024*1024)
+                                              maxDownloadBytes:singleLargeClip ? Int64.max : 64*1024*1024) { [weak self] id, stage in
+                await self?.showCloudActivity(id,stage)
+            }
         } catch {
             // Earlier per-clip commits can survive an interrupted batch.
             cloudIssue = "sync.v2.batchInterrupted"
@@ -337,11 +363,13 @@ import OSLog
         cloudBusy = true
         cloudIssue = nil
         defer {
+            clearCloudActivity()
             cloudUsage = nil
             listRevision += 1
             cloudBusy = false
         }
         do {
+            showCloudActivity(selection.id,.checking)
             let transport = try v2Transport()
             let manifest = try await transport.fetchManifest(account:account)
             try ClipCloudPlanner.validateManifest(manifest,expectedAccount:account)
@@ -356,7 +384,9 @@ import OSLog
                 return try db.enqueueCloudRemoval(account:account,clipID:selection.id,expectedVersion:selection.version)
             }.value
             let worker = try ClipCloudDispatchWorker(root:root,transport:transport)
-            let result = try await worker.dispatch(account:account,id:intent.id)
+            let result = try await worker.dispatch(account:account,id:intent.id) { [weak self] stage in
+                await self?.showCloudActivity(selection.id,stage)
+            }
             guard result == .acknowledged else {
                 cloudIssue = "sync.v2.reconcileNeeded"
                 return false

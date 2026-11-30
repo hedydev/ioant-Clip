@@ -2,11 +2,14 @@ import SwiftUI
 
 struct ClipListRow: View {
     @Environment(\.displayScale) private var displayScale
+    @EnvironmentObject private var language: LanguagePreferences
+    @Environment(\.clipTheme) private var theme
     let note: ClipLocalRepository.Row
     let selecting: Bool
     let checked: Bool
     let color: (String) -> TagColor
     var cloudState: ClipCloudLocalState? = nil
+    var cloudActivity: ClipCloudActivityStage? = nil
     private var source: String? {
         guard let raw = note.sourceURL else { return nil }
         return URL(string: raw)?.host ?? raw
@@ -48,12 +51,19 @@ struct ClipListRow: View {
                 if !note.tags.isEmpty { TagChipRow(tags: note.tags, color: color) }
             }
             Spacer(minLength: 0)
-            if let cloudState {
+            if let cloudActivity {
+                CloudActivityIcon(stage:cloudActivity)
+                    .frame(width: 16)
+            } else if let cloudState {
                 let style = cloudPresentation(cloudState)
                 Image(systemName:style.symbol)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .accessibilityLabel(Text(LocalizedStringKey(style.key)))
+                    .foregroundStyle(style.key == "sync.v2.reconcileNeeded" ? Color.orange : .secondary)
+                    .frame(width: 16)
+                    .accessibilityLabel(Text(verbatim: language.localized(style.key)))
+                    #if os(macOS)
+                    .help(Text(verbatim: language.localized(style.key)))
+                    #endif
             }
         }
         .padding(.vertical, LayoutMetrics.small)
