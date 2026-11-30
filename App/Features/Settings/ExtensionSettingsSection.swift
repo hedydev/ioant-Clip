@@ -12,7 +12,7 @@ struct ExtensionSettingsSection: View {
     var body: some View {
         ModalSection(title: "settings.extensions") {
             #if os(macOS)
-            details("Chrome", icon: "globe", status: model.chromeInstalled ? model.chrome.registration.label : "settings.extensions.browserNotFound",
+            details("Chrome", icon: "globe", status: model.chromeSummary,
                     description: "settings.extensions.chrome.description")
             if let date = model.chrome.lastContact {
                 LabeledContent {

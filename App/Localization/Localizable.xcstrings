@@ -4767,31 +4767,31 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Registration alone does not prove the extension is installed or enabled. Open the Chrome extension popup, then refresh to check recent contact."
+            "value": "Chrome reports local connection evidence when enabled and periodically while active. Recent contact is not proof of continuous enablement; missing contact cannot distinguish disable, uninstall or browser exit."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "桥接注册不代表扩展已安装或启用。打开 Chrome 扩展弹框，再刷新查看最近通信。"
+            "value": "Chrome 启用后及运行期间会报告本地连接状态。最近通信不代表持续启用；没有通信无法区分禁用、卸载或浏览器退出。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "橋接註冊不代表擴充功能已安裝或啟用。開啟 Chrome 擴充功能彈框，再重新整理查看最近通訊。"
+            "value": "Chrome 啟用後及執行期間會回報本機連線狀態。最近通訊不代表持續啟用；沒有通訊無法區分停用、解除安裝或瀏覽器結束。"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "登録だけでは拡張のインストールや有効化は確認できません。Chrome 拡張を開いてから更新し、最近の通信を確認してください。"
+            "value": "Chrome は有効化時と動作中に接続状態を報告します。最近の接続は常時有効を保証せず、無通信では無効化、削除、終了を区別できません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "브리지 등록만으로 확장 설치 또는 활성화를 확인할 수 없습니다. Chrome 확장 팝업을 연 다음 새로 고쳐 최근 연결을 확인하세요."
+            "value": "Chrome은 활성화 및 실행 중 로컬 연결을 보고합니다. 최근 연결은 계속 활성화됨을 보장하지 않으며 통신이 없으면 비활성화, 삭제, 종료를 구분할 수 없습니다."
           }
         }
       }
@@ -5247,6 +5247,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "연결 이력 · 현재 미확인"
+          }
+        }
+      }
+    },
+    "settings.extensions.recentContactShort": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recently connected"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近已连接"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近已連線"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近接続済み"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "최근 연결됨"
           }
         }
       }

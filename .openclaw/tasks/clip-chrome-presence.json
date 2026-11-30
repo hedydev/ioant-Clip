@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "title": "Verify Chrome re-enable presence and packaged worker, rebuild Mac and restart",
+  "steps": [
+    {
+      "name": "popup_contract",
+      "runtime": "bash",
+      "script": "scripts/test_extension_popup.sh",
+      "timeoutSeconds": 90
+    },
+    {
+      "name": "packaging",
+      "runtime": "python",
+      "script": "scripts/test_connection_packaging.py",
+      "timeoutSeconds": 90
+    },
+    {
+      "name": "build_signed_mac",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/build_capture_extensions_mac.sh",
+      "timeoutSeconds": 300
+    },
+    {
+      "name": "activate_mac",
+      "runtime": "bash",
+      "script": "scripts/relaunch_v2_mac.sh",
+      "timeoutSeconds": 120
+    }
+  ],
+  "artifacts": []
+}

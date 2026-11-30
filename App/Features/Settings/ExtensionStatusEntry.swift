@@ -22,7 +22,7 @@ struct ExtensionStatusEntry: View {
                         Text(verbatim: "Safari · " + language.localized(model.safari.label))
                     }
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Circle().fill(Color.secondary).frame(width: 6, height: 6)
+                        Circle().fill(model.chromeRecentlyConnected ? Color.green : Color.secondary).frame(width: 6, height: 6)
                         Text(verbatim: "Chrome · " + language.localized(model.chromeSummary))
                     }
                 }
@@ -47,6 +47,16 @@ struct ExtensionStatusEntry: View {
         .accessibilityLabel(Text(verbatim: language.localized("settings.extensions")))
         .accessibilityValue(Text(verbatim: language.localized(model.safari.label)))
         .task { await model.refresh() }
+        #if os(macOS)
+        .task(id: phase) {
+            guard phase == .active else { return }
+            while !Task.isCancelled {
+                model.refreshChrome()
+                do { try await Task.sleep(for: .seconds(5)) }
+                catch { return }
+            }
+        }
+        #endif
         .onChange(of: phase) { _, next in
             if next == .active { Task { await model.refresh() } }
         }

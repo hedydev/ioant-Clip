@@ -118,6 +118,8 @@ class ClipILSIntegration(unittest.TestCase):
                 self.assertIn(manifest["action"]["default_popup"],files)
                 self.assertIn("CaptureEngine/injected.js",files)
                 self.assertIn("Icons/icon-128.png",files)
+                self.assertIn(manifest["background"]["service_worker"],files)
+                self.assertIn("alarms",manifest["permissions"])
                 self.assertIn("_locales/zh_CN/messages.json",files)
                 self.assertFalse(any(name.startswith("/") or ".." in Path(name).parts for name in files))
                 self.assertFalse(any(name.endswith(".pem") or name.endswith(".crx") for name in files))

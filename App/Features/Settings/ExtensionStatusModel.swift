@@ -47,8 +47,7 @@ import AppKit
         let safariBundle = embedded.first { extensionPoint($0) == "com.apple.Safari.web-extension" }
         safariIdentifier = safariBundle?.bundleIdentifier
         #if os(macOS)
-        chromeInstalled = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.google.Chrome") != nil
-        chrome = ChromeExtensionEvidence.read()
+        refreshChrome()
         #else
         shareEmbedded = embedded.contains { extensionPoint($0) == "com.apple.share-services" }
         #endif
@@ -75,17 +74,28 @@ import AppKit
         }
     }
     #if os(macOS)
+    func refreshChrome() {
+        let installed = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.google.Chrome") != nil
+        let next = ChromeExtensionEvidence.read()
+        if chromeInstalled != installed { chromeInstalled = installed }
+        if chrome != next { chrome = next }
+        let recent = installed && next.registration == .registered && next.isRecent()
+        if chromeRecentlyConnected != recent { chromeRecentlyConnected = recent }
+    }
+
+    @Published private(set) var chromeRecentlyConnected = false
     var chromeSummary: String {
         guard chromeInstalled else { return "settings.extensions.browserNotFound" }
         guard chrome.registration == .registered else { return chrome.registration.label }
+        if chromeRecentlyConnected { return "settings.extensions.recentContactShort" }
         return chrome.lastContact == nil ? "settings.extensions.unverifiedShort" : "settings.extensions.previousContactShort"
     }
     #endif
 }
 
 #if os(macOS)
-struct ChromeExtensionEvidence {
-    enum Registration {
+struct ChromeExtensionEvidence: Equatable {
+    enum Registration: Equatable {
         case registered, absent, wrongTarget, unknown
         var label: String {
             switch self {
@@ -98,6 +108,11 @@ struct ChromeExtensionEvidence {
     }
     let registration: Registration
     let lastContact: Date?
+    func isRecent(now: Date = Date()) -> Bool {
+        guard let lastContact else { return false }
+        let age = now.timeIntervalSince(lastContact)
+        return age >= -5 && age <= 150
+    }
     static func read() -> Self {
         // Only read this app's own native host manifest/config/receipt.
         // Do not inspect Chrome profiles or claim current extension enablement.

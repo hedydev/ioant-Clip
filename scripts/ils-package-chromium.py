@@ -20,7 +20,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 EXT = ROOT / "BrowserExtension"
 ALLOWED_SUFFIXES = {".json", ".html", ".css", ".js", ".png"}
-BUNDLE_SUBFOLDERS = {"CaptureEngine", "Icons", "Popup", "_locales"}
+BUNDLE_SUBFOLDERS = {"Background", "CaptureEngine", "Icons", "Popup", "_locales"}
 SOURCE_FILES = (
     ROOT / "scripts/install_native_host.py",
     ROOT / "NativeMessaging/host.py",
@@ -70,6 +70,10 @@ def validate() -> tuple[str, list[Path]]:
         file = manifest.get("action", {}).get(field, "")
         if not isinstance(file, str) or not (EXT / file).is_file():
             fail("Chrome popup resource is missing")
+
+    worker = manifest.get("background", {}).get("service_worker")
+    if worker != "Background/connection.js" or not (EXT / worker).is_file() or "alarms" not in manifest["permissions"]:
+        fail("Chrome connection worker missing")
 
     # The generated page-capture bundle must be the committed one.
     subprocess.run([sys.executable, str(ROOT / "scripts/build_capture_bundle.py"), "--check"],

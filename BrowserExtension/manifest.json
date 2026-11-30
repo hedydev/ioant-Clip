@@ -1,12 +1,13 @@
 {
   "manifest_version": 3,
   "name": "__MSG_extension_name__",
-  "version": "0.4.9",
+  "version": "0.4.10",
   "description": "__MSG_extension_description__",
   "permissions": [
     "activeTab",
     "scripting",
-    "nativeMessaging"
+    "nativeMessaging",
+    "alarms"
   ],
   "action": {
     "default_popup": "Popup/popup.html",
@@ -25,5 +26,8 @@
     "32": "Icons/icon-32.png",
     "48": "Icons/icon-48.png",
     "128": "Icons/icon-128.png"
+  },
+  "background": {
+    "service_worker": "Background/connection.js"
   }
 }
