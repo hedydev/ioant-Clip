@@ -1,0 +1,48 @@
+{
+  "schema_version": 2,
+  "event_id": "7a020a47-5f07-4f8b-9f20-7f2369a9c8f0",
+  "task_id": "e4b1ca51-f86b-4ea3-96e3-18c438f25469",
+  "event_type": "task_created",
+  "occurred_at": "2026-11-30T04:53:00Z",
+  "actor": {
+    "actor_type": "ai",
+    "ai_name": "ChatGPT",
+    "ai_session_id": "2795857c-adf2-489f-a229-3aa6b44af88a"
+  },
+  "ledger_branch": "main",
+  "development_branch": "main",
+  "observed_commit": "aa50f40f09a64a88c09bd908316590c909732945",
+  "message": "S4c1 reference transport contract before native provider.",
+  "changes": {
+    "display_id": {
+      "to": "CLIP-009"
+    },
+    "task_type": {
+      "to": "feature"
+    },
+    "module": {
+      "to": "Storage V2 / iCloud"
+    },
+    "status": {
+      "to": "awaiting_automated_validation"
+    },
+    "priority": {
+      "to": "P1"
+    },
+    "current_ai_session_id": {
+      "to": "2795857c-adf2-489f-a229-3aa6b44af88a"
+    },
+    "verification_methods": {
+      "to": [
+        "unit",
+        "mac",
+        "simulator"
+      ]
+    },
+    "next_action": {
+      "to": "Validate exact candidate then implement native provider with actual identity and CAS"
+    }
+  },
+  "evidence": [],
+  "supersedes_event_id": null
+}

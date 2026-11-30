@@ -772,6 +772,21 @@ extension ClipLocalRepository {
         }
     }
 
+    /// A caller-verified, durable server fence is the only negative proof
+    /// accepted here. Unknown/absent entries cannot release a reservation.
+    /// Never reuse the old operation ID; a new upload needs new user intent.
+    @discardableResult public func discardFencedCloudDispatch(account: SyncAccount, id: UUID,
+                                                              proof: ClipCloudFenceProof) throws -> Bool {
+        try transaction {
+            try requireActiveCloudAccount(account)
+            guard proof.account == account, proof.operation == id else { throw ClipCloudQueueError.reconciliationRequired }
+            guard try cloudIntent(account:account,id:id) != nil else { return false }
+            guard try hasCloudDispatch(id) else { throw ClipCloudQueueError.notDispatched }
+            try execute("DELETE FROM cloud_intents WHERE id=?",[.text(id.uuidString)])
+            return true
+        }
+    }
+
     /// Local evidence only; not an assertion of the latest server state.
     public func cloudState(account: SyncAccount, clipID: UUID) throws -> ClipCloudLocalState {
         try transaction(begin:"BEGIN") {
