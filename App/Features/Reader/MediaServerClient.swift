@@ -103,6 +103,10 @@ private final class MediaServerNoRedirect: NSObject, URLSessionTaskDelegate, @un
 actor MediaServerClient {
     static let shared = MediaServerClient()
     private var running = false
+    private let tokenProvider: @Sendable (URL) throws -> String
+    init(tokenProvider: @escaping @Sendable (URL) throws -> String = { try MediaServerConfiguration.token($0) }) {
+        self.tokenProvider = tokenProvider
+    }
     private let limit = 64 * 1024 * 1024
     private struct Reply<T:Decodable>: Decodable {
         let version: Int
@@ -121,7 +125,7 @@ actor MediaServerClient {
     private func makeRequest(_ endpoint: String,action: String,source: MediaEngineSource?) throws -> URLRequest {
         let base = try MediaServerConfiguration.endpoint(endpoint)
         var req = URLRequest(url:base.appending(path:"v1").appending(path:action))
-        req.setValue("Bearer "+(try MediaServerConfiguration.token(base)),forHTTPHeaderField:"Authorization")
+        req.setValue("Bearer "+(try tokenProvider(base)),forHTTPHeaderField:"Authorization")
         req.cachePolicy = .reloadIgnoringLocalCacheData
         if let source {
             req.httpMethod = "POST"
@@ -141,6 +145,14 @@ actor MediaServerClient {
         c.timeoutIntervalForResource = transfer ? 480 : 90
         return URLSession(configuration:c,delegate:MediaServerNoRedirect(),delegateQueue:nil)
     }
+    private func requestBytes(_ session: URLSession,request: URLRequest) async throws -> (URLSession.AsyncBytes,URLResponse) {
+        do { return try await session.bytes(for:request) }
+        catch let error as URLError {
+            if error.code == .cancelled { throw CancellationError() }
+            if error.code == .timedOut { throw MediaEngineError.timeout }
+            throw MediaEngineError.networkError
+        }
+    }
     private func bounded(_ bytes: URLSession.AsyncBytes,max: Int) async throws -> Data {
         var data = Data()
         for try await byte in bytes {
@@ -152,7 +164,8 @@ actor MediaServerClient {
     }
     private func error(_ code: String?) -> MediaEngineError {
         switch code {
-        case "SERVER_UNAUTHORIZED","AUTHORIZATION_REQUIRED": .authorization
+        case "SERVER_UNAUTHORIZED": .serverAuthorization
+        case "AUTHORIZATION_REQUIRED": .authorization
         case "SERVER_BUSY": .busy
         case "PLATFORM_BOT_CHECK","PLATFORM_VERIFICATION_REQUIRED": .botCheck
         case "PROTECTED_MEDIA": .protectedMedia
@@ -161,6 +174,7 @@ actor MediaServerClient {
         case "RATE_LIMITED": .rateLimited
         case "NETWORK_ERROR": .networkError
         case "EXTRACTOR_TIMEOUT","PREPARE_TIMEOUT": .timeout
+        case "INCOMPLETE_MEDIA","MEDIA_VALIDATION_FAILED","INVALID_MEDIA_OUTPUT": .mediaValidation
         case "PREPARE_UNAVAILABLE","EXTRACTOR_UNAVAILABLE": .prepareUnavailable
         case "MEDIA_SIZE_LIMIT","MEDIA_DURATION_LIMIT","MEDIA_QUALITY_LIMIT": .mediaLimit
         case "UNSUPPORTED_SOURCE","NO_FORMATS","NO_PREPARABLE_FORMAT","LIVE_UNSUPPORTED": .unsupported
@@ -170,7 +184,7 @@ actor MediaServerClient {
     private func json<T:Decodable>(_ request: URLRequest) async throws -> T {
         let session = session(transfer:false,local:request.url?.scheme == "http")
         defer { session.invalidateAndCancel() }
-        let (bytes,response) = try await session.bytes(for:request)
+        let (bytes,response) = try await requestBytes(session,request:request)
         guard let http = response as? HTTPURLResponse, http.mimeType == "application/json",
               http.expectedContentLength <= 65536 else { throw MediaEngineError.invalid }
         let data = try await bounded(bytes,max:65536)
@@ -202,7 +216,7 @@ actor MediaServerClient {
         let request = try makeRequest(endpoint,action:"prepare",source:source)
         let session = session(transfer:true,local:request.url?.scheme == "http")
         defer { session.invalidateAndCancel() }
-        let (bytes,response) = try await session.bytes(for:request)
+        let (bytes,response) = try await requestBytes(session,request:request)
         guard let http = response as? HTTPURLResponse else { throw MediaEngineError.invalid }
         guard http.statusCode == 200 else {
             guard http.mimeType == "application/json",http.expectedContentLength <= 65536 else { throw MediaEngineError.failed }

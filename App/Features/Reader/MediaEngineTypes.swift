@@ -35,7 +35,7 @@ struct MediaEngineSource: Equatable, Sendable {
 }
 
 enum MediaEngineError: Error, Sendable {
-    case unavailable, invalid, busy, failed, authorization, unsupported, timeout, prepareUnavailable, mediaLimit, botCheck, accessDenied, protectedMedia, rateLimited, sourceUnavailable, networkError
+    case unavailable, invalid, busy, failed, authorization, unsupported, timeout, prepareUnavailable, mediaLimit, botCheck, accessDenied, protectedMedia, rateLimited, sourceUnavailable, networkError, serverAuthorization, mediaValidation
     var key: String {
         switch self {
         case .unavailable: "mediaEngine.notInstalled"
@@ -53,6 +53,8 @@ enum MediaEngineError: Error, Sendable {
         case .rateLimited: "mediaEngine.rateLimited"
         case .sourceUnavailable: "mediaEngine.sourceUnavailable"
         case .networkError: "mediaEngine.networkError"
+        case .serverAuthorization: "mediaServer.authFailed"
+        case .mediaValidation: "mediaServer.mediaValidation"
         }
     }
 }

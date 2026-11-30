@@ -3466,6 +3466,41 @@
         }
       }
     },
+    "mediaServer.authFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Media Server authentication failed. Check the server configuration."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "媒体服务器鉴权失败，请检查服务配置。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "媒體伺服器驗證失敗，請檢查服務設定。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メディアサーバー認証に失敗しました。設定を確認してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "미디어 서버 인증 실패. 설정을 확인하세요."
+          }
+        }
+      }
+    },
     "mediaServer.authorizedMedia": {
       "extractionState": "manual",
       "localizations": {
@@ -3672,6 +3707,111 @@
           "stringUnit": {
             "state": "translated",
             "value": "로컬 서버가 구성되지 않았습니다. 로컬 엔진 또는 HTTPS 서버를 사용하세요."
+          }
+        }
+      }
+    },
+    "mediaServer.mediaValidation": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The media file could not be validated. No incomplete file was saved."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "视频文件校验失败，未保存不完整文件。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "影片檔案驗證失敗，未儲存不完整檔案。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メディアの検証に失敗しました。不完全なファイルは保存されません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "미디어 검증에 실패했습니다. 불완전한 파일은 저장되지 않았습니다."
+          }
+        }
+      }
+    },
+    "mediaServer.playAtSource": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play on original site"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前往来源网站播放"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前往來源網站播放"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "元のサイトで再生"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "원본 사이트에서 재생"
+          }
+        }
+      }
+    },
+    "mediaServer.playerFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The media file was prepared, but the native player failed."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "视频已准备，但原生播放器播放失败。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "影片已準備，但原生播放器播放失敗。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メディアは準備されましたが、プレーヤーの再生に失敗しました。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "미디어 준비는 완료됐지만 재생에 실패했습니다."
           }
         }
       }

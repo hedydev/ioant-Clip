@@ -45,7 +45,7 @@ struct MediaEngineAnalysisSection: View {
                 VideoPlayer(player: player)
                     .frame(height: 250)
                     .onReceive(item.publisher(for: \.status).receive(on: RunLoop.main)) {
-                        if $0 == .failed { issue = "reader.preview.error" }
+                        if $0 == .failed { issue = "mediaServer.playerFailed"; releasePlayback() }
                     }
             }
             if let prepared {
@@ -54,7 +54,14 @@ struct MediaEngineAnalysisSection: View {
             }
             ModalDescription(key: "mediaEngine.temporaryHint")
             ModalDescription(key: "mediaServer.authorizedMedia")
-            if let issue { ModalDescription(key: issue) }
+            if let issue {
+                ModalDescription(key: issue)
+                if ["mediaEngine.botCheck","mediaEngine.authorization","mediaEngine.accessDenied","mediaEngine.protectedMedia","mediaEngine.rateLimited"].contains(issue) {
+                    Link(destination:source.url) {
+                        Label { Text(verbatim:language.localized("mediaServer.playAtSource")) } icon: { Image(systemName:"arrow.up.right") }
+                    }
+                }
+            }
             if task != nil {
                 HStack {
                     ProgressView().controlSize(.small)

@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "title": "Verify native MP4 playback and reported source diagnosis without provider downloads",
+  "steps": [
+    {
+      "name": "native_playback",
+      "runtime": "bash",
+      "script": "scripts/test_native_media_playback.sh",
+      "timeoutSeconds": 180
+    },
+    {
+      "name": "reported_source",
+      "runtime": "python",
+      "script": "scripts/inspect_reported_media_source.py",
+      "timeoutSeconds": 120
+    },
+    {
+      "name": "localization",
+      "runtime": "python",
+      "script": "scripts/test_localization.py",
+      "timeoutSeconds": 30
+    },
+    {
+      "name": "build_mac",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/build_capture_extensions_mac.sh",
+      "timeoutSeconds": 900
+    },
+    {
+      "name": "build_ios",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/build_capture_extensions_simulator.sh",
+      "timeoutSeconds": 900
+    },
+    {
+      "name": "activate_mac",
+      "runtime": "bash",
+      "script": "scripts/relaunch_v2_mac.sh",
+      "timeoutSeconds": 120
+    }
+  ],
+  "artifacts": []
+}
