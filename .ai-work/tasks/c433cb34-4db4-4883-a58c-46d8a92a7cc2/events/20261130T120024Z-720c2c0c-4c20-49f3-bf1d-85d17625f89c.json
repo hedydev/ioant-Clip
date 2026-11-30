@@ -1,0 +1,35 @@
+{
+  "schema_version": 2,
+  "event_id": "720c2c0c-4c20-49f3-bf1d-85d17625f89c",
+  "task_id": "c433cb34-4db4-4883-a58c-46d8a92a7cc2",
+  "event_type": "validation_recorded",
+  "occurred_at": "2026-11-30T12:00:24Z",
+  "actor": {
+    "actor_type": "ai",
+    "ai_name": "ChatGPT",
+    "ai_session_id": "7afc35aa-6e15-4c52-99b5-1633e2a8b940"
+  },
+  "ledger_branch": "main",
+  "development_branch": "main",
+  "observed_commit": "9306148cce176d40ad9cd01a85c57b2f00b3422d",
+  "message": "Focused PNG, manifest, generated Safari resource and JS syntax checks passed on Mac. Browser toolbar visual acceptance pending.",
+  "changes": {
+    "status": {
+      "from": "awaiting_automated_validation",
+      "to": "awaiting_device_validation"
+    },
+    "next_action": {
+      "from": "Run focused extension icon and Safari packaging checks; reload Chrome for visual acceptance.",
+      "to": "Reload existing unpacked Chrome extension and verify toolbar icon visually."
+    }
+  },
+  "evidence": [
+    {
+      "kind": "execution_receipt",
+      "operation_id": "clip_extension_icons_check_20261130",
+      "sha256": "0baba4c8206ee128260e4a64b54c71f197f07a387bff300e1ee815703ccb4fc9",
+      "result": "passed"
+    }
+  ],
+  "supersedes_event_id": null
+}
