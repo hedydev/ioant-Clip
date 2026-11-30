@@ -22,7 +22,9 @@ struct ClipListRow: View {
                 // Markers live in the existing leading gutter. An overlay
                 // does not participate in title measurement or line wrapping.
                 Text(verbatim: note.title)
-                    .font(.headline)
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(.primary)
+                    .lineSpacing(2)
                     .lineLimit(2)
                     .overlay(alignment: .topLeading) {
                         if let marker = note.marker {
@@ -36,12 +38,12 @@ struct ClipListRow: View {
                         }
                     }
                 let summary = note.summary
-                if !summary.isEmpty { Text(verbatim: summary).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
+                if !summary.isEmpty { Text(verbatim: summary).font(.footnote).foregroundStyle(.secondary).lineSpacing(2).lineLimit(2) }
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: LayoutMetrics.small) { metadata }
                     VStack(alignment: .leading, spacing: LayoutMetrics.xSmall) { metadata }
                 }
-                .font(.caption2)
+                .font(.caption)
                 .foregroundStyle(.secondary)
                 if !note.tags.isEmpty { TagChipRow(tags: note.tags, color: color) }
             }
@@ -54,7 +56,7 @@ struct ClipListRow: View {
                     .accessibilityLabel(Text(LocalizedStringKey(style.key)))
             }
         }
-        .padding(.vertical, LayoutMetrics.xSmall)
+        .padding(.vertical, LayoutMetrics.small)
         .padding(.horizontal, LayoutMetrics.large)
         .frame(maxWidth: .infinity, alignment: .leading)
         .overlay(alignment: .bottom) {

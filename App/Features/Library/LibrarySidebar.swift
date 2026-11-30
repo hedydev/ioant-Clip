@@ -22,6 +22,7 @@ struct LibrarySidebar: View {
     @Binding var tagFilter: TagFilter
     let visibleTags: [String]
     let editVisibleTags: () -> Void
+    let addCapture: () -> Void
     let screenshot: ((ScreenScreenshot.Mode) -> Void)?
     let screenshotBusy: Bool
     private var compact: Bool {
@@ -255,6 +256,14 @@ struct LibrarySidebar: View {
                     requestConfirmation(.delete(checked))
                 }, done: toggleSelection)
             } else {
+                Button(action: addCapture) {
+                    Label { Text(verbatim: language.localized("common.add")) } icon: { Image(systemName: "plus") }
+                        .labelStyle(.iconOnly)
+                        .foregroundStyle(theme.action)
+                }
+                .buttonStyle(.borderless)
+                .help(Text(verbatim: language.localized("common.add")))
+                .accessibilityIdentifier("clip-add-capture")
                 Button(action: toggleSelection) {
                     Label("common.edit", systemImage: "square.and.pencil")
                         .labelStyle(.iconOnly)
@@ -264,7 +273,7 @@ struct LibrarySidebar: View {
                 .accessibilityIdentifier("clip-select")
             }
         }
-        .font(.subheadline.weight(.semibold))
+        .font(.subheadline.weight(.medium))
         .foregroundStyle(.secondary)
         .padding(.horizontal, LayoutMetrics.medium)
         .padding(.vertical, LayoutMetrics.small)

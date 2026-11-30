@@ -20,6 +20,7 @@ for lang in locales:
     s=(guide/(lang+".html")).read_text()
     assert f'<html lang="{lang}" data-platform="all" data-theme="auto">' in s
     assert "default-src 'none'" in s
+    assert "Chrome / Edge" not in s and "edge://extensions" not in s
     assert '[data-platform="mac"] [data-for="ios"]' in s
     assert '[data-platform="ios"] [data-for="mac"]' in s
     p=Guide(); p.feed(s); assert p.sections==expected and p.steps==22,(lang,p.sections,p.steps)

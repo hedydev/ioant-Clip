@@ -4,6 +4,9 @@ import UniformTypeIdentifiers
 struct LibraryView: View {
     @EnvironmentObject var store: LocalLibraryStore
     @EnvironmentObject private var language: LanguagePreferences
+    @Environment(\.clipTheme) private var theme
+    @Environment(\.displayScale) private var displayScale
+    @Environment(\.colorScheme) private var colorScheme
     #if os(macOS)
     @ObservedObject private var screenCapture = ScreenCaptureController.shared
     #endif
@@ -76,9 +79,18 @@ struct LibraryView: View {
             LibrarySidebar(selected: $selected, compactColumn: $compactColumn, checked: $checked, selecting: $selecting, query: $query, appSettings: $appSettings, storageSettings: $storageSettings, usageGuide: $usageGuide, requestConfirmation: { confirmation = $0 }, tagFilter: filterBinding, visibleTags: visibleTags, editVisibleTags: {
                 draftVisibleTags = Set(visibleTags.map(TagColor.key))
                 editingVisibleTags = true
-            }, screenshot: screenshotAction, screenshotBusy: screenshotBusy)
+            }, addCapture: showCaptureActions, screenshot: screenshotAction, screenshotBusy: screenshotBusy)
         } detail: {
             ClipDetailView(current: current, loadingNote: selected != nil && loaded?.id != selected, sheetParentSize: sheetParentSize, tags: tags, plainPreview: $plainPreview, copiedID: $copiedID, editing: $editing, requestDelete: { confirmation = .delete([$0]) }, importing: $importing, paste: paste)
+                #if os(macOS)
+                .overlay(alignment: .leading) {
+                    Rectangle()
+                        .fill(theme.columnSeparator(for: colorScheme))
+                        .frame(width: 1 / max(displayScale, 1))
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+                #endif
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             if let summary = store.cloudBatchSummary {
@@ -242,6 +254,12 @@ struct LibraryView: View {
         screenCapture.capture(mode: mode, store: store, language: language)
     }
     #endif
+
+    private func showCaptureActions() {
+        guard !selecting, !savingCapture, !store.libraryWriteBusy else { return }
+        selected = nil
+        compactColumn = .detail
+    }
 
     private func showSavedCapture(_ id: UUID) {
         selected = id; compactColumn = .detail; tagFilter = .all; query = ""

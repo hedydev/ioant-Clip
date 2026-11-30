@@ -12,6 +12,9 @@ struct ClipTheme {
     var success: Color { .green }
     var warning: Color { .orange }
     var destructive: Color { .red }
+    func columnSeparator(for scheme: ColorScheme) -> Color {
+        Color.primary.opacity(scheme == .dark ? 0.28 : 0.22)
+    }
 }
 
 private struct ClipThemeKey: EnvironmentKey {

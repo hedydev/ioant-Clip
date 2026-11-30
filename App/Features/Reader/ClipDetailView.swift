@@ -78,7 +78,7 @@ struct ClipDetailView: View {
                     Image(systemName: "doc.on.clipboard")
                         .font(.system(size: 44))
                         .foregroundStyle(.secondary)
-                    Text("library.empty.title").font(.title2.bold())
+                    Text("library.empty.title").font(.title2.weight(.medium))
                     Text("library.empty.description")
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
