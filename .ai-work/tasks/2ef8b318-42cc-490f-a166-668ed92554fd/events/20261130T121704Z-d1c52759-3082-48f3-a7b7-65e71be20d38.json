@@ -1,0 +1,35 @@
+{
+  "schema_version": 2,
+  "event_id": "d1c52759-3082-48f3-a7b7-65e71be20d38",
+  "task_id": "2ef8b318-42cc-490f-a166-668ed92554fd",
+  "event_type": "validation_recorded",
+  "occurred_at": "2026-11-30T12:17:04Z",
+  "actor": {
+    "actor_type": "ai",
+    "ai_name": "ChatGPT",
+    "ai_session_id": "7afc35aa-6e15-4c52-99b5-1633e2a8b940"
+  },
+  "ledger_branch": "main",
+  "development_branch": "main",
+  "observed_commit": "eb6fe7f6f0d7c00d83e00320fa91b92a1dcc5549",
+  "message": "All three popup actions, errors, partial capture, duplicate guard, five locales, and generated Safari resources passed focused regression. Actual browser visual and live capture acceptance pending.",
+  "changes": {
+    "status": {
+      "from": "awaiting_automated_validation",
+      "to": "awaiting_device_validation"
+    },
+    "next_action": {
+      "from": null,
+      "to": "Reload Chrome extension for visual and actual page capture acceptance."
+    }
+  },
+  "evidence": [
+    {
+      "kind": "execution_receipt",
+      "operation_id": "clip_popup_simple_check_20261130",
+      "sha256": "630f58ef7659903a976a64a6fa8e219536d03c85ac7f36e1e7f32741b7705f72",
+      "result": "passed"
+    }
+  ],
+  "supersedes_event_id": null
+}
