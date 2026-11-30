@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "id": "ioant-clip",
+  "name": "ioant-Clip",
+  "branch": "main",
+  "profiles": [
+    {
+      "id": "macos-test",
+      "name": "ioant-Clip · macOS Internal Test",
+      "platform": "macos",
+      "architecture": "arm64",
+      "channel": "dev",
+      "variant": "default",
+      "lane": "macos-test",
+      "result_contract": "ils-result-v1",
+      "build_type": "native",
+      "build_command": "bash scripts/ils-build-macos.sh --test",
+      "notes": "Apple Development-signed extension-enabled DMG. Package-only; CloudKit Development; no install, app-store distribution or production promotion."
+    },
+    {
+      "id": "ios-simulator",
+      "name": "ioant-Clip · iOS Simulator Internal Test",
+      "platform": "ios",
+      "architecture": "arm64",
+      "channel": "dev",
+      "variant": "default",
+      "lane": "ios-simulator",
+      "result_contract": "ils-result-v1",
+      "build_type": "native",
+      "build_command": "bash scripts/ils-build-ios-simulator.sh",
+      "notes": "Unsigned/adhoc simulator .app ZIP with Safari + Share extensions; no real-device provisioning or install."
+    },
+    {
+      "id": "ios-adhoc",
+      "name": "ioant-Clip · iOS Ad Hoc (Registered Devices)",
+      "platform": "ios",
+      "architecture": "arm64",
+      "channel": "dev",
+      "variant": "default",
+      "lane": "ios-adhoc",
+      "result_contract": "ils-result-v1",
+      "build_type": "native",
+      "requires_apple_team": true,
+      "build_command": "bash scripts/ils-build-ios.sh --adhoc",
+      "notes": "Device-registered release-testing IPA using existing signing profiles; validates App, Safari/Share extensions, App Group and CloudKit configuration. No automatic install or App Store upload; may be blocked by production signing/profile gates."
+    }
+  ]
+}
