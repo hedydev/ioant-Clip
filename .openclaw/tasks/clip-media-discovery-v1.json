@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "title": "Validate metadata-only capture, direct media recognition and native playback/export UI",
+  "steps": [
+    {
+      "name": "media_contract",
+      "runtime": "python",
+      "script": "scripts/test_media_discovery_contract.py",
+      "timeoutSeconds": 30
+    },
+    {
+      "name": "media_swift",
+      "runtime": "bash",
+      "script": "scripts/test_media_discovery.sh",
+      "timeoutSeconds": 180
+    },
+    {
+      "name": "localization",
+      "runtime": "python",
+      "script": "scripts/test_localization.py",
+      "timeoutSeconds": 30
+    },
+    {
+      "name": "build_mac",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/build_capture_extensions_mac.sh",
+      "timeoutSeconds": 300
+    },
+    {
+      "name": "build_ios",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/build_capture_extensions_simulator.sh",
+      "timeoutSeconds": 300
+    },
+    {
+      "name": "activate_mac",
+      "runtime": "bash",
+      "script": "scripts/relaunch_v2_mac.sh",
+      "timeoutSeconds": 120
+    }
+  ],
+  "artifacts": []
+}

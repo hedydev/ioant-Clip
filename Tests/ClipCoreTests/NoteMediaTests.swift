@@ -21,6 +21,25 @@ final class NoteMediaTests: XCTestCase {
         XCTAssertTrue(items.last?.previewDocument?.contains("<audio controls") == true)
     }
 
+    func testObservedMediaSeparatesPageAndDirectFile() throws {
+        let html = """
+        <span data-ioant-media="video" data-ioant-media-src="https://example.com/watch" data-ioant-media-direct="https://cdn.example.com/video.mp4" data-ioant-media-duration="83" data-ioant-media-width="1280" data-ioant-media-height="720"></span>
+        <span data-ioant-media="audio" data-ioant-media-src="https://example.com/story" data-ioant-media-direct="https://cdn.example.com/audio.mp3"></span>
+        <span data-ioant-media="video" data-ioant-media-src="https://example.com/stream" data-ioant-media-direct="https://cdn.example.com/stream.m3u8"></span>
+        <span data-ioant-media="video" data-ioant-media-src="https://example.com/locked" data-ioant-media-direct="https://cdn.example.com/a.mp4?token=secret"></span>
+        """
+        let items = NoteMedia.extract(from: [NotePart(html: html)])
+        XCTAssertEqual(items.count, 4)
+        XCTAssertEqual(items[0].directURL?.absoluteString, "https://cdn.example.com/video.mp4")
+        XCTAssertEqual(items[0].source?.absoluteString, "https://example.com/watch")
+        XCTAssertEqual(items[0].duration, 83)
+        XCTAssertEqual(items[0].width, 1280)
+        XCTAssertNil(items[0].embedded)
+        XCTAssertEqual(items[1].directURL?.pathExtension, "mp3")
+        XCTAssertTrue(items[2].isStream)
+        XCTAssertNil(items[3].directURL)
+    }
+
     func testVectorThumbnailsAndPreviewsUseAThemeIndependentBackground() throws {
         let part = NotePart(html: """
             <img src="data:image/svg+xml;base64,AA==">

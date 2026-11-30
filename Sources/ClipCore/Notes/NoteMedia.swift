@@ -1,8 +1,9 @@
 import Foundation
+import ImageIO
 
 public struct NoteMedia: Equatable, Sendable {
     public enum Kind: String, CaseIterable, Sendable {
-        case image, svg, video, audio
+        case image, svg, animation, video, audio
     }
 
     public let kind: Kind
@@ -11,10 +12,17 @@ public struct NoteMedia: Equatable, Sendable {
     public let poster: String?
     public let source: URL?
     public let fileReference: MediaFileStore.Reference?
+    public let directURL: URL?
+    public let mimeType: String?
+    public let duration: Int?
+    public let width: Int?
+    public let height: Int?
 
-    init(kind: Kind, title: String, embedded: String?, poster: String?, source: URL?, fileReference: MediaFileStore.Reference? = nil) {
+    init(kind: Kind, title: String, embedded: String?, poster: String?, source: URL?, fileReference: MediaFileStore.Reference? = nil,
+         directURL: URL? = nil, mimeType: String? = nil, duration: Int? = nil, width: Int? = nil, height: Int? = nil) {
         self.kind = kind; self.title = title; self.embedded = embedded
         self.poster = poster; self.source = source; self.fileReference = fileReference
+        self.directURL = directURL; self.mimeType = mimeType; self.duration = duration; self.width = width; self.height = height
     }
 
     public var previewDocument: String? {
@@ -22,7 +30,7 @@ public struct NoteMedia: Equatable, Sendable {
         let value = NotePart.escape(embedded)
         let markup: String
         switch kind {
-        case .image, .svg: markup = "<img src=\"\(value)\" alt=\"\(NotePart.escape(title))\">"
+        case .image, .svg, .animation: markup = "<img src=\"\(value)\" alt=\"\(NotePart.escape(title))\">"
         case .video, .audio:
             let tag = kind.rawValue
             markup = "<\(tag) controls playsinline src=\"\(value)\"></\(tag)>"
@@ -31,7 +39,7 @@ public struct NoteMedia: Equatable, Sendable {
     }
 
     public var thumbnailSource: String? {
-        poster ?? (kind == .image || kind == .svg ? embedded : nil)
+        poster ?? (kind == .image || kind == .svg || kind == .animation ? embedded : nil)
     }
 
     public var thumbnailDocument: String? {
@@ -97,7 +105,7 @@ public struct NoteMedia: Equatable, Sendable {
                 }
                 guard let kind else { return }
                 let prefixes = kind == .svg ? ["data:image/svg+xml"] :
-                    kind == .image ? ["data:image/png", "data:image/jpeg", "data:image/gif", "data:image/webp", "data:image/avif"] :
+                    kind == .image ? ["data:image/png", "data:image/jpeg", "data:image/gif", "data:image/webp", "data:image/avif", "data:image/apng"] :
                     ["data:\(kind.rawValue)/"]
                 let file = values["data-ioant-media-file"] ?? src
                 let embedded = prefixes.contains { file.prefix(100).lowercased().hasPrefix($0) } ? file : nil
@@ -105,7 +113,11 @@ public struct NoteMedia: Equatable, Sendable {
                 let source = explicitSource ?? (embedded == nil && (kind == .audio || kind == .video)
                     ? webURL(part.sourceURL ?? "", relativeTo: nil) : nil)
                 guard embedded != nil || source != nil else { return }
-                if let key = explicitSource?.absoluteString ?? embedded,
+                let mime = values["data-ioant-media-mime"] ?? values["type"]
+                // New captures separate a source page from an observed direct URL.
+                // Legacy direct file links remain usable; a watch-page URL never becomes a player URL.
+                let direct = directMediaURL(values["data-ioant-media-direct"] ?? src, kind: kind, mime: mime, relativeTo: part.sourceURL)
+                if let key = direct?.absoluteString ?? explicitSource?.absoluteString ?? embedded,
                    !seen.insert(kind.rawValue + key).inserted { return }
                 let title = kind == .svg
                     ? vectorTitle(values: values, embedded: embedded, relativeTo: part.sourceURL)
@@ -113,10 +125,51 @@ public struct NoteMedia: Equatable, Sendable {
                 let poster = (values["data-ioant-media-poster"] ?? values["poster"]).flatMap {
                     $0.prefix(11).lowercased() == "data:image/" ? $0 : nil
                 }
-                items.append(Self(kind: kind, title: title, embedded: embedded, poster: poster, source: source))
+                let classified: Kind = kind == .image && isAnimated(embedded) ? .animation : kind
+                items.append(Self(kind: classified, title: title, embedded: embedded, poster: poster, source: source,
+                                  directURL: direct, mimeType: mime,
+                                  duration: boundedInt(values["data-ioant-media-duration"], max: 604800),
+                                  width: boundedInt(values["data-ioant-media-width"], max: 16384),
+                                  height: boundedInt(values["data-ioant-media-height"], max: 16384)))
             }
         }
         return Task.isCancelled ? [] : items
+    }
+
+    private static func boundedInt(_ value: String?, max: Int) -> Int? {
+        guard let value, let n = Int(value), n > 0, n <= max else { return nil }
+        return n
+    }
+
+    private static func isAnimated(_ embedded: String?) -> Bool {
+        guard let embedded, embedded.utf8.count <= 12 * 1024 * 1024 else { return false }
+        let header = embedded.prefix(100).lowercased()
+        guard ["data:image/gif", "data:image/webp", "data:image/png", "data:image/apng"].contains(where: { header.hasPrefix($0) }),
+              let data = MediaData(url: embedded),
+              let image = CGImageSourceCreateWithData(data.bytes as CFData, [kCGImageSourceShouldCache:false] as CFDictionary) else { return false }
+        return CGImageSourceGetCount(image) > 1
+    }
+
+    static func directMediaURL(_ raw: String, kind: Kind, mime: String?, relativeTo base: String?) -> URL? {
+        guard kind == .video || kind == .audio, let url = webURL(raw, relativeTo: base),
+              url.scheme == "https", url.user == nil, url.password == nil, url.absoluteString.utf8.count <= 8192,
+              let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+        let sensitive = ["token","access_token","auth","authorization","signature","sig","expires","expire","key","policy","credential"]
+        guard !(components.queryItems ?? []).contains(where: {
+            let k = $0.name.lowercased()
+            return sensitive.contains(k) || k.hasPrefix("x-amz-") || k.hasPrefix("x-goog-")
+        }) else { return nil }
+        let ext = url.pathExtension.lowercased()
+        let allowed = kind == .video ? ["mp4","m4v","mov","webm","ogv"] : ["mp3","m4a","aac","wav","flac","ogg","oga","opus"]
+        let type = mime?.lowercased().components(separatedBy: ";").first ?? ""
+        guard allowed.contains(ext) || ext == "m3u8" || type.hasPrefix(kind.rawValue + "/") ||
+              ["application/vnd.apple.mpegurl","application/x-mpegurl"].contains(type) else { return nil }
+        return url
+    }
+
+    public var isStream: Bool {
+        directURL?.pathExtension.lowercased() == "m3u8" ||
+        ["application/vnd.apple.mpegurl","application/x-mpegurl"].contains(mimeType?.lowercased() ?? "")
     }
 
     // Recover source metadata from old snapshots without executing SVG or

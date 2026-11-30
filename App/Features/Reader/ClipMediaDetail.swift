@@ -5,6 +5,9 @@ import UniformTypeIdentifiers
 
 struct ClipMediaDetail: View {
     let media: NoteMedia
+    @EnvironmentObject private var language: LanguagePreferences
+    @State private var transfer: Task<Void, Never>?
+    @State private var downloading = false
     @State private var file: MediaPreviewFile?
     @State private var player: AVPlayer?
     @State private var prepared = false
@@ -26,6 +29,23 @@ struct ClipMediaDetail: View {
     private var embeddedContent: some View {
         VStack(spacing: LayoutMetrics.small) {
             content.frame(maxWidth: .infinity, maxHeight: .infinity)
+            if audiovisual, media.embedded == nil, media.fileReference == nil, let url = media.directURL {
+                HStack {
+                    Button {
+                        playbackFailed = false
+                        let remote = AVPlayer(url: url)
+                        player = remote
+                        remote.play()
+                    } label: { Label { Text(verbatim: language.localized("reader.media.play")) } icon: { Image(systemName: "play") } }
+                    .disabled(player != nil && !playbackFailed)
+                    if !media.isStream {
+                        Button { saveRemote(url) } label: {
+                            if downloading { ProgressView().controlSize(.small) }
+                            else { Label { Text(verbatim: language.localized("reader.media.saveFile")) } icon: { Image(systemName: "arrow.down.to.line") } }
+                        }.disabled(downloading)
+                    }
+                }.buttonStyle(.bordered).padding(LayoutMetrics.small)
+            }
             if let file {
                 Divider()
                 HStack {
@@ -46,7 +66,7 @@ struct ClipMediaDetail: View {
             guard !prepared else { return }
             let audiovisual = audiovisual
             let (file, html) = await Task.detached(priority: .userInitiated) { [media] in
-                (try? MediaPreviewFile(media: media),
+                (audiovisual && media.embedded == nil ? nil : try? MediaPreviewFile(media: media),
                  audiovisual ? media.thumbnailDocument : media.previewDocument ?? media.thumbnailDocument)
             }.value
             guard !Task.isCancelled else { return }
@@ -55,17 +75,33 @@ struct ClipMediaDetail: View {
             if audiovisual, let file, !file.isLink {
                 let player = AVPlayer(url: file.url)
                 self.player = player
-                player.play()
             }
             prepared = true
         }
-        .onDisappear { player?.pause() }
+        .onDisappear { transfer?.cancel(); transfer = nil; player?.pause(); player = nil }
         .fileExporter(isPresented: $exporting, document: file.map { MediaExportDocument(data: $0.data) },
                       contentType: file?.type ?? .data, defaultFilename: file?.url.lastPathComponent) { result in
             if case .failure = result { exportFailed = true }
         }
-        .alert("reader.media.exportFailed", isPresented: $exportFailed) {
-            Button("common.ok", role: .cancel) {}
+        .alert(Text(verbatim: language.localized("reader.media.exportFailed")), isPresented: $exportFailed) {
+            Button(language.localized("common.ok"), role: .cancel) {}
+        } message: { Text(verbatim: language.localized("reader.media.saveLimit")) }
+    }
+
+    private func saveRemote(_ url: URL) {
+        guard !downloading else { return }
+        if let file, !file.isLink { exporting = true; return }
+        downloading = true
+        transfer = Task {
+            defer { downloading = false; transfer = nil }
+            do {
+                let remote = try await RemoteMediaTransfer.fetch(url, kind: media.kind)
+                try Task.checkCancellation()
+                file = try MediaPreviewFile(data: remote.data, type: remote.type, name: media.title, source: media.source)
+                exporting = true
+            } catch {
+                if !Task.isCancelled { exportFailed = true }
+            }
         }
     }
 
@@ -93,6 +129,17 @@ struct ClipMediaDetail: View {
                     }
                     if !media.title.isEmpty {
                         Text(verbatim: media.title).multilineTextAlignment(.center)
+                    }
+                    if audiovisual {
+                        if let duration = media.duration {
+                            Text(verbatim: "\(duration / 60):" + String(format: "%02d", duration % 60)).font(.caption)
+                        }
+                        if let width = media.width, let height = media.height {
+                            Text(verbatim: "\(width) × \(height)").font(.caption)
+                        }
+                        if media.directURL == nil && media.embedded == nil {
+                            ModalDescription(key: "reader.media.sourceOnly")
+                        }
                     }
                     if playbackFailed || media.source == nil {
                         Text("reader.preview.error").foregroundStyle(.secondary)
@@ -181,6 +228,17 @@ private final class MediaPreviewFile: Sendable {
             throw error
         }
         self.url = url
+    }
+
+    init(data: Data, type: UTType, name: String, source: URL?) throws {
+        self.data = data; self.type = type; self.source = source; isLink = false
+        let safe = name.components(separatedBy: CharacterSet.controlCharacters.union(CharacterSet(charactersIn: "/\\\\:"))).joined(separator: " ")
+        let filename = String(safe.prefix(45)).trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ".")))
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        url = directory.appending(path: filename.isEmpty ? "Clip-media" : filename).appendingPathExtension(type.preferredFilenameExtension ?? "bin")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        do { try data.write(to: url, options: .atomic) }
+        catch { try? FileManager.default.removeItem(at: directory); throw error }
     }
 
     deinit { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }

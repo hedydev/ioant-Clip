@@ -2906,6 +2906,41 @@
         }
       }
     },
+    "reader.media.animation": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Animations"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "动画"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動畫"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アニメーション"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "애니메이션"
+          }
+        }
+      }
+    },
     "reader.media.audio": {
       "extractionState": "manual",
       "localizations": {
@@ -3221,6 +3256,76 @@
         }
       }
     },
+    "reader.media.saveFile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save media file"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存媒体文件"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "儲存媒體檔案"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メディアファイルを保存"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "미디어 파일 저장"
+          }
+        }
+      }
+    },
+    "reader.media.saveLimit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The media may be unavailable, unsupported, or exceed the 64 MiB direct-file limit. Try the original page."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "媒体可能不可用、格式不受支持或超过 64 MiB 直接保存上限，请尝试原网页。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "媒體可能無法使用、格式不受支援或超過 64 MiB 直接儲存上限，請嘗試原網頁。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "利用不可、非対応形式、または 64 MiB の上限を超えている可能性があります。元のページをお試しください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "미디어를 사용할 수 없거나 형식이 지원되지 않거나 64 MiB 한도를 초과했을 수 있습니다. 원본 페이지를 이용하세요."
+          }
+        }
+      }
+    },
     "reader.media.saveLink": {
       "extractionState": "manual",
       "localizations": {
@@ -3322,6 +3427,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "출처 열기"
+          }
+        }
+      }
+    },
+    "reader.media.sourceOnly": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Direct media is unavailable. Open the original page to play."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂未识别到可直接播放的媒体，请打开原网页播放。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未辨識到可直接播放的媒體，請開啟原網頁播放。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "直接再生できるメディアがありません。元のページを開いてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "직접 재생할 미디어가 없습니다. 원본 페이지를 열어 주세요."
           }
         }
       }

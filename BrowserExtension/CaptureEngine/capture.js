@@ -26,39 +26,61 @@ async function captureDocument(mode, options) {
   const allowed = new Set('A ABBR ARTICLE ASIDE B BLOCKQUOTE BR CAPTION CODE DD DEL DETAILS DIV DL DT EM FIGCAPTION FIGURE FOOTER H1 H2 H3 H4 H5 H6 HEADER HR I IMG KBD LI MAIN MARK NAV OL P PRE Q S SAMP SECTION SMALL SPAN STRONG SUB SUMMARY SUP TABLE TBODY TD TH THEAD TFOOT TR U UL VAR WBR MATH COL COLGROUP'.split(' '));
   const state={nodes:0,svgNodes:0,imageBytes:0,truncated:false,missing:0};
   const {root,stage}=createSurface(source,fixedLayout);
-  const {attachData,snapshotImage,queueBackground,queuePoster,queueVideo,finish}=createAssets(state,options);
+  const {attachData,snapshotImage,queueBackground,queuePoster,finish}=createAssets(state,options);
   const {applyStyles,isVisuallyClipped,appendPseudo}=createLayout({
     source,wholePage:fixedLayout,stage,queueBackground,conversation:chatConversation
   });
   const {snapshotSVG}=createSVG(state,attachData);
+  // Discovery only: no media fetch, no stream interception or player mutation.
+  function durableWebURL(raw) {
+    try {
+      const url = new URL(raw, document.baseURI);
+      if (!['http:','https:'].includes(url.protocol) || url.username || url.password || url.href.length > 8192) return null;
+      if ([...url.searchParams.keys()].some(k => /^(?:token|access_token|auth|authorization|signature|sig|expires|expire|key|policy|credential|x-amz-.*|x-goog-.*)$/i.test(k))) return null;
+      return url;
+    } catch { return null; }
+  }
+  function observedMetadata(marker, node) {
+    if (!node) return;
+    if (Number.isFinite(node.duration) && node.duration > 0 && node.duration <= 604800)
+      marker.setAttribute('data-ioant-media-duration', String(Math.round(node.duration)));
+    if (node.videoWidth > 0 && node.videoHeight > 0 && node.videoWidth <= 16384 && node.videoHeight <= 16384) {
+      marker.setAttribute('data-ioant-media-width', String(node.videoWidth));
+      marker.setAttribute('data-ioant-media-height', String(node.videoHeight));
+    }
+  }
   function recordMedia(node, tag, parent, pageLink) {
     let kind = tag.toLowerCase();
-    let url = node.currentSrc || node.getAttribute('src') || node.querySelector('source[src]')?.getAttribute('src');
+    const sourceTag = node.querySelector('source[src]');
+    const raw = node.currentSrc || node.getAttribute('src') || sourceTag?.getAttribute('src');
+    const url = raw ? durableWebURL(raw) : null;
+    let sourcePage = durableWebURL(pageLink || location.href);
     if (tag === 'IFRAME') {
-      let host;
-      try { host = new URL(url, document.baseURI).hostname; } catch { return; }
+      if (!url) return;
+      const host = url.hostname;
       if (/(^|\.)(youtube(?:-nocookie)?\.com|vimeo\.com|bilibili\.com|dailymotion\.com|player\.twitch\.tv|clips\.twitch\.tv|streamable\.com|loom\.com|wistia\.net|tiktok\.com)$/i.test(host)) kind = 'video';
       else if (/(^|\.)(soundcloud\.com|spotify\.com|mixcloud\.com)$/i.test(host)) kind = 'audio';
       else return;
-      url = kind === 'video' ? new URL(url,document.baseURI).href : location.href;
+      sourcePage = url;
     }
     const marker = document.createElement('span');
     marker.hidden = true;
     marker.setAttribute('data-ioant-media', kind);
     marker.title = (node.getAttribute('aria-label') || node.title || '').slice(0, 500);
-    if (url || pageLink) {
-      try {
-        const source = new URL(url || pageLink, document.baseURI);
-        const web = ['https:', 'http:'].includes(source.protocol) && source.href.length <= 8192;
-        const local = source.href.startsWith('data:' + kind + '/') && source.href.length <= 512 * 1024 &&
-          state.imageBytes + source.href.length <= 12 * 1024 * 1024;
-        if (local) state.imageBytes += source.href.length;
-        const savedSource = local ? source.href : pageLink || (web ? source.href : '');
-        if (savedSource) marker.setAttribute('data-ioant-media-src', savedSource);
-        if (tag === 'VIDEO' && options.saveVideoFiles !== false && !node.mediaKeys && (web || source.protocol === 'blob:')) {
-          queueVideo(source.href,node,marker);
-        }
-      } catch { /* Use the captured page as the source. */ }
+    if (sourcePage) marker.setAttribute('data-ioant-media-src', sourcePage.href);
+    if (tag !== 'IFRAME') {
+      observedMetadata(marker,node);
+      // Match the currently selected source, not an unrelated fallback <source>.
+      const selectedSource = [...node.querySelectorAll('source[src]')].find(s => s.src === node.currentSrc) || (!node.currentSrc ? sourceTag : null);
+      const mime = (selectedSource?.getAttribute('type') || node.getAttribute('type') || '').split(';')[0].toLowerCase().trim();
+      const ext = url?.pathname.split('.').pop()?.toLowerCase();
+      const file = kind === 'video' ? ['mp4','m4v','mov','webm','ogv'].includes(ext) :
+        ['mp3','m4a','aac','wav','flac','ogg','oga','opus'].includes(ext);
+      const hls = ext === 'm3u8' || ['application/vnd.apple.mpegurl','application/x-mpegurl'].includes(mime);
+      if (url?.protocol === 'https:' && !node.mediaKeys && (file || hls || mime.startsWith(kind+'/'))) {
+        marker.setAttribute('data-ioant-media-direct', url.href);
+        if (mime) marker.setAttribute('data-ioant-media-mime', mime.slice(0,100));
+      }
     }
     if (tag === 'VIDEO' && node.poster) queuePoster(node.poster, marker);
     parent.append(marker);
@@ -205,6 +227,7 @@ async function captureDocument(mode, options) {
     parent.append(player);
 
     const video = node.querySelector('video');
+    observedMetadata(marker, video);
     if (captureVideoFrame(video,image)) return;
     const poster = 'https://i.ytimg.com/vi/' + watch.videoID + '/hqdefault.jpg';
     queuePoster(poster,image,'src');

@@ -1,0 +1,5 @@
+# Media discovery first stage
+
+Reference: ADS commit 8a62066fcb7e2c489f79b2db74c63b9e3ac1ab07, media_discovery/contracts.py, youtube_watch.py, downloadable_formats.py. Reuse the separation of observed metadata and explicit verified transfer, not the server-side downloader or browser authentication.
+
+Clip capture retains source page, observed direct HTTPS media URL where safely usable, duration/dimensions and existing poster. It never downloads video/audio files during capture, never intercepts requests or extracts DRM/session credentials. Direct playback only after an explicit action, offline original remains inert. Direct file export requires user action, anonymous bounded HTTPS (64 MiB, complete response, MIME and AVFoundation validation); HLS may play but is not exported. Saves through the native file exporter, not automatically into the library or cloud. Existing embedded clips retain local playback. Animated image files are categorized when ImageIO confirms multiple frames; CSS/SVG/canvas motion and provider-specific watch-page extraction remain future work. Expired URLs or unsupported streams fall back to source page. No new browser permissions.

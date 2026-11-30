@@ -201,7 +201,6 @@ async function capture(mode, options = {}) {
       const pendingImages=[];
       const deadline = Date.now() + (options.assetTimeoutMs ?? 15000);
       const assetCache=new Map();
-      const videos = new Map();
     async function assetData(raw) {
       let url;
       try { url = new URL(raw,location.href); } catch { return null; }
@@ -218,7 +217,7 @@ async function capture(mode, options = {}) {
           const blob = await response.blob();
           if (!blob.size || blob.size > maxImage) return null;
           const mime = blob.type.toLowerCase().split(';')[0];
-          if (!['image/png','image/jpeg','image/gif','image/webp','image/avif','image/svg+xml'].includes(mime)) return null;
+          if (!['image/png','image/jpeg','image/gif','image/webp','image/avif','image/apng','image/svg+xml'].includes(mime)) return null;
           if (mime === 'image/svg+xml') {
             const xml = await blob.text();
             if (/<!DOCTYPE|<!ENTITY/i.test(xml)) return null;
@@ -302,102 +301,13 @@ async function capture(mode, options = {}) {
           target.setAttribute(attribute, data);
         });
       }
-      // Keep media small enough for the existing note envelope. A playlist or
-      // a partial HTTP response is not a self-contained video file.
-      function queueVideo(url, video, marker) {
-        const existing = videos.get(url);
-        if (existing) {
-          existing.markers.push(marker);
-        } else if (videos.size < 3) {
-          videos.set(url,{video,markers:[marker]});
-        }
-      }
-
-      async function videoFile(url, video, limit, signal) {
-        const response = await fetch(url,{signal,credentials:'omit',referrerPolicy:'no-referrer'});
-        const mime = (response.headers.get('content-type') || '').split(';')[0].toLowerCase().trim();
-        if (response.status !== 200 || !response.body ||
-            !['video/mp4','video/webm','video/quicktime','video/ogg'].includes(mime) || !video.canPlayType(mime) ||
-            Number(response.headers.get('content-length')) > limit) {
-          await response.body?.cancel();
-          return null;
-        }
-        const reader = response.body.getReader();
-        const chunks = [];
-        let size = 0;
-        try {
-          for (;;) {
-            const {done,value} = await reader.read();
-            if (done) break;
-            size += value.byteLength;
-            if (size > limit) {
-              await reader.cancel();
-              return null;
-            }
-            chunks.push(value);
-          }
-        } finally {
-          reader.releaseLock();
-        }
-        return size ? new Blob(chunks,{type:mime}) : null;
-      }
-
-      function hasPlayableMetadata(file, signal) {
-        return new Promise(resolve => {
-          const sample = document.createElement('video');
-          const url = URL.createObjectURL(file);
-          function done(result) {
-            signal.removeEventListener('abort',failed);
-            sample.onloadedmetadata = null;
-            sample.onerror = null;
-            sample.removeAttribute('src');
-            sample.load();
-            URL.revokeObjectURL(url);
-            resolve(result);
-          }
-          function failed() { done(false); }
-          sample.onloadedmetadata = () => done(Number.isFinite(sample.duration) && sample.duration > 0 && sample.videoWidth > 0);
-          sample.onerror = failed;
-          sample.preload = 'metadata';
-          if (signal.aborted) { failed(); return; }
-          signal.addEventListener('abort',failed,{once:true});
-          sample.src = url;
-          sample.load();
-        });
-      }
-
-      async function finishVideoFiles() {
-        let remaining = 8 * 1024 * 1024;
-        for (const [url,{video,markers}] of videos) {
-          const limit = Math.min(4 * 1024 * 1024,Math.floor((remaining / markers.length - 64) * 0.75));
-          if (limit <= 0) break;
-          const controller = new AbortController();
-          const timer = setTimeout(() => controller.abort(),3000);
-          try {
-            const file = await videoFile(url,video,limit,controller.signal);
-            if (!file || !await hasPlayableMetadata(file,controller.signal)) continue;
-            const data = await new Promise((resolve,reject) => {
-              const reader = new FileReader();
-              reader.onload = () => resolve(reader.result);
-              reader.onerror = reject;
-              reader.readAsDataURL(file);
-            });
-            if (typeof data !== 'string' || data.length * markers.length > remaining) continue;
-            for (const marker of markers) marker.setAttribute('data-ioant-media-file',data);
-            remaining -= data.length * markers.length;
-          } catch { /* Keep the source link when a full playable file is unavailable. */ }
-          finally { clearTimeout(timer); }
-        }
-      }
-
       async function finish() {
         let cursor=0;
         await Promise.all(Array.from({length:Math.min(4,pendingImages.length)},async()=>{
           while(cursor<pendingImages.length) { const i=cursor++; await pendingImages[i](); }
         }));
-        await finishVideoFiles();
       }
-      return {attachData,snapshotImage,queueBackground,queuePoster,queueVideo,finish};
+      return {attachData,snapshotImage,queueBackground,queuePoster,finish};
     }
   /* Offline vector snapshot with restricted SVG elements and local references. */
     function createSVG(state,attachData) {
@@ -489,39 +399,61 @@ async function capture(mode, options = {}) {
     const allowed = new Set('A ABBR ARTICLE ASIDE B BLOCKQUOTE BR CAPTION CODE DD DEL DETAILS DIV DL DT EM FIGCAPTION FIGURE FOOTER H1 H2 H3 H4 H5 H6 HEADER HR I IMG KBD LI MAIN MARK NAV OL P PRE Q S SAMP SECTION SMALL SPAN STRONG SUB SUMMARY SUP TABLE TBODY TD TH THEAD TFOOT TR U UL VAR WBR MATH COL COLGROUP'.split(' '));
     const state={nodes:0,svgNodes:0,imageBytes:0,truncated:false,missing:0};
     const {root,stage}=createSurface(source,fixedLayout);
-    const {attachData,snapshotImage,queueBackground,queuePoster,queueVideo,finish}=createAssets(state,options);
+    const {attachData,snapshotImage,queueBackground,queuePoster,finish}=createAssets(state,options);
     const {applyStyles,isVisuallyClipped,appendPseudo}=createLayout({
       source,wholePage:fixedLayout,stage,queueBackground,conversation:chatConversation
     });
     const {snapshotSVG}=createSVG(state,attachData);
+    // Discovery only: no media fetch, no stream interception or player mutation.
+    function durableWebURL(raw) {
+      try {
+        const url = new URL(raw, document.baseURI);
+        if (!['http:','https:'].includes(url.protocol) || url.username || url.password || url.href.length > 8192) return null;
+        if ([...url.searchParams.keys()].some(k => /^(?:token|access_token|auth|authorization|signature|sig|expires|expire|key|policy|credential|x-amz-.*|x-goog-.*)$/i.test(k))) return null;
+        return url;
+      } catch { return null; }
+    }
+    function observedMetadata(marker, node) {
+      if (!node) return;
+      if (Number.isFinite(node.duration) && node.duration > 0 && node.duration <= 604800)
+        marker.setAttribute('data-ioant-media-duration', String(Math.round(node.duration)));
+      if (node.videoWidth > 0 && node.videoHeight > 0 && node.videoWidth <= 16384 && node.videoHeight <= 16384) {
+        marker.setAttribute('data-ioant-media-width', String(node.videoWidth));
+        marker.setAttribute('data-ioant-media-height', String(node.videoHeight));
+      }
+    }
     function recordMedia(node, tag, parent, pageLink) {
       let kind = tag.toLowerCase();
-      let url = node.currentSrc || node.getAttribute('src') || node.querySelector('source[src]')?.getAttribute('src');
+      const sourceTag = node.querySelector('source[src]');
+      const raw = node.currentSrc || node.getAttribute('src') || sourceTag?.getAttribute('src');
+      const url = raw ? durableWebURL(raw) : null;
+      let sourcePage = durableWebURL(pageLink || location.href);
       if (tag === 'IFRAME') {
-        let host;
-        try { host = new URL(url, document.baseURI).hostname; } catch { return; }
+        if (!url) return;
+        const host = url.hostname;
         if (/(^|\.)(youtube(?:-nocookie)?\.com|vimeo\.com|bilibili\.com|dailymotion\.com|player\.twitch\.tv|clips\.twitch\.tv|streamable\.com|loom\.com|wistia\.net|tiktok\.com)$/i.test(host)) kind = 'video';
         else if (/(^|\.)(soundcloud\.com|spotify\.com|mixcloud\.com)$/i.test(host)) kind = 'audio';
         else return;
-        url = kind === 'video' ? new URL(url,document.baseURI).href : location.href;
+        sourcePage = url;
       }
       const marker = document.createElement('span');
       marker.hidden = true;
       marker.setAttribute('data-ioant-media', kind);
       marker.title = (node.getAttribute('aria-label') || node.title || '').slice(0, 500);
-      if (url || pageLink) {
-        try {
-          const source = new URL(url || pageLink, document.baseURI);
-          const web = ['https:', 'http:'].includes(source.protocol) && source.href.length <= 8192;
-          const local = source.href.startsWith('data:' + kind + '/') && source.href.length <= 512 * 1024 &&
-            state.imageBytes + source.href.length <= 12 * 1024 * 1024;
-          if (local) state.imageBytes += source.href.length;
-          const savedSource = local ? source.href : pageLink || (web ? source.href : '');
-          if (savedSource) marker.setAttribute('data-ioant-media-src', savedSource);
-          if (tag === 'VIDEO' && options.saveVideoFiles !== false && !node.mediaKeys && (web || source.protocol === 'blob:')) {
-            queueVideo(source.href,node,marker);
-          }
-        } catch { /* Use the captured page as the source. */ }
+      if (sourcePage) marker.setAttribute('data-ioant-media-src', sourcePage.href);
+      if (tag !== 'IFRAME') {
+        observedMetadata(marker,node);
+        // Match the currently selected source, not an unrelated fallback <source>.
+        const selectedSource = [...node.querySelectorAll('source[src]')].find(s => s.src === node.currentSrc) || (!node.currentSrc ? sourceTag : null);
+        const mime = (selectedSource?.getAttribute('type') || node.getAttribute('type') || '').split(';')[0].toLowerCase().trim();
+        const ext = url?.pathname.split('.').pop()?.toLowerCase();
+        const file = kind === 'video' ? ['mp4','m4v','mov','webm','ogv'].includes(ext) :
+          ['mp3','m4a','aac','wav','flac','ogg','oga','opus'].includes(ext);
+        const hls = ext === 'm3u8' || ['application/vnd.apple.mpegurl','application/x-mpegurl'].includes(mime);
+        if (url?.protocol === 'https:' && !node.mediaKeys && (file || hls || mime.startsWith(kind+'/'))) {
+          marker.setAttribute('data-ioant-media-direct', url.href);
+          if (mime) marker.setAttribute('data-ioant-media-mime', mime.slice(0,100));
+        }
       }
       if (tag === 'VIDEO' && node.poster) queuePoster(node.poster, marker);
       parent.append(marker);
@@ -668,6 +600,7 @@ async function capture(mode, options = {}) {
       parent.append(player);
 
       const video = node.querySelector('video');
+      observedMetadata(marker, video);
       if (captureVideoFrame(video,image)) return;
       const poster = 'https://i.ytimg.com/vi/' + watch.videoID + '/hqdefault.jpg';
       queuePoster(poster,image,'src');
@@ -900,6 +833,7 @@ async function capture(mode, options = {}) {
     if (new TextEncoder().encode(JSON.stringify(result)).length > 32*1024*1024) throw new Error('error_large');
     return result;
   }
+
   if (!options.returnOutcome) return captureDocument(mode, options);
   try {
     return {capture: await captureDocument(mode, options)};
