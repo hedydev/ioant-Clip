@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "title": "Verify Clip arm64 regression then run one actual local ILS macOS Internal Test package-only job; no installation or publication",
+  "steps": [
+    {
+      "name": "clip_ils_contract",
+      "runtime": "python",
+      "script": "scripts/test_ils_integration.py",
+      "timeoutSeconds": 90
+    },
+    {
+      "name": "macos_arm64_acceptance",
+      "runtime": "python",
+      "script": "scripts/ils-macos-architecture-acceptance.py",
+      "timeoutSeconds": 540
+    }
+  ],
+  "artifacts": []
+}
