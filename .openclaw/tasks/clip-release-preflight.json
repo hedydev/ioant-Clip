@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "title": "Release-mode package preflight and registered simulator guard tests",
+  "steps": [
+    {
+      "name": "registered_guard_tests",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/test_v2_registered_resume.sh",
+      "timeoutSeconds": 60
+    },
+    {
+      "name": "unsigned_release_packages",
+      "runtime": "bash",
+      "script": "scripts/run_release_preflight.sh",
+      "timeoutSeconds": 900
+    }
+  ],
+  "artifacts": []
+}

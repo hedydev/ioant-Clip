@@ -1,6 +1,6 @@
 # ioant-Clip 1.0 release gates
 
-Owner-approved direction: local-first collection app for Mac, iPhone and iPad, with optional iCloud; screenshot and recording collection planned. Google Drive remains paused. This is a release checklist, not evidence that any gate has passed.
+Owner-approved direction: local-first collection app for Mac, iPhone and iPad, with optional iCloud; screenshot collection in scope; screen recording and Google Drive remain paused. This is a release checklist, not evidence that any gate has passed.
 
 1. Product: resolve Dock icon issue; validate iPad layout and visible-device startup; real Safari/Chrome/share capture; screenshot and recording scope; onboarding, help, export/import.
 2. Data: measure UI latency and memory for large libraries; validate offline and interrupted sync, conflict and deletion retention, media limits, backup/restore and upgrades. Do not advertise permanent cloud deletion until validated.
@@ -12,7 +12,7 @@ Current known issue: daily macOS Dock icon appears generic. Inspect actual runni
 
 Release evidence must identify exact source commit, build version, signed archive and platform; development and production environments are not interchangeable.
 
-## Mac icon evidence (2026-11-29)
+## Historical Mac icon evidence (2026-11-29)
 
 The daily signed Development app's Info.plist declares `CFBundleIconFile=AppIcon` and `CFBundleIconName=AppIcon`. The compiled `AppIcon.icns` (9,713 bytes) and `Assets.car` (61,640 bytes) exist; source and bundle validation and `sips` decoding passed in operation `clip_release_icon_inspect_20261129`, source `26a599f259b155e8183d7e7b90d5f5752db915f5`. The observed icon issue remains open: file presence and decode do not prove brand artwork is shown by Dock or that the running process uses a fresh icon. Compare actual rendered icon and test graceful relaunch before any cache mutation. Future relaunches verify embedded icon resources before terminating the existing client.
 
@@ -25,3 +25,26 @@ Choose a display with the system picker, then drag on a frozen preview and confi
 ## Screenshot corrective stage — reported live failure
 
 Owner reported the previous screen sharing picker only showed Share and region screenshot was not available in actual use. Replace that flow in the daily Mac development build with explicit visible region/window/main-display actions, invoking the OS screenshot tool with interactive selection/window modes and private temporary PNG output. Request screen capture permission only on the explicit action; hide Clip during capture, restore afterward, validate dimensions and size, then persist through existing library mutation. Escape with no output and no error creates no clip. No automatic capture, clipboard mutation or global shortcut. Region directly drags on the desktop; no frozen preview modal. App Sandbox distribution behavior is not yet verified, so this adapter is not an App Store acceptance claim. Actual on-screen capture and cancellation still require user/device verification; compilation cannot close the reported issue.
+
+## 1.0 launch freeze — 2026-11-30
+
+Owner approved release-focused work: freeze new features. Local-first V2 is the release storage direction; no V1 migration or deletion of existing test/daily data. Manual iCloud selection, optional cloud, independent local library. No production promotion or submission without explicit review.
+
+Evidence at aa9eb91550d11ecd6e702c9720c10571dd625901:
+- Local 10k collection pagination integrity, paired search and large offline WebKit rendering plus standard regression passed, clip_v2_reader_ab_validate_20261130 SHA256 814b9c7409ace5df8612bddb99836cb3d0e9bfdf4f3ac6b4834c47d48243f586. Retain set-based search provisionally: same DB P95 rare 237.74 -> 130.51ms, miss 255.75 -> 84.97ms, common 58.68 -> 84.83ms. Real UI FPS/RSS not measured. 2k synthetic blocks: preparation 625.39ms, media 576.93ms, links 647.10ms, navigation 318.69ms; very tall document (923110px), first viewport only checked, actual end-of-document access needs device acceptance.
+- S6a native Development CloudKit conformance passed (isolated synthetic zone, not Production).
+- S6b Mac publish/readback passed, iPhone account access failed. Registered dedicated test continuation prepared, not accepted on device.
+
+| Release gate | Status | Required closure |
+|---|---|---|
+| Local storage / offline CRUD | Automated pass | signed daily/physical device acceptance |
+| Capture fidelity | Partial | representative actual Chrome/Safari and iOS Share tests for ChatGPT, TikTok, YouTube, Spotify, Pinterest; no promise of DRM/protected video capture |
+| Reader | Automated pass | very tall document end access, scroll, memory, SVG and video playback |
+| CloudKit Development | Native base pass | Mac/iPhone/iPad, conflict and network loss, account switching |
+| Production CloudKit | Blocked | separate audited schema/environment and release profile; never reuse Development as Production |
+| Mac distribution | Blocked | App Sandbox, screenshot adapter and native host/App Group compatibility |
+| iOS distribution | Pending | signed archive, extension identities, real iPhone and iPad/TestFlight |
+| Privacy and store metadata | Pending | actual data/permission audit, privacy manifest and labels as applicable, support/privacy URLs, screenshots, age/export compliance |
+| Public launch | Not authorized | owner review of release artifacts and explicit submission decision |
+
+Unsigned Release-mode package preflight uses extension-enabled existing Development configuration, checks embedded bundle identities, versions, Safari/share resources, icons and localization; reports privacy manifest inventory and explicitly cannot certify distribution readiness. No portal updates, signing, installation, launch or production changes.
