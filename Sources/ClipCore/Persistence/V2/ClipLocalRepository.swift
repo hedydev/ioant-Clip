@@ -805,6 +805,124 @@ extension ClipLocalRepository {
         }
     }
 
+    /// Capture local and acknowledged versions before downloading. Foreign
+    /// account associations and any queued intent block inbound replacement.
+    func prepareCloudImport(account: SyncAccount, entry: ClipCloudEntry) throws -> ClipCloudImportPlan {
+        try transaction(begin:"BEGIN") {
+            try makeCloudImportPlan(account:account,entry:entry)
+        }
+    }
+
+    private func makeCloudImportPlan(account: SyncAccount, entry: ClipCloudEntry) throws -> ClipCloudImportPlan {
+        try requireActiveCloudAccount(account)
+        let key = try accountKey(account)
+        let id = entry.id
+        let current = try currentCloudPayload(id)
+        let gen = try generation(id)
+        let base = try query("SELECT entry FROM cloud_acknowledged WHERE account=? AND clip_id=?",
+                             [.blob(key),.text(id.uuidString)]) {
+            try decoder.decode(ClipCloudEntry.self,from:blob($0,0))
+        }.first
+        guard base == nil || base?.id == id else { throw ClipCloudQueueError.invalidReferenceIndex }
+        let pending = try !query("SELECT 1 FROM cloud_intents WHERE clip_id=? LIMIT 1",
+                                 [.text(id.uuidString)],row:{ _ in true }).isEmpty
+        let foreign = try !query("SELECT 1 FROM cloud_acknowledged WHERE account<>? AND clip_id=? LIMIT 1",
+                                 [.blob(key),.text(id.uuidString)],row:{ _ in true }).isEmpty
+        let decision: ClipCloudImportDecision
+        if pending || foreign {
+            decision = .conflict
+        } else if base?.version == entry.version {
+            guard base == entry else { throw ClipCloudQueueError.invalidReferenceIndex }
+            decision = current == entry.payload || entry.disposition != .synchronized ? .unchanged : .conflict
+        } else if let current {
+            if base?.disposition == .synchronized, base?.payload == current {
+                decision = entry.disposition == .synchronized ? .update : .recordTombstone
+            } else {
+                // Existing local-only or independently modified content is
+                // never silently bound or overwritten.
+                decision = .conflict
+            }
+        } else if base?.disposition == .synchronized {
+            // A previously synchronized clip absent locally may have been
+            // intentionally deleted. Never resurrect it automatically.
+            decision = entry.disposition == .synchronized ? .conflict : .recordTombstone
+        } else {
+            decision = entry.disposition == .synchronized ? .insert : .recordTombstone
+        }
+        return .init(account:account,entry:entry,baseline:base,local:current,generation:gen,decision:decision)
+    }
+
+    /// Only verified reference envelopes enter SQLite. Build search text
+    /// outside the write transaction and compare the complete baseline again
+    /// inside it. A changed clip or queue wins over a downloaded snapshot.
+    func applyCloudImport(_ plan: ClipCloudImportPlan) throws -> ClipCloudImportDecision {
+        guard plan.decision == .insert || plan.decision == .update || plan.decision == .recordTombstone else {
+            return plan.decision
+        }
+        var indexed: [IndexedPart] = []
+        if let payload = plan.entry.payload {
+            guard payload.id == plan.entry.id, !payload.parts.isEmpty,
+                  Note.normalizedTags(payload.tags) == payload.tags else { throw ClipCloudQueueError.invalidReferenceIndex }
+            for ref in payload.assets { _ = try assets.file(for:ref) }
+            for part in payload.parts {
+                try Task.checkCancellation()
+                guard part.html == nil || part.htmlSegments == nil,
+                      (part.mediaFile == nil) == (part.mediaIdentity == nil),
+                      part.text.byteCount <= 32 * 1024 * 1024,
+                      let text = String(data:try assets.data(for:part.text),encoding:.utf8) else {
+                    throw ClipCloudQueueError.invalidReferenceIndex
+                }
+                if let html = part.htmlSegments {
+                    guard html.byteCount >= 0, !html.segments.isEmpty, html.segments.count <= 513 else {
+                        throw ClipCloudQueueError.invalidReferenceIndex
+                    }
+                    var remaining = Int64(html.byteCount)
+                    for segment in html.segments {
+                        let bytes = segment.asset.byteCount
+                        guard bytes >= 0 else { throw ClipCloudQueueError.invalidReferenceIndex }
+                        if segment.base64 {
+                            let groups = bytes / 3 + (bytes % 3 == 0 ? 0 : 1)
+                            guard groups <= remaining / 4 else { throw ClipCloudQueueError.invalidReferenceIndex }
+                            remaining -= groups * 4
+                        } else {
+                            guard bytes <= remaining else { throw ClipCloudQueueError.invalidReferenceIndex }
+                            remaining -= bytes
+                        }
+                    }
+                    guard remaining == 0 else { throw ClipCloudQueueError.invalidReferenceIndex }
+                }
+                indexed.append(.init(part:part,search:Self.searchKey(text),
+                                     summary:String(text.trimmingCharacters(in:.whitespacesAndNewlines).prefix(500))))
+            }
+        }
+        return try transaction {
+            try Task.checkCancellation()
+            guard try makeCloudImportPlan(account:plan.account,entry:plan.entry) == plan else { return .conflict }
+            let id = plan.entry.id
+            switch plan.decision {
+            case .insert:
+                guard let payload = plan.entry.payload else { throw ClipCloudQueueError.invalidReferenceIndex }
+                try insertRecord(id:id,title:payload.title,created:payload.createdAt,marker:payload.marker,
+                                 tags:payload.tags,parts:indexed)
+            case .update:
+                guard let payload = plan.entry.payload else { throw ClipCloudQueueError.invalidReferenceIndex }
+                try execute("UPDATE clips SET title=?,title_search=?,created=?,marker=? WHERE id=?",
+                            [.text(payload.title),.text(Self.searchKey(payload.title)),.real(payload.createdAt.timeIntervalSinceReferenceDate),
+                             try payload.marker.map { .blob(try encoder.encode($0)) } ?? .null,.text(id.uuidString)])
+                try replaceTags(id,payload.tags)
+                try replaceParts(id,indexed)
+            case .recordTombstone:
+                guard plan.entry.payload == nil else { throw ClipCloudQueueError.invalidReferenceIndex }
+                // Both remote tombstones are recorded without deleting local data.
+            case .unchanged, .conflict:
+                return plan.decision
+            }
+            try execute("INSERT OR REPLACE INTO cloud_acknowledged VALUES (?,?,?)",
+                        [.blob(try accountKey(plan.account)),.text(id.uuidString),.blob(try encoder.encode(plan.entry))])
+            return plan.decision
+        }
+    }
+
     /// Local evidence only; not an assertion of the latest server state.
     public func cloudState(account: SyncAccount, clipID: UUID) throws -> ClipCloudLocalState {
         try transaction(begin:"BEGIN") {

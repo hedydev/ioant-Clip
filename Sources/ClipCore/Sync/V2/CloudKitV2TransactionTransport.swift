@@ -5,7 +5,7 @@ import Foundation
 /// fetched control change tag and, for terminal outcomes, the operation tag.
 /// Ambiguous errors propagate; callers reconcile by operation ID, never
 /// generate a replacement token automatically.
-actor CloudKitV2TransactionTransport: ClipCloudTransactionTransport {
+actor CloudKitV2TransactionTransport: ClipCloudTransactionTransport, ClipCloudDownloadTransport {
     private let store: CloudKitV2RecordStore
 
     init(containerIdentifier: String, environment: String) {
@@ -20,6 +20,10 @@ actor CloudKitV2TransactionTransport: ClipCloudTransactionTransport {
 
     func fetchManifest(account: SyncAccount) async throws -> ClipCloudManifest {
         try await store.readControl(account:account).value.manifest
+    }
+
+    func downloadAsset(_ reference: ClipAssetReference, account: SyncAccount, into destination: ClipAssetStore) async throws {
+        try await store.downloadAsset(reference,account:account,into:destination)
     }
 
     private func result(_ operation: ClipCloudV2Operation) throws -> ClipCloudTransactionOutcome {
