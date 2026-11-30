@@ -1,6 +1,6 @@
 import Foundation
 
-/// Outbound local-to-provider orchestration, not yet wired into the app.
+/// Outbound local-to-provider orchestration.
 /// Owns a dedicated repository connection, never a UI connection. No
 /// SQLite transaction spans an await; local reads/writes continue separately.
 /// A single in-flight action per instance avoids actor-reentrancy overlap.
@@ -42,6 +42,9 @@ public actor ClipCloudDispatchWorker {
         defer { working = false }
         try requireAccount(account)
         let item = try repository.dispatchIntent(account:account,id:id)
+        guard let row = try repository.cloudQueueItem(account:account,id:id), row.state == .pending(id) else {
+            throw ClipCloudQueueError.reconciliationRequired
+        }
         let manifest = try await transport.fetchManifest(account:account)
         try requireAccount(account)
         // A stale or over-budget plan fails before local reservation. Verify

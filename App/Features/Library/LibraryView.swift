@@ -178,6 +178,7 @@ struct LibraryView: View {
             Button("common.cancel", role: .cancel) { confirmation = nil }
         } message: { action in
             if case .merge = action { Text("library.merge.createsNew") }
+            if case .delete = action { Text("sync.v2.localDeleteConsent") }
             if case .cloud = action { Text("sync.v2.clipActionConsent") }
         }
         .alert("ioant-Clip", isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) { Button("common.ok") { store.error = nil } } message: { if let issue = store.error { Text(LocalizedStringKey(issue.key)); if let detail = issue.detail { Text(verbatim: detail) } } }

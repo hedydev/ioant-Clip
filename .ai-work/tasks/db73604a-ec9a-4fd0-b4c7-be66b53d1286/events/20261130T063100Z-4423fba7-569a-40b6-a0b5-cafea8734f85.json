@@ -1,0 +1,48 @@
+{
+  "schema_version": 2,
+  "event_id": "4423fba7-569a-40b6-a0b5-cafea8734f85",
+  "task_id": "db73604a-ec9a-4fd0-b4c7-be66b53d1286",
+  "event_type": "task_created",
+  "occurred_at": "2026-11-30T06:31:00Z",
+  "actor": {
+    "actor_type": "ai",
+    "ai_name": "ChatGPT",
+    "ai_session_id": "2795857c-adf2-489f-a229-3aa6b44af88a"
+  },
+  "ledger_branch": "main",
+  "development_branch": "main",
+  "observed_commit": "c22b646978c4d319dbbbdf7a1424183fbfd344e7",
+  "message": "S5d durable queue management candidate.",
+  "changes": {
+    "display_id": {
+      "to": "CLIP-021"
+    },
+    "task_type": {
+      "to": "feature"
+    },
+    "module": {
+      "to": "Storage V2 / Client UI"
+    },
+    "status": {
+      "to": "awaiting_automated_validation"
+    },
+    "priority": {
+      "to": "P1"
+    },
+    "current_ai_session_id": {
+      "to": "2795857c-adf2-489f-a229-3aa6b44af88a"
+    },
+    "verification_methods": {
+      "to": [
+        "unit",
+        "mac",
+        "simulator"
+      ]
+    },
+    "next_action": {
+      "to": "Validate after S5c; signed CloudKit verification separate"
+    }
+  },
+  "evidence": [],
+  "supersedes_event_id": null
+}

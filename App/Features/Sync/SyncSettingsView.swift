@@ -62,6 +62,7 @@ struct SyncSettingsView: View {
                 }
             }
             if store.cloudAvailable, let account = store.activeCloudAccount {
+                CloudQueueSection(account:account).id(account)
                 CloudCatalogSection(account:account).id(account)
                 CloudCleanupSection(account:account).id(account)
             }

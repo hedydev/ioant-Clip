@@ -187,6 +187,82 @@ import OSLog
         }
     }
 
+    func loadCloudQueue(account: SyncAccount) async throws -> [ClipLocalRepository.CloudQueueRow] {
+        try await read { try $0.cloudQueue(account:account,limit:40) }
+    }
+
+    enum QueueAction: Sendable {
+        case resume, check, cancelLocal, fence
+        var title: String {
+            switch self {
+            case .resume: "sync.v2.resumePending"
+            case .check: "sync.v2.reconcile"
+            case .cancelLocal,.fence: "sync.v2.cancelPending"
+            }
+        }
+        var message: String {
+            switch self {
+            case .resume: "sync.v2.resumeConsent"
+            case .check: "sync.v2.checkConsent"
+            case .cancelLocal: "sync.v2.cancelLocalConsent"
+            case .fence: "sync.v2.fenceConsent"
+            }
+        }
+    }
+
+    enum QueueResult: Sendable {
+        case committed, cancelled, unresolved
+        var key: String {
+            switch self {
+            case .committed: "sync.v2.queueCommitted"
+            case .cancelled: "sync.v2.queueCancelled"
+            case .unresolved: "sync.v2.reconcileNeeded"
+            }
+        }
+    }
+
+    func performQueueAction(account: SyncAccount, expected: ClipLocalRepository.CloudQueueRow,
+                            action: QueueAction) async -> QueueResult? {
+        guard cloudAvailable, !cloudBusy, activeCloudAccount == account else { return nil }
+        cloudBusy = true
+        cloudIssue = nil
+        defer {
+            cloudBusy = false
+            cloudUsage = nil
+            listRevision += 1
+        }
+        do {
+            if case .cancelLocal = action {
+                let cancelled = try await read { try $0.cancelConfirmedUndispatchedCloudIntent(account:account,expected:expected) }
+                return cancelled ? .cancelled : nil
+            }
+            let current = try await read { try $0.cloudQueueItem(account:account,id:expected.id) }
+            guard current == expected else { throw ClipCloudQueueError.staleLocalClip }
+            let worker = try ClipCloudDispatchWorker(root:root,transport:try v2Transport())
+            let result: ClipCloudDispatchWorker.Result
+            switch action {
+            case .resume:
+                guard expected.state == .pending(expected.id) else { throw ClipCloudQueueError.reconciliationRequired }
+                result = try await worker.dispatch(account:account,id:expected.id)
+            case .check:
+                guard expected.state == .reconciliationRequired(expected.id) else { throw ClipCloudQueueError.notDispatched }
+                result = try await worker.reconcile(account:account,id:expected.id)
+            case .fence:
+                guard expected.state == .reconciliationRequired(expected.id) else { throw ClipCloudQueueError.notDispatched }
+                result = try await worker.cancelReserved(account:account,id:expected.id)
+            case .cancelLocal: return nil
+            }
+            switch result {
+            case .acknowledged: return .committed
+            case .fenced: return .cancelled
+            case .needsReconciliation: return .unresolved
+            }
+        } catch {
+            cloudIssue = "sync.v2.cloudError"
+            return nil
+        }
+    }
+
     func loadRemoteCloudPage(account: SyncAccount, generation: UUID? = nil,
                              after: UUID? = nil) async -> ClipCloudImportWorker.RemotePage? {
         guard cloudAvailable, !cloudBusy, activeCloudAccount == account else { return nil }

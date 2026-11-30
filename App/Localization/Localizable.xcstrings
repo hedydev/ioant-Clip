@@ -7733,6 +7733,40 @@
         }
       }
     },
+    "sync.v2.cancelLocalConsent": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel this unsent task only? No cloud data is removed."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅取消此未发送任务？不会删除云端数据。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "僅取消此未傳送工作？不會刪除雲端資料。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この未送信タスクだけをキャンセルしますか？クラウドデータは削除されません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 미전송 작업만 취소할까요? 클라우드 데이터는 제거되지 않습니다."
+          }
+        }
+      }
+    },
     "sync.v2.cancelPending": {
       "localizations": {
         "en": {
@@ -7831,6 +7865,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "용량 한도 변경"
+          }
+        }
+      }
+    },
+    "sync.v2.checkConsent": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read the exact operation result without resending it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅核对指定操作结果，不重新发送。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "僅核對指定操作結果，不重新傳送。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再送せずに、この操作の結果を確認します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "재전송 없이 해당 작업 결과를 확인합니다."
           }
         }
       }
@@ -8185,31 +8253,31 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remove only these previewed unused cloud resources? The server checks the exact version and references again. Actual iCloud free space may update later."
+            "value": "Remove only these previewed unused cloud resources? Clip checks references again and submits a version-guarded change. Actual iCloud free space may update later."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "仅清理本次预览的未引用云端资源？服务器会再次核对版本和引用关系，实际 iCloud 剩余容量可能稍后更新。"
+            "value": "仅清理本次预览的未引用云端资源？Clip 会重新核对引用关系并按版本保护提交。实际 iCloud 剩余空间可能稍后更新。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "僅清理本次預覽的未引用雲端資源？伺服器會再次核對版本和引用關係，實際 iCloud 剩餘容量可能稍後更新。"
+            "value": "僅清理本次預覽的未引用雲端資源？Clip 會重新核對引用關係並按版本保護提交。實際 iCloud 剩餘空間可能稍後更新。"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "確認した未使用リソースのみ削除しますか？サーバーは版と参照を再確認します。iCloud の空き容量の反映には時間がかかる場合があります。"
+            "value": "確認した未使用リソースのみ削除しますか？Clip が参照を再確認し、版を検証して変更を送信します。iCloud の空き容量の反映には時間がかかる場合があります。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "미리 본 미사용 리소스만 제거할까요? 서버가 버전과 참조를 다시 확인합니다. 실제 iCloud 여유 공간은 나중에 갱신될 수 있습니다."
+            "value": "미리 본 미사용 리소스만 제거할까요? Clip이 참조를 재확인하고 버전 보호 변경을 제출합니다. 실제 iCloud 여유 공간은 나중에 갱신될 수 있습니다."
           }
         }
       }
@@ -8690,6 +8758,40 @@
         }
       }
     },
+    "sync.v2.fenceConsent": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask the cloud to prevent this exact operation from committing. If it already committed, the successful result is recorded instead."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请求云端阻止此指定操作提交。如果已经提交成功，将记录成功结果而非取消。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要求雲端阻止此指定操作提交。如果已經提交成功，將記錄成功結果而非取消。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この操作の確定をクラウドに停止要求します。既に確定済みの場合は成功結果を記録します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "해당 작업의 확정을 클라우드에 중지 요청합니다. 이미 확정된 경우 성공 결과를 기록합니다."
+          }
+        }
+      }
+    },
     "sync.v2.largeDownloadConsent": {
       "localizations": {
         "en": {
@@ -8724,6 +8826,40 @@
         }
       }
     },
+    "sync.v2.localAbsent": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No local copy on this device"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本机没有副本"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本機沒有副本"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この端末にコピーなし"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 기기에 사본 없음"
+          }
+        }
+      }
+    },
     "sync.v2.localChanges": {
       "localizations": {
         "en": {
@@ -8754,6 +8890,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "로컬 변경 사항"
+          }
+        }
+      }
+    },
+    "sync.v2.localDeleteConsent": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete only from this device. Cloud copies and pending operations are not removed automatically."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅删除本机收藏，不会自动移除云端副本或待同步任务。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "僅刪除本機收藏，不會自動移除雲端副本或待同步工作。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この端末からのみ削除します。クラウドコピーや保留中の操作は自動削除されません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 기기에서만 삭제합니다. 클라우드 사본과 대기 작업은 자동 제거되지 않습니다."
           }
         }
       }
@@ -9031,6 +9201,210 @@
         }
       }
     },
+    "sync.v2.queue": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sync tasks"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同步任务"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同步工作"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同期タスク"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "동기화 작업"
+          }
+        }
+      }
+    },
+    "sync.v2.queueCancelled": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Task cancellation confirmed."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "任务取消已确认。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "工作取消已確認。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "タスクのキャンセルを確認しました。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "작업 취소를 확인했습니다."
+          }
+        }
+      }
+    },
+    "sync.v2.queueCommitted": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cloud commit confirmed."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已确认云端提交成功。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已確認雲端提交成功。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クラウドの確定を確認しました。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "클라우드 확정을 확인했습니다."
+          }
+        }
+      }
+    },
+    "sync.v2.queueDescription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manage saved tasks, including clips no longer on this device. Unconfirmed operations are never resent automatically."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "管理已保存的同步任务，包括本机已不存在的收藏。结果未确认的任务不会自动重发。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "管理已儲存的同步工作，包括本機已不存在的收藏。結果未確認的工作不會自動重送。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この端末にないクリップも含め、保存済みのタスクを管理します。未確認の操作は自動再送されません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 기기에 없는 클립을 포함한 저장된 작업을 관리합니다. 확인되지 않은 작업은 자동 재전송되지 않습니다."
+          }
+        }
+      }
+    },
+    "sync.v2.queueEmpty": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pending tasks"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有待处理任务"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "沒有待處理工作"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保留中のタスクはありません"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대기 중인 작업 없음"
+          }
+        }
+      }
+    },
+    "sync.v2.queueLimit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Showing the first 40 tasks. Refresh after resolving them to see more."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示前40个任务，处理后刷新查看后续任务。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "顯示前40個工作，處理後重新整理以查看更多。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最初の40件を表示しています。処理後に更新してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "처음 40개 작업을 표시합니다. 처리 후 새로 고치세요."
+          }
+        }
+      }
+    },
     "sync.v2.reconcile": {
       "localizations": {
         "en": {
@@ -9198,6 +9572,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "클라우드 클립 새로 고침"
+          }
+        }
+      }
+    },
+    "sync.v2.refreshQueue": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refresh tasks"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刷新任务"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新整理工作"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "タスクを更新"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "작업 새로 고침"
           }
         }
       }
@@ -9372,6 +9780,40 @@
         }
       }
     },
+    "sync.v2.resumeConsent": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send this exact previously unsent task? A changed local or cloud version blocks it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发送此尚未发送的指定任务？本地或云端版本变化时将停止。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "傳送此尚未傳送的指定工作？本機或雲端版本變更時將停止。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この未送信タスクを送信しますか？ローカルまたはクラウドの版が変わっていれば停止します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 미전송 작업을 보낼까요? 로컬 또는 클라우드 버전이 변경되면 중지합니다."
+          }
+        }
+      }
+    },
     "sync.v2.resumePending": {
       "localizations": {
         "en": {
@@ -9440,6 +9882,40 @@
         }
       }
     },
+    "sync.v2.staleQueue": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local content changed; cancel this task before creating a new one."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本地内容已变化，请先取消此任务再创建新任务。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本機內容已變更，請先取消此工作再建立新工作。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ローカル内容が変更されました。新しいタスクの前にこのタスクをキャンセルしてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "로컬 콘텐츠가 변경되었습니다. 새 작업을 만들기 전에 취소하세요."
+          }
+        }
+      }
+    },
     "sync.v2.synced": {
       "localizations": {
         "en": {
@@ -9470,6 +9946,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "동기화됨 (마지막 확인)"
+          }
+        }
+      }
+    },
+    "sync.v2.unknownClip": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clip no longer available locally"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本地收藏已不存在"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本機收藏已不存在"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ローカルクリップはありません"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "로컬 클립이 없음"
           }
         }
       }

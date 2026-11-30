@@ -459,6 +459,58 @@ public final class ClipLocalRepository {
         }
     }
 
+    public struct CloudQueueRow: Equatable, Sendable, Identifiable {
+        public let id: UUID
+        public let clipID: UUID
+        public let kind: ClipCloudIntent.Kind
+        public let title: String?
+        public let localExists: Bool
+        public let state: ClipCloudLocalState
+    }
+
+    /// Include operations whose clip no longer exists. Read all fields under
+    /// one SQLite snapshot; never infer that missing content cancels a task.
+    public func cloudQueue(account: SyncAccount, limit: Int = 40) throws -> [CloudQueueRow] {
+        try transaction(begin:"BEGIN") {
+            try requireActiveCloudAccount(account)
+            return try pendingCloudIntents(account:account,limit:limit).map { item in
+                try cloudQueueRow(item)
+            }
+        }
+    }
+
+    private func cloudQueueRow(_ item: ClipCloudIntent) throws -> CloudQueueRow {
+        let current = try currentCloudPayload(item.clipID)
+        let state: ClipCloudLocalState
+        if try hasCloudDispatch(item.id) { state = .reconciliationRequired(item.id) }
+        else if item.kind == .publish, current != item.payload { state = .stalePending(item.id) }
+        else { state = .pending(item.id) }
+        return .init(id:item.id,clipID:item.clipID,kind:item.kind,
+                     title:item.payload?.title ?? current?.title,localExists:current != nil,state:state)
+    }
+
+    public func cloudQueueItem(account: SyncAccount, id: UUID) throws -> CloudQueueRow? {
+        try transaction(begin:"BEGIN") {
+            try requireActiveCloudAccount(account)
+            guard let item = try cloudIntent(account:account,id:id) else { return nil }
+            return try cloudQueueRow(item)
+        }
+    }
+
+    /// Cancellation for the exact displayed undispatched operation. This
+    /// must not implicitly turn into remote fencing if dispatch raced.
+    public func cancelConfirmedUndispatchedCloudIntent(account: SyncAccount, expected: CloudQueueRow) throws -> Bool {
+        try transaction {
+            try requireActiveCloudAccount(account)
+            guard let item = try cloudIntent(account:account,id:expected.id),
+                  try cloudQueueRow(item) == expected else { throw ClipCloudQueueError.staleLocalClip }
+            guard try !hasCloudDispatch(item.id) else { throw ClipCloudQueueError.reconciliationRequired }
+            try execute("DELETE FROM cloud_intents WHERE account=? AND id=?",
+                        [.blob(try accountKey(account)),.text(item.id.uuidString)])
+            return true
+        }
+    }
+
     @discardableResult public func cancelUndispatchedCloudIntent(account: SyncAccount, id: UUID) throws -> Bool {
         try transaction {
             let key = try accountKey(account)
