@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Validate ioant-Clip ILS manifest and package-only scripts; no Xcode build, signing, install, or publish",
+  "steps": [
+    {
+      "name": "clip_ils_contract",
+      "runtime": "python",
+      "script": "scripts/test_ils_integration.py",
+      "timeoutSeconds": 90
+    }
+  ],
+  "artifacts": []
+}
