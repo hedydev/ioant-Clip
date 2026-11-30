@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "title": "Validate explicit guide language, build signed Mac and iOS simulator, restart Mac",
+  "steps": [
+    {
+      "name": "language_preference_and_html",
+      "runtime": "bash",
+      "script": "scripts/test_language_preferences.sh",
+      "timeoutSeconds": 60
+    },
+    {
+      "name": "build_signed_mac",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/build_capture_extensions_mac.sh",
+      "timeoutSeconds": 300
+    },
+    {
+      "name": "build_ios_extensions_simulator",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/build_capture_extensions_simulator.sh",
+      "timeoutSeconds": 300
+    },
+    {
+      "name": "verify_bundled_guides",
+      "runtime": "bash",
+      "script": "scripts/verify_guide_development_bundles.sh",
+      "timeoutSeconds": 60
+    },
+    {
+      "name": "activate_v2_mac",
+      "runtime": "bash",
+      "script": "scripts/relaunch_v2_mac.sh",
+      "timeoutSeconds": 120
+    }
+  ],
+  "artifacts": []
+}

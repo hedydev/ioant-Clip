@@ -28,13 +28,16 @@ enum AppLanguage: String, CaseIterable, Identifiable {
         self.defaults = defaults
         selection = AppLanguage(rawValue: defaults.string(forKey: Self.key) ?? "") ?? .system
     }
+    func resolvedLanguage(preferredLanguages: [String] = Locale.preferredLanguages) -> String {
+        CaptureLanguage.resolve(selection: selection.rawValue, preferred: preferredLanguages)
+    }
     func resolvedLocale(system: Locale, preferredLanguages: [String]? = nil) -> Locale {
-        Locale(identifier: CaptureLanguage.resolve(selection: selection.rawValue, preferred: preferredLanguages ?? [system.identifier]))
+        Locale(identifier: resolvedLanguage(preferredLanguages: preferredLanguages ?? [system.identifier]))
     }
     /// Resolve app-owned strings explicitly for native controls that may
     /// snapshot the system locale (sheets, menus, pickers and toolbars).
     func localized(_ key: String, bundle: Bundle = .main) -> String {
-        CaptureLanguage.localized(key, language: CaptureLanguage.resolve(selection: selection.rawValue, preferred: Locale.preferredLanguages), bundle: bundle)
+        CaptureLanguage.localized(key, language: resolvedLanguage(), bundle: bundle)
     }
     func publishExtensionLanguage(_ language: String) {
         #if CLIP_CAPTURE_EXTENSIONS
@@ -52,7 +55,7 @@ struct AppLocaleScope<Content: View>: View {
     @ViewBuilder let content: () -> Content
     var body: some View {
         let locale = preferences.resolvedLocale(system: systemLocale, preferredLanguages: Locale.preferredLanguages)
-        let language = CaptureLanguage.canonical(locale.identifier) ?? "en"
+        let language = preferences.resolvedLanguage()
         content()
             .environmentObject(preferences)
             .environment(\.locale, locale)

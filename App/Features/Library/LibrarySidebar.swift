@@ -3,6 +3,7 @@ import SwiftUI
 struct LibrarySidebar: View {
     @EnvironmentObject var store: LocalLibraryStore
     @Environment(\.clipTheme) private var theme
+    @EnvironmentObject private var language: LanguagePreferences
     #if os(macOS)
     @Environment(\.openWindow) private var openWindow
     #endif
@@ -106,7 +107,7 @@ struct LibrarySidebar: View {
             #if os(macOS)
             Button { usageGuide = true } label: {
                 HStack(spacing: LayoutMetrics.small) {
-                    Label("settings.guide.title", systemImage: "book.closed")
+                    Label { Text(verbatim: language.localized("settings.guide.title")) } icon: { Image(systemName: "book.closed") }
                         .font(.subheadline.weight(.semibold))
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
@@ -170,12 +171,12 @@ struct LibrarySidebar: View {
             #if os(iOS)
             ToolbarItem(placement: .topBarLeading) {
                 Button { usageGuide = true } label: {
-                    Label("settings.guide.title", systemImage: "book.closed")
+                    Label { Text(verbatim: language.localized("settings.guide.title")) } icon: { Image(systemName: "book.closed") }
                         .labelStyle(.iconOnly)
                         .foregroundStyle(theme.action)
                 }
                 .accessibilityIdentifier("clip-usage-guide")
-                .accessibilityLabel(Text("settings.guide.title"))
+                .accessibilityLabel(Text(verbatim: language.localized("settings.guide.title")))
             }
             #endif
             ToolbarItemGroup {

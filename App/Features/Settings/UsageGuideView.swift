@@ -2,33 +2,28 @@ import SwiftUI
 
 /// One app-owned offline HTML guide shared with the static website.
 struct UsageGuideView: View {
-    @Environment(\.locale) private var locale
+    @EnvironmentObject private var language: LanguagePreferences
     @Environment(\.colorScheme) private var scheme
 
-    private var html: String? {
-        let language = CaptureLanguage.canonical(locale.identifier) ?? "en"
-        let url = Bundle.main.url(forResource: language, withExtension: "html", subdirectory: "guide")
-            ?? Bundle.main.url(forResource: "en", withExtension: "html", subdirectory: "guide")
-        guard let url, let source = try? String(contentsOf: url, encoding: .utf8) else { return nil }
+    var body: some View {
+        let code = language.resolvedLanguage()
         #if os(macOS)
         let platform = "mac"
         #else
         let platform = "ios"
         #endif
         let theme = scheme == .dark ? "dark" : "light"
-        return source
-            .replacingOccurrences(of: "data-platform=\"all\"", with: "data-platform=\"\(platform)\"")
-            .replacingOccurrences(of: "data-theme=\"auto\"", with: "data-theme=\"\(theme)\"")
-    }
-
-    var body: some View {
         Group {
-            if let html {
-                // Existing nonpersistent, script-disabled WebKit preview.
-                // Let WebKit own scrolling; do not nest in ModalScrollPage.
+            if let resources = Bundle.main.resourceURL,
+               let html = UsageGuideDocument.load(resources: resources, language: code, platform: platform, theme: theme) {
+                // Explicit preference and resource identity, not sheet locale.
+                // Recreate WebKit when the selected language changes.
                 ReaderHTMLPreview(html: html)
+                    .id(code)
             } else {
-                ContentUnavailableView("reader.preview.error", systemImage: "book.closed")
+                ContentUnavailableView {
+                    Label { Text(verbatim: language.localized("reader.preview.error")) } icon: { Image(systemName: "book.closed") }
+                }
             }
         }
         .accessibilityIdentifier("clip-usage-guide-page")
