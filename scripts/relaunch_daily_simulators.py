@@ -7,6 +7,7 @@ from pathlib import Path
 import plistlib
 import subprocess
 import sys
+import argparse
 from simulator_frontend import show_device
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -41,7 +42,15 @@ def container(udid, kind):
     return Path(sim("get_app_container", udid, BUNDLE, kind).stdout.strip())
 
 def running(udid):
-    return any(BUNDLE in line and line.split()[0].isdigit() for line in sim("spawn", udid, "launchctl", "list").stdout.splitlines())
+    # Query only the designated simulator. One bounded retry on a transient
+    # CoreSimulator service timeout; never treat an unknown state as stopped.
+    for attempt in range(2):
+        try:
+            output = sim("spawn", udid, "launchctl", "list", timeout=60).stdout
+            return any(BUNDLE in line and line.split() and line.split()[0].isdigit() for line in output.splitlines())
+        except subprocess.TimeoutExpired:
+            if attempt: raise
+            print("Transient launchctl timeout; rechecking existing simulator", flush=True)
 
 def library_fingerprints(data):
     support = data / "Library/Application Support"
@@ -98,6 +107,9 @@ def refresh(label, udid, device):
     print("PASS:", label, "latest executable, preserved library contents, launch verified", flush=True)
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--device", choices=["iPhone","iPad"])
+    args = parser.parse_args()
     meta = check_daily(app)
     assert {1, 2}.issubset(set(meta.get("UIDeviceFamily", [])))
     subprocess.run(["/usr/bin/python3", str(ROOT/"scripts/cloudkit/verify_simulator_smoke.py"), str(app), BUNDLE, "development"], check=True, timeout=60)
@@ -107,6 +119,7 @@ def main():
     devices = {d["udid"]:d for ds in inventory.values() for d in ds if d.get("isAvailable")}
     failures = []
     for label, udid in DEVICES:
+        if args.device and label != args.device: continue
         try:
             assert udid in devices, "Designated review simulator unavailable"
             refresh(label, udid, devices[udid])

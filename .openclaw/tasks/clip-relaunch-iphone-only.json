@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Resume only failed iPhone simulator activation from existing validated build",
+  "steps": [
+    {
+      "name": "activate_iphone_only",
+      "runtime": "bash",
+      "script": "scripts/relaunch_daily_iphone.sh",
+      "timeoutSeconds": 600
+    }
+  ],
+  "artifacts": []
+}
