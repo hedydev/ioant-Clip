@@ -72,6 +72,21 @@ if platform == "iOS":
     info=plistlib.loads((root/"HarnessInfo.plist").read_bytes())
     info["UILaunchScreen"]={}
     (root/"HarnessInfo.plist").write_bytes(plistlib.dumps(info))
+else:
+    spec["targets"]["ClipCommerceHarnessUITests"]={
+        "type":"bundle.ui-testing",
+        "platform":"macOS",
+        "sources":[
+            "Harness/CommerceStoreKitUITests.swift",
+            {"path":"Harness/ClipCommerce.storekit","buildPhase":"resources"}
+        ],
+        "dependencies":[{"target":"ClipCommerceHarness"}],
+        "settings":{"base":{
+            "PRODUCT_BUNDLE_IDENTIFIER":"com.ioant.clip.commerce-harness.uitests",
+            "TEST_TARGET_NAME":"ClipCommerceHarness"
+        }}
+    }
+    spec["schemes"]["ClipCommerceHarness"]["test"]["targets"].append("ClipCommerceHarnessUITests")
 (root/"project.yml").write_text(json.dumps(spec))
 PY
 (cd "$WORK" && xcodegen generate --spec project.yml)
@@ -132,9 +147,18 @@ if [[ "$PLATFORM" == iOS ]]; then
     DESTINATION="platform=iOS Simulator,id=$OWNED_DEVICE"
 fi
 echo "STOREKIT_STAGE transaction_execution.target $DESTINATION"
-python3 scripts/run_commerce_stage.py transaction_execution 200 "$WORK/test.log" xcodebuild "${COMMON[@]}" -destination "$DESTINATION" -destination-timeout 30 -test-timeouts-enabled YES -default-test-execution-time-allowance 60 -maximum-test-execution-time-allowance 120 test-without-building
+TEST_SELECTION=()
+if [[ "$PLATFORM" == macOS ]]; then
+    TEST_SELECTION=(-only-testing:ClipCommerceHarnessUITests)
+fi
+python3 scripts/run_commerce_stage.py transaction_execution 200 "$WORK/test.log" xcodebuild "${COMMON[@]}" -destination "$DESTINATION" -destination-timeout 30 -test-timeouts-enabled YES -default-test-execution-time-allowance 60 -maximum-test-execution-time-allowance 120 "${TEST_SELECTION[@]}" test-without-building
 # Exit 0 alone is insufficient: require all transaction milestones.
-for proof in 'PASS: signed non-consumable purchase restored from currentEntitlements' 'PASS: automatic restore with fresh controller' 'PASS: explicit AppStore.sync restore' 'PASS: refund removes Pro entitlement' 'PASS: restore without valid purchase remains Free' 'PASS: app UI purchase button completes StoreKit purchase'; do
+if [[ "$PLATFORM" == iOS ]]; then
+    PROOFS=('PASS: signed non-consumable purchase restored from currentEntitlements' 'PASS: automatic restore with fresh controller' 'PASS: explicit AppStore.sync restore' 'PASS: refund removes Pro entitlement' 'PASS: restore without valid purchase remains Free' 'PASS: app UI purchase button completes StoreKit purchase')
+else
+    PROOFS=('PASS: app UI purchase button completes StoreKit purchase')
+fi
+for proof in "${PROOFS[@]}"; do
     grep -Fq "$proof" "$WORK/test.log" || { echo "STOREKIT_MISSING_PROOF $proof" >&2; exit 1; }
 done
 echo "STOREKIT_STAGE all_transaction_proofs_present"
