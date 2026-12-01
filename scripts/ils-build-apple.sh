@@ -149,7 +149,7 @@ macos-test)
   /bin/ln -s /Applications "$STAGE/Applications"
   verify macos-test "$STAGE/ioant-Clip-macOS.app" "$TEAM" "$VERSION" "$BUILD" "$IDENTITY"
   CURRENT_STAGE=package
-  event '{"stage":"package","state":"started","message":"Bundling Chrome/Edge extension ZIP and optional native host bridge beside Safari-enabled Clip.app"}'
+  event '{"stage":"package","state":"started","message":"Bundling directly loadable Chrome/Edge extension and double-click bridge installer"}'
   # Keep Safari as a signed .appex inside Clip.app; Chrome/Edge remains a
   # separate unpacked MV3 ZIP and OPTIONAL user-run native host installer.
   # Nothing registers browser hosts or modifies installed browser profiles.
@@ -158,7 +158,9 @@ macos-test)
   [[ -s "$CHROMIUM_ZIP" ]] || fail 'Chromium extension ZIP is missing'
   CHROMIUM_COMPANION="$OUT/ioant-Clip-$VERSION-$BUILD-Chromium-Extension.zip"
   [[ ! -e "$CHROMIUM_COMPANION" ]] || fail 'Chromium companion output already exists'
-  /bin/cp "$CHROMIUM_ZIP" "$CHROMIUM_COMPANION"
+  /bin/mv "$CHROMIUM_ZIP" "$CHROMIUM_COMPANION"
+  [[ -f "$STAGE/Chrome/ioant-Clip-Chromium-Extension/manifest.json" ]] || fail "Unpacked extension missing"
+  [[ -x "$STAGE/Chrome/Install Browser Bridge.command" ]] || fail "Bridge launcher missing or not executable"
   event '{"stage":"package","state":"started","message":"Creating Clip DMG with Safari and Chrome extension companion; no Finder or mounting"}'
   DRAFT="$OUT/.ioant-Clip-building.dmg"
   [[ ! -e "$DRAFT" ]] || fail 'DMG draft already exists'

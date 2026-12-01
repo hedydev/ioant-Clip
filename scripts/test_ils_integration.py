@@ -172,6 +172,16 @@ class ClipILSIntegration(unittest.TestCase):
                 self.assertIn("_locales/zh_CN/messages.json",files)
                 self.assertFalse(any(name.startswith("/") or ".." in Path(name).parts for name in files))
                 self.assertFalse(any(name.endswith(".pem") or name.endswith(".crx") for name in files))
+            unpacked=root / "Chrome/ioant-Clip-Chromium-Extension"
+            with zipfile.ZipFile(zip_path) as archive:
+                self.assertEqual({str(f.relative_to(unpacked)) for f in unpacked.rglob("*") if f.is_file()},set(archive.namelist()))
+                for name in archive.namelist():
+                    self.assertEqual((unpacked/name).read_bytes(),archive.read(name))
+            command=root / "Chrome/Install Browser Bridge.command"
+            self.assertEqual(command.stat().st_mode & 0o777,0o755)
+            subprocess.run(["bash","-n",str(command)],check=True)
+            self.assertIn('/usr/bin/python3 "Bridge/scripts/install_native_host.py"',command.read_text())
+            self.assertIn("--browser both",command.read_text())
             bridge=root / "Chrome/Bridge"
             self.assertTrue((bridge/"scripts/install_native_host.py").is_file())
             self.assertTrue((bridge/"NativeMessaging/host.py").is_file())

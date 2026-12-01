@@ -34,7 +34,8 @@ The **single ILS downloadable DMG** contains:
 ioant-Clip-macOS.app/             (signed main app; Safari extension embedded)
 Applications -> /Applications
 Chrome/
-    ioant-Clip-Chromium-Extension.zip
+    ioant-Clip-Chromium-Extension/  (load unpacked; manifest.json at root)
+    Install Browser Bridge.command  (double-click after installing App)
     README.txt
     Bridge/
         scripts/install_native_host.py
@@ -93,3 +94,7 @@ Production runtime configuration rejects missing/mixed environment metadata and 
 Validation: `bash scripts/validate-production-configuration.sh` tests isolated generated specifications, two compiled Swift runtime variants with fixture bundles (stub transport; no cloud traffic), and existing ILS packaging regressions. Task: `.openclaw/tasks/clip-production-configuration.json`. A passing result does not prove signed Production entitlement/profile validity or actual sandbox behavior.
 
 Next stages: implement a generic ILS package-only store-candidate lane (separate from upload and public release; no public download of unapproved archives), validate signed distribution profiles and Production metadata, finish sandbox/capture inbox/Chrome bridge compatibility, then audit/deploy CloudKit schema only with explicit approval and run device acceptance. TestFlight/App Store uploads remain disabled. Direct Developer ID release is optional. Keep internal profiles operational.
+
+## 2026-12-01 — Simplified macOS Internal Test installer
+
+The DMG now contains `Chrome/ioant-Clip-Chromium-Extension/` (already unpacked), `Chrome/Install Browser Bridge.command` and the portable Bridge scripts. Copy the entire Chrome folder to a permanent directory before loading. Double-click the command after installing the Mac app; it uses the same existing current-user bridge installer and `/usr/bin/python3`. No root access, automatic browser installation or user-data mutation during packaging. The reproducible ZIP remains a job-output companion, not a duplicate inside the DMG. Safari is still embedded in the signed app. Test the browser connection after manual installation; the load-unpacked extension is not a store-distributed CRX.

@@ -12,6 +12,8 @@ from pathlib import Path
 import plistlib
 import subprocess
 import time
+import hashlib
+import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
 ILS = Path.home() / "Documents/workspace/ioant-localservice"
@@ -60,6 +62,9 @@ while time.monotonic() < deadline:
         if state.get("status") in ("succeeded", "failed", "canceled", "cancelled"):
             if state["status"] != "succeeded":
                 print("ILS_JOB_ERROR=" + str(state.get("error", ""))[:1000], flush=True)
+                log = ILS/".localservice/builds"/jobid/"build.log"
+                if log.is_file():
+                    print("ILS_BUILD_LOG_TAIL="+log.read_text(errors="replace")[-6000:], flush=True)
                 raise SystemExit(1)
             result = state.get("result") or {}
             assert result.get("architecture") == "arm64", "Unexpected result architecture"
@@ -70,6 +75,10 @@ while time.monotonic() < deadline:
             if not artifact.is_absolute():
                 artifact = ILS/".localservice/builds"/jobid/"output"/artifact
             assert artifact.is_file() and artifact.suffix == ".dmg"
+            digest = hashlib.sha256(artifact.read_bytes()).hexdigest()
+            assert digest == result.get("sha256"), "DMG hash differs from ILS result"
+            subprocess.run(["/usr/bin/hdiutil", "verify", str(artifact)], check=True, timeout=120)
+            subprocess.run(["/usr/bin/codesign", "--verify", "--verbose=2", str(artifact)], check=True, timeout=30)
             print("ILS_MACOS_ARM64_ACCEPTANCE_PASS artifact=" + artifact.name +
                   " sha256=" + str(result.get("sha256")), flush=True)
             raise SystemExit(0)

@@ -26,30 +26,40 @@ SOURCE_FILES = (
     ROOT / "NativeMessaging/host.py",
     EXT / "manifest.json",
 )
-HELP = """ioant-Clip Chromium extension (Chrome / Edge)
+HELP = """ioant-Clip Chrome / Edge (Internal Test)
+1. Install ioant-Clip-macOS.app into Applications and open it.
+2. Copy this entire Chrome folder to a permanent location on your Mac.
+   Do not load the extension directly from the mounted DMG.
+3. Double-click Install Browser Bridge.command in the copied Chrome folder.
+   Python 3 at /usr/bin/python3 is required by the native messaging host.
+   If macOS blocks the script, review it first, then use Finder Open if allowed.
+4. Open chrome://extensions or edge://extensions, enable Developer mode,
+   choose Load unpacked, select the ioant-Clip-Chromium-Extension folder.
+   Select the folder that contains manifest.json, NOT Bridge/BrowserExtension.
+5. Open the Clip extension popup and verify connection.
 
-1. First install the bundled ioant-Clip-macOS.app into /Applications.
-   Safari users: enable the bundled Clip Safari Web Extension in Safari Settings.
-2. Extract ioant-Clip-Chromium-Extension.zip to a permanent directory.
-   Chrome: chrome://extensions; Edge: edge://extensions.
-   Enable Developer mode, choose Load unpacked, and select the extracted
-   folder containing manifest.json. This ZIP is NOT a signed .crx or
-   Chrome Web Store auto-updating extension.
-3. To enable one-click capture into the Clip desktop app, run the optional
-   local Native Messaging host installer in a Terminal:
-   python3 "Chrome/Bridge/scripts/install_native_host.py" \\
-      --app "/Applications/ioant-Clip-macOS.app" --browser both
-   This installer writes *current-user* native messaging entries only.
-   It is NEVER run by ILS, nor by the DMG or Chrome ZIP itself.
-4. Open the extension popup to verify the connection. If disconnected,
-   confirm that Clip.app still exists at the installer-provided path.
-   The extension requires the native bridge for direct capture into Clip.
-
-The Chromium extension ID derives from the unchanged public manifest "key".
-Do not remove/regenerate that key: it preserves the local bridge allowlist.
-No Apple Developer signing, Chrome Web Store publishing, or automatic browser
-installation is performed here.
+To update, replace the previous copied extension with this version at the
+same permanent path and click Reload in your browser's extensions page.
+Re-run the bridge installer if the app or bridge changed.
+Safari: enable the embedded extension in Safari Settings > Extensions.
+The installer only registers current-user Clip host entries; no sudo.
+No automatic installation, Chrome Web Store submission or Apple upload.
 """
+INSTALL_COMMAND = '''#!/bin/bash
+set -eu
+cd "$(dirname "$0")"
+if ! /usr/bin/python3 --version >/dev/null 2>&1; then
+  echo "Python 3 at /usr/bin/python3 is required by the Clip native host."
+  exit 1
+fi
+if [[ ! -d "/Applications/ioant-Clip-macOS.app" ]]; then
+  echo "Install ioant-Clip-macOS.app into Applications first."
+  exit 1
+fi
+/usr/bin/python3 "Bridge/scripts/install_native_host.py" --app "/Applications/ioant-Clip-macOS.app" --browser both
+echo "Clip bridge installed. Open chrome://extensions or edge://extensions."
+echo "Load unpacked: select the ioant-Clip-Chromium-Extension folder in your permanent copy of Chrome."
+'''
 
 
 def fail(message: str) -> None:
@@ -116,7 +126,17 @@ def build(destination: Path) -> tuple[Path, str]:
     chrome = destination / "Chrome"
     if chrome.exists() or chrome.is_symlink():
         fail("Refusing to overwrite an existing Chrome packaging directory")
-    chrome.mkdir(mode=0o700)
+    chrome.mkdir(mode=0o755)
+    unpacked = chrome / "ioant-Clip-Chromium-Extension"
+    unpacked.mkdir()
+    for source in files:
+        target = unpacked / source.relative_to(EXT)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, target)
+        target.chmod(0o644)
+    command = chrome / "Install Browser Bridge.command"
+    command.write_text(INSTALL_COMMAND, encoding="utf-8")
+    command.chmod(0o755)
     archive = chrome / "ioant-Clip-Chromium-Extension.zip"
     # ZipInfo with fixed mtime and Unix permissions allows reproducible hashes.
     with zipfile.ZipFile(archive, "x", compression=zipfile.ZIP_DEFLATED,
@@ -127,7 +147,7 @@ def build(destination: Path) -> tuple[Path, str]:
             entry.create_system = 3
             entry.external_attr = 0o100644 << 16
             entry.compress_type = zipfile.ZIP_DEFLATED
-            zipped.writestr(entry, file.read_bytes(), compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
+            zipped.writestr(entry, (unpacked / relative).read_bytes(), compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
     with zipfile.ZipFile(archive) as zipped:
         if zipped.testzip() is not None:
             fail("Corrupt Chromium extension ZIP")
