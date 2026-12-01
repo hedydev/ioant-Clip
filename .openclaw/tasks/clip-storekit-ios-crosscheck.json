@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Cross-check in-app StoreKit purchase and restoration in a dedicated iOS simulator",
+  "steps": [
+    {
+      "name": "storekit_ios_isolated",
+      "runtime": "bash",
+      "script": "scripts/test_storekit_ios_harness.sh",
+      "timeoutSeconds": 900
+    }
+  ],
+  "artifacts": []
+}

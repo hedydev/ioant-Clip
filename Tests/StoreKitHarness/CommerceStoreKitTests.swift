@@ -26,22 +26,39 @@ final class CommerceStoreKitTests: XCTestCase {
         await controller.loadProduct()
         XCTAssertEqual(controller.product?.id, ClipPurchaseController.proposedProductID)
         guard controller.product?.type == .nonConsumable else { XCTFail("Local StoreKit product missing"); return }
-        // Only the isolated Xcode test service can create this transaction.
+        // The local product name and price prove fixture metadata is loaded.
+        // No real app identifier or App Store credentials are used.
+        guard controller.product?.displayName == "Clip Pro (Test)" ||
+              controller.product?.displayName == "Clip Pro（测试）" else {
+            XCTFail("Unexpected product metadata; refusing to purchase")
+            return
+        }
         print("STOREKIT_STAGE product.loaded")
+        #if os(iOS)
+        print("STOREKIT_STAGE inAppPurchase.begin")
+        await controller.purchase()
+        print("STOREKIT_STAGE inAppPurchase.returned access=\(controller.access) notice=\(controller.notice ?? "none")")
+        #else
         print("STOREKIT_STAGE testPurchase.begin")
-        do {
-            let transaction = try await session.buyProduct(identifier: ClipPurchaseController.proposedProductID, options: [])
-            guard transaction.environment == .xcode else {
-                XCTFail("Unexpected transaction environment; stopping")
-                return
-            }
-        } catch {
-            let failure = error as NSError
-            print("STOREKIT_STAGE testPurchase.failed domain=\(failure.domain) code=\(failure.code) error=\(error)")
-            throw error
+        let transaction = try await session.buyProduct(identifier: ClipPurchaseController.proposedProductID, options: [])
+        guard transaction.environment == .xcode else {
+            XCTFail("Unexpected transaction environment; stopping")
+            return
         }
         print("STOREKIT_STAGE testPurchase.returned")
+        #endif
         try await waitFor(.pro, controller)
+        var foundXcode = false
+        for await result in StoreKit.Transaction.currentEntitlements {
+            if case .verified(let transaction) = result,
+               transaction.productID == ClipPurchaseController.proposedProductID,
+               transaction.environment == .xcode, transaction.revocationDate == nil {
+                foundXcode = true
+            }
+        }
+        guard foundXcode else { XCTFail("No verified local Xcode transaction"); return }
+        XCTAssertNil(ClipPurchasePolicy.maximumLocalClips(for:controller.access))
+        XCTAssertTrue(ClipPurchasePolicy.permitsCloudActivation(for:controller.access))
         await controller.recoverUnfinishedTransactions()
         print("PASS: signed non-consumable purchase restored from currentEntitlements")
 
@@ -61,6 +78,8 @@ final class CommerceStoreKitTests: XCTestCase {
         print("STOREKIT_STAGE refund.begin")
         try session.refundTransaction(identifier: transaction.identifier)
         try await waitFor(.free, restored)
+        XCTAssertEqual(ClipPurchasePolicy.maximumLocalClips(for:restored.access),15)
+        XCTAssertFalse(ClipPurchasePolicy.permitsCloudActivation(for:restored.access))
         print("PASS: refund removes Pro entitlement")
         await restored.restore()
         XCTAssertEqual(restored.access, .free)

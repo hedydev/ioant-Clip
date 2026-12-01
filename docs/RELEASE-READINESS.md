@@ -80,3 +80,7 @@ Free and unverified configured purchases allow 15 local SQLite clip rows, regard
 ### StoreKit local test diagnosis
 
 The second local harness attempt read the product configuration without the previous missing Info.plist assertions, but failed with SKServiceErrorDomain / SKInternalErrorDomain code 2 in the Xcode testing environment. Next diagnostic uses the current async SKTestSession purchase API, explicit scheme reference, reset of the isolated test session and per-stage error evidence. This is not evidence of a production purchase or a verified fix. No portal, certificate, daily user store or cloud changes.
+
+### iOS isolated cross-check
+
+Mac diagnostic on Xcode 27.2 / macOS 27.0.1 proved local session and product loading succeeded, but simulated off-device purchase failed with StoreKitError.unknown (underlying SKServiceErrorDomain code 2). No restore or refund test was reached. A separate iOS harness now tests the production controller's in-app purchase method, validates fixture metadata and Xcode transaction environment, checks Free/Pro policy from signed evidence, then tests restore and refund. The script creates a dedicated simulator and cleans up only that simulator; daily devices are not targets. No release price, real payments or production activation. Actual outcomes require the run receipt.
