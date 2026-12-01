@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Read-only audit of Ollama loaded models and resident memory",
+  "steps": [
+    {
+      "name": "ollama_memory_audit",
+      "runtime": "bash",
+      "script": "scripts/ollama_memory_audit.sh",
+      "timeoutSeconds": 30
+    }
+  ],
+  "artifacts": []
+}
