@@ -13,6 +13,7 @@ final class CommerceStoreKitUITests: XCTestCase {
         defer { session.clearTransactions() }
 
         let app = XCUIApplication()
+        app.launchArguments = ["--ui-storekit-test"]
         app.launch()
 
         let purchaseButton = app.buttons["purchaseProButton"]
