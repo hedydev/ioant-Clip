@@ -78,7 +78,7 @@ public enum LocalMediaPlayback {
         generator.maximumSize = CGSize(width: 480, height: 480)
         let duration = (try? await asset.load(.duration))?.seconds ?? 0
         let second = duration.isFinite && duration > 0 ? min(2, duration * 0.1) : 0
-        let cover = await withTaskCancellationHandler {
+        let cover = await withTaskCancellationHandler { () -> CGImage? in
             if let result = try? await generator.image(at: CMTime(seconds: second, preferredTimescale: 600)) {
                 return result.image
             }
