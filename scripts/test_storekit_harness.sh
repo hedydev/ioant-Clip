@@ -52,6 +52,21 @@ if platform == "iOS":
         target["platform"]="iOS"
     app=spec["targets"]["ClipCommerceHarness"]["settings"]["base"]
     app["TARGETED_DEVICE_FAMILY"]="1,2"
+    spec["targets"]["ClipCommerceHarnessUITests"]={
+        "type":"bundle.ui-testing",
+        "platform":"iOS",
+        "sources":[
+            "Harness/CommerceStoreKitUITests.swift",
+            {"path":"Harness/ClipCommerce.storekit","buildPhase":"resources"}
+        ],
+        "dependencies":[{"target":"ClipCommerceHarness"}],
+        "settings":{"base":{
+            "PRODUCT_BUNDLE_IDENTIFIER":"com.ioant.clip.commerce-harness.uitests",
+            "TEST_TARGET_NAME":"ClipCommerceHarness",
+            "TARGETED_DEVICE_FAMILY":"1,2"
+        }}
+    }
+    spec["schemes"]["ClipCommerceHarness"]["test"]["targets"].append("ClipCommerceHarnessUITests")
     test=spec["targets"]["ClipCommerceHarnessTests"]["settings"]["base"]
     test["TEST_HOST"]="$(BUILT_PRODUCTS_DIR)/ClipCommerceHarness.app/ClipCommerceHarness"
     info=plistlib.loads((root/"HarnessInfo.plist").read_bytes())
@@ -72,6 +87,12 @@ if node is None:
     node=ET.SubElement(launch,"StoreKitConfigurationFileReference")
 # Scheme paths are relative to the project container, not the bundle.
 node.set("identifier","../../Harness/ClipCommerce.storekit")
+test_action=tree.getroot().find("TestAction")
+assert test_action is not None
+test_node=test_action.find("StoreKitConfigurationFileReference")
+if test_node is None:
+    test_node=ET.SubElement(test_action,"StoreKitConfigurationFileReference")
+test_node.set("identifier","../../Harness/ClipCommerce.storekit")
 tree.write(scheme,encoding="utf-8",xml_declaration=True)
 print("STOREKIT_PREFLIGHT scheme points to isolated local configuration",flush=True)
 PYSCHEME
@@ -113,7 +134,7 @@ fi
 echo "STOREKIT_STAGE transaction_execution.target $DESTINATION"
 python3 scripts/run_commerce_stage.py transaction_execution 200 "$WORK/test.log" xcodebuild "${COMMON[@]}" -destination "$DESTINATION" -destination-timeout 30 -test-timeouts-enabled YES -default-test-execution-time-allowance 60 -maximum-test-execution-time-allowance 120 test-without-building
 # Exit 0 alone is insufficient: require all transaction milestones.
-for proof in 'PASS: signed non-consumable purchase restored from currentEntitlements' 'PASS: automatic restore with fresh controller' 'PASS: explicit AppStore.sync restore' 'PASS: refund removes Pro entitlement' 'PASS: restore without valid purchase remains Free'; do
+for proof in 'PASS: signed non-consumable purchase restored from currentEntitlements' 'PASS: automatic restore with fresh controller' 'PASS: explicit AppStore.sync restore' 'PASS: refund removes Pro entitlement' 'PASS: restore without valid purchase remains Free' 'PASS: app UI purchase button completes StoreKit purchase'; do
     grep -Fq "$proof" "$WORK/test.log" || { echo "STOREKIT_MISSING_PROOF $proof" >&2; exit 1; }
 done
 echo "STOREKIT_STAGE all_transaction_proofs_present"
