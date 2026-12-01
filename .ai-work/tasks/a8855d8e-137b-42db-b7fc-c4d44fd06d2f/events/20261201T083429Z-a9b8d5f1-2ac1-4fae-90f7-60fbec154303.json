@@ -1,0 +1,36 @@
+{
+  "schema_version": 2,
+  "event_id": "a9b8d5f1-2ac1-4fae-90f7-60fbec154303",
+  "task_id": "a8855d8e-137b-42db-b7fc-c4d44fd06d2f",
+  "event_type": "task_created",
+  "occurred_at": "2026-12-01T08:34:29Z",
+  "actor": {
+    "actor_type": "ai",
+    "ai_name": "ChatGPT",
+    "ai_session_id": "b2357e55-6411-4b7f-89d1-08f229b93e2c"
+  },
+  "ledger_branch": "main",
+  "development_branch": "main",
+  "observed_commit": "59eec71c96dc8e68234468a9516cdd46780d03b2",
+  "message": "Continue project-owned export-only Production candidate integration using existing ILS lanes.",
+  "changes": {
+    "status": {
+      "from": null,
+      "to": "awaiting_automated_validation"
+    },
+    "priority": {
+      "from": null,
+      "to": "P0"
+    },
+    "task_type": {
+      "from": null,
+      "to": "improvement"
+    },
+    "current_ai_session_id": {
+      "from": null,
+      "to": "b2357e55-6411-4b7f-89d1-08f229b93e2c"
+    }
+  },
+  "evidence": [],
+  "supersedes_event_id": null
+}

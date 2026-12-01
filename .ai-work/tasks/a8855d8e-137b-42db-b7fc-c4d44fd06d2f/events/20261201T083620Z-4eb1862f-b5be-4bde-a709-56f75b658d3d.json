@@ -1,0 +1,31 @@
+{
+  "schema_version": 2,
+  "event_id": "4eb1862f-b5be-4bde-a709-56f75b658d3d",
+  "task_id": "a8855d8e-137b-42db-b7fc-c4d44fd06d2f",
+  "event_type": "validation_recorded",
+  "occurred_at": "2026-12-01T08:36:20Z",
+  "actor": {
+    "actor_type": "ai",
+    "ai_name": "ChatGPT",
+    "ai_session_id": "b2357e55-6411-4b7f-89d1-08f229b93e2c"
+  },
+  "ledger_branch": "main",
+  "development_branch": "main",
+  "observed_commit": "31a5fe6e36dcd3133bcfb451b883b484ed4d3127",
+  "message": "Synthetic signed entitlement checks, existing Production/Development configuration and ILS packaging tests, and read-only signing inventory passed. Signed PKG/IPA export entrypoints, capture routing and profile registration remain incomplete.",
+  "changes": {
+    "next_action": {
+      "from": null,
+      "to": "Implement export-only candidate build scripts; confirm actual team/profile/signature, and keep profiles disabled until signed export and capture routing are accepted."
+    }
+  },
+  "evidence": [
+    {
+      "kind": "execution_receipt",
+      "operation_id": "clip_store_verify_accept_20261201_01",
+      "sha256": "6a42968a613bcbfe20f91977f52a4e28d551ba4e2badbdcf189dfd83f8b339a8",
+      "result": "passed"
+    }
+  ],
+  "supersedes_event_id": null
+}
