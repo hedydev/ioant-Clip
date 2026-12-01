@@ -32,10 +32,10 @@ import OSLog
     @Published private(set) var cloudIssue: String?
     private var cloudTransport: CloudKitV2TransactionTransport?
 
-    /// Only the explicitly signed development lane may construct a native
+    /// Only explicitly configured Development or Production lanes may construct a native
     /// V2 provider. Never call the legacy transport or enroll at launch.
     var cloudAvailable: Bool {
-        #if CLIP_CLOUDKIT_DEVELOPMENT
+        #if CLIP_CLOUDKIT_DEVELOPMENT || CLIP_CLOUDKIT_PRODUCTION
         CloudKitReviewConfiguration.current() != nil
         #else
         false
@@ -629,7 +629,9 @@ import OSLog
             pending.append((LibraryLocation.notesURL.deletingLastPathComponent().appending(path: "CaptureInbox"), .local))
         }
         #endif
-        #if CLIP_CAPTURE_EXTENSIONS
+        #if CLIP_CAPTURE_EXTENSIONS && !CLIP_CLOUDKIT_PRODUCTION
+        // Production candidate must not drain an unscoped Development inbox.
+        // Enable only after environment-scoped extension routing is validated.
         if !LibraryLocation.isCloudReview, inboxHealth.isDue(.shared) {
             if let inbox = SharedCaptureInbox.directory {
                 pending.append((inbox, .shared))
