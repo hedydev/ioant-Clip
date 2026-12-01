@@ -24,3 +24,10 @@ assert '.fill(model.safariColor)' in mobile
 assert '.accessibilityHidden(true)' in mobile and '.allowsHitTesting(false)' in mobile
 assert '#if os(macOS)\n        .buttonStyle(.plain)\n        #endif' in entry
 print("PASS: iOS native browser toolbar label, theme tint, in-bounds semantic status indicator")
+
+mac=entry.split('HStack(alignment: .top, spacing: LayoutMetrics.small)',1)[1].split('// Match the adjacent native toolbar symbols.',1)[0]
+assert 'Image(systemName: "safari")' in mac and 'puzzlepiece' not in entry
+assert 'ClipControlMetrics.actionSymbol' in mac
+assert '.foregroundStyle(theme.action)' in mac
+assert '.fill(model.safariColor)' in mac and 'model.chromeRecentlyConnected ? Color.green : Color.secondary' in mac
+print("PASS: macOS and iOS share browser symbol and theme tint, semantic status colors unchanged")

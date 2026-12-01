@@ -13,8 +13,10 @@ struct ExtensionStatusEntry: View {
         Button { showingDetails = true } label: {
             #if os(macOS)
             HStack(alignment: .top, spacing: LayoutMetrics.small) {
-                Image(systemName: "puzzlepiece")
-                    .foregroundStyle(.secondary)
+                Image(systemName: "safari")
+                    .font(.system(size: ClipControlMetrics.actionSymbol, weight: .medium))
+                    .symbolRenderingMode(.monochrome)
+                    .foregroundStyle(theme.action)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(verbatim: language.localized("settings.extensions"))
                         .font(.subheadline.weight(.medium))
