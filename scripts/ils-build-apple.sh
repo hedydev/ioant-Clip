@@ -78,8 +78,11 @@ event '{"stage":"preflight","state":"started","message":"Preparing Clip extensio
 # existing project generator for the real app + capture extensions instead.
 # GeneratedExtensions/ and the temporary root spec are git-ignored.
 python3 scripts/prepare_capture_extensions.py
-SPEC="$ROOT/.clip-extension-build.yml"
-[[ ! -e "$SPEC" ]] || fail 'Existing temporary extension spec; concurrent build or local developer work detected'
+# Each ILS run owns only its unique root-level spec. Preserve the old
+# fixed-name spec (including any developer-owned file) without reusing it.
+SPEC="$(/usr/bin/mktemp "$ROOT/.clip-extension-build.XXXXXXXX")"
+/bin/mv -- "$SPEC" "$SPEC.yml"
+SPEC="$SPEC.yml"
 /bin/cp "$ROOT/GeneratedExtensions/project.yml" "$SPEC"
 xcodegen generate --spec "$SPEC"
 [[ -d ioant-Clip.xcodeproj ]] || fail 'XcodeGen did not create extension-enabled Xcode project'

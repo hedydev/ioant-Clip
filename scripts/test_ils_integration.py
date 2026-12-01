@@ -52,6 +52,32 @@ class ClipILSIntegration(unittest.TestCase):
         self.assertIn("Scripts_DO_NOT_EXIST", script) if False else None
         self.assertNotIn("xcodegen generate\n", script)
 
+    def test_ils_temporary_spec_preserves_legacy_and_cleans_owned_file(self):
+        source = COMMON.read_text()
+        cleanup = source.split("on_exit() {", 1)[1].split("\ntrap on_exit EXIT", 1)[0]
+        prepare = source.split("# Each ILS run owns", 1)[1].split('xcodegen generate --spec "$SPEC"', 1)[0]
+        prepare = "# Each ILS run owns" + prepare
+        for rc in (0, 7):
+            with self.subTest(exit_code=rc), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                legacy = root / ".clip-extension-build.yml"
+                legacy.write_text("developer-owned")
+                generated = root / "GeneratedExtensions"
+                generated.mkdir()
+                (generated / "project.yml").write_text("generated-spec")
+                script = (
+                    'set -Eeuo pipefail\nROOT="$1"\nSTAGE=""\nDRAFT=""\nSPEC=""\nCURRENT_STAGE=preflight\n'
+                    + "on_exit() {" + cleanup + "\ntrap on_exit EXIT\n"
+                    + prepare
+                    + '\n[[ "$SPEC" != "$ROOT/.clip-extension-build.yml" ]]\n'
+                    + '[[ "$(cat "$SPEC")" == generated-spec ]]\n'
+                    + f"exit {rc}\n"
+                )
+                result = subprocess.run(["bash", "-c", script, "test", tmp], capture_output=True, text=True)
+                self.assertEqual(result.returncode, rc, result.stderr)
+                self.assertEqual(legacy.read_text(), "developer-owned")
+                self.assertEqual(list(root.glob(".clip-extension-build.*")), [legacy])
+
     def test_packaging_only_and_no_testflight(self):
         script = COMMON.read_text()
         self.assertNotIn("simctl install", script)
