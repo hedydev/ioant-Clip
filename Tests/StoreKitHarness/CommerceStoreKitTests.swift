@@ -34,6 +34,16 @@ final class CommerceStoreKitTests: XCTestCase {
             return
         }
         print("STOREKIT_STAGE product.loaded")
+        // Mirror ClipApp startup: subscribe before starting a purchase so
+        // StoreKit can deliver the signed transaction update to the controller.
+        let transactionUpdates = Task { await controller.observeTransactions() }
+        defer { transactionUpdates.cancel() }
+        for _ in 0..<50 {
+            if controller.isObservingTransactions { break }
+            await Task.yield()
+        }
+        XCTAssertTrue(controller.isObservingTransactions, "Transaction updates listener did not start")
+        print("STOREKIT_STAGE transaction_updates.listening")
         #if os(iOS)
         print("STOREKIT_STAGE inAppPurchase.begin")
         await controller.purchase()

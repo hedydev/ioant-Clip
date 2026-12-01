@@ -24,6 +24,7 @@ import CryptoKit
         access = productID == nil ? .notConfigured : .unverified
     }
     var configured: Bool { productID != nil }
+    var isObservingTransactions: Bool { observing }
 
     func observeTransactions() async {
         guard let productID, !observing else { return }
