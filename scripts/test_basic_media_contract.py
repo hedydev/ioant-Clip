@@ -27,3 +27,10 @@ assert "StoredMediaCard(reference: reference" in original
 assert "next.play()" in stored and "player?.pause()" in stored
 assert "LocalMediaPlayback.presentation" in stored
 print("PASS: original and media views share native local audio/video playback")
+
+video = player.split("struct NativeMediaPlayer: View",1)[1].split("private struct AudioMediaControls",1)[0]
+assert "#if os(macOS)\n            MacNativeVideoView(player: player)\n            #else\n            VideoPlayer(player: player)" in video
+assert "struct MacNativeVideoView: NSViewRepresentable" in video
+assert "let view = AVPlayerView()" in video and "view.controlsStyle = .inline" in video
+assert "view.player = nil" in video
+print("PASS: macOS uses native AppKit AVPlayerView instead of crashing SwiftUI AVKit wrapper")

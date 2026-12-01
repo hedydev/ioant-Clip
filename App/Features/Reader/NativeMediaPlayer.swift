@@ -1,6 +1,9 @@
 import AVKit
 import Combine
 import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
 
 /// One native player surface for local, embedded and explicitly opened
 /// direct media. Video retains AVKit's standard controls; audio exposes
@@ -15,10 +18,40 @@ struct NativeMediaPlayer: View {
         if kind == .audio {
             AudioMediaControls(player: player, title: title, artwork: artwork)
         } else {
+            #if os(macOS)
+            MacNativeVideoView(player: player)
+            #else
             VideoPlayer(player: player)
+            #endif
         }
     }
 }
+
+#if os(macOS)
+/// Avoid _AVKit_SwiftUI.VideoPlayer metadata initialization on macOS:
+/// the observed 2026-12-01 crash aborts before a player status callback.
+/// Host the AppKit AVPlayerView directly; retain standard AVKit controls.
+struct MacNativeVideoView: NSViewRepresentable {
+    let player: AVPlayer
+
+    func makeNSView(context: Context) -> AVPlayerView {
+        let view = AVPlayerView()
+        view.controlsStyle = .inline
+        view.videoGravity = .resizeAspect
+        view.showsFullScreenToggleButton = true
+        view.player = player
+        return view
+    }
+
+    func updateNSView(_ view: AVPlayerView, context: Context) {
+        if view.player !== player { view.player = player }
+    }
+
+    static func dismantleNSView(_ view: AVPlayerView, coordinator: ()) {
+        view.player = nil
+    }
+}
+#endif
 
 private struct AudioMediaControls: View {
     let player: AVPlayer
