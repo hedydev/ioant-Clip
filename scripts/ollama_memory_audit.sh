@@ -27,6 +27,52 @@ PY
 done
 echo "--- Ollama-related processes (RSS is resident MB) ---"
 ps -axo pid=,ppid=,rss=,%mem=,etime=,command= | awk 'BEGIN{IGNORECASE=1} /ollama|ollama runner/ {printf "pid=%s ppid=%s rss_mb=%.1f mem_pct=%s elapsed=%s cmd=",$1,$2,$3/1024,$4,$5; for(i=6;i<=NF;i++) printf "%s%s",(i==6?"":" "),$i; print ""}' | head -n 30
+echo "--- Ollama server process ownership ---"
+OLLAMA_PIDS="$(pgrep -f '^/opt/homebrew/bin/ollama serve
+UID_NOW="$(id -u)"
+launchctl list 2>/dev/null | grep -i ollama || true
+launchctl print "gui/$UID_NOW/com.ioant.openclaw.ollama" 2>/dev/null | grep -E 'state =|path =|program =|arguments =|pid =|last exit code|KeepAlive|RunAtLoad|throttle|runs =|last exit' | head -n 50 || true
+echo "--- LaunchAgent plist metadata ---"
+python3 - "$HOME/Library/LaunchAgents" <<'PY'
+import pathlib,plistlib,sys
+root=pathlib.Path(sys.argv[1])
+for path in root.glob("*ollama*.plist"):
+    try:
+        data=plistlib.loads(path.read_bytes())
+        print("PLIST",path.name,"Label=",data.get("Label"),"Program=",data.get("Program"),"ProgramArguments=",data.get("ProgramArguments"),"KeepAlive=",data.get("KeepAlive"),"RunAtLoad=",data.get("RunAtLoad"),"ThrottleInterval=",data.get("ThrottleInterval"))
+        env=data.get("EnvironmentVariables",{})
+        if env: print("EnvironmentVariableNames=",sorted(env.keys()))
+    except Exception as error:
+        print("PLIST_ERROR",path.name,type(error).__name__)
+PY
+echo "--- service wrapper (sensitive assignments redacted) ---"
+python3 - "$HOME/Library/Application Support/ioant-openclaw-ops/ollama/ollama-service.sh" <<'PY'
+import pathlib,re,sys
+p=pathlib.Path(sys.argv[1])
+if not p.exists():
+    print("service wrapper not found")
+else:
+    for line in p.read_text(errors="replace").splitlines()[:180]:
+        if re.search(r"(TOKEN|API.?KEY|PASSWORD|SECRET|CREDENTIAL)",line,re.I):
+            print("[REDACTED sensitive line]")
+        else:
+            print(line)
+PY
+echo "=== End read-only audit ==="
+ 2>/dev/null || true)"
+if [ -n "$OLLAMA_PIDS" ]; then
+  while IFS= read -r PID; do
+    [ -n "$PID" ] || continue
+    ps -p "$PID" -o pid=,ppid=,lstart=,etime=,rss=,command= 2>/dev/null || true
+    launchctl procinfo "$PID" 2>&1 | head -n 45 || true
+  done <<EOF_PIDS
+$OLLAMA_PIDS
+EOF_PIDS
+else
+  echo "No exact Homebrew Ollama serve process found"
+fi
+echo "--- Homebrew Ollama service status ---"
+if command -v brew >/dev/null 2>&1; then brew services list 2>/dev/null | grep -i ollama || true; fi
 echo "--- launchd job ---"
 UID_NOW="$(id -u)"
 launchctl list 2>/dev/null | grep -i ollama || true
