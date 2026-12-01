@@ -718,9 +718,11 @@ import OSLog
                     return try db.insert(note, mediaFiles: [0: fileURL])
                 }
             }
+        } catch ClipAssetStore.Failure.tooLarge {
+            self.error = LibraryIssue("error.local.mediaLarge")
+            return nil
         } catch {
-            if case ClipAssetStore.Failure.tooLarge = error { self.error = LibraryIssue("error.local.mediaLarge") }
-            else { self.error = LibraryIssue(error) }
+            self.error = LibraryIssue(error)
             return nil
         }
     }

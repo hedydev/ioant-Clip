@@ -116,7 +116,7 @@ private struct ClipReaderContent: View {
     let note: Note
     let mode: Mode
     let sheetParentSize: CGSize
-    @StateObject private var thumbnails = MediaThumbnailStore()
+    @StateObject private var thumbnails = MediaThumbnailStore(assetRoot: LibraryLocation.v2Root.appendingPathComponent("assets", isDirectory: true))
     @State private var preparedParts: [NotePart]?
     @State private var cache: [Mode: Prepared] = [:]
     @State private var contentGeneration = UUID()
@@ -135,7 +135,7 @@ private struct ClipReaderContent: View {
     var body: some View {
         ZStack {
             if let documents = retainedOriginal {
-                ClipOriginalBlocks(note: note, documents: documents)
+                ClipOriginalBlocks(note: note, documents: documents, parentSize: sheetParentSize, thumbnails: thumbnails)
                     .id(contentGeneration)
                     .opacity(mode == .original ? 1 : 0)
                     .allowsHitTesting(mode == .original)
@@ -189,7 +189,7 @@ private struct ClipReaderContent: View {
             case .html(let html):
                 ReaderHTMLPreview(html: html)
             case .blocks(let documents, _):
-                ClipOriginalBlocks(note: note, documents: documents)
+                ClipOriginalBlocks(note: note, documents: documents, parentSize: sheetParentSize, thumbnails: thumbnails)
                     .id(contentGeneration)
             case .plain(let text):
                 ScrollView {

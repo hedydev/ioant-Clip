@@ -15,6 +15,8 @@ struct ClipOriginalBlocks: View {
     @EnvironmentObject private var store: LocalLibraryStore
     let note: Note
     let documents: [String]
+    let parentSize: CGSize
+    let thumbnails: MediaThumbnailStore
     private struct Removal {
         let id: UUID
         let index: Int
@@ -33,8 +35,13 @@ struct ClipOriginalBlocks: View {
                 VStack(spacing: 0) {
                     if busy { ProgressView().controlSize(.small) }
                     insertion(at: 0)
-                    ReaderHTMLPreview(html: document)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    if let reference = note.parts.first?.mediaFile {
+                        StoredMediaCard(reference: reference, title: note.title, parentSize: parentSize, thumbnails: thumbnails)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    } else {
+                        ReaderHTMLPreview(html: document)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
                     insertion(at: 1)
                 }
             } else {
@@ -88,7 +95,11 @@ struct ClipOriginalBlocks: View {
                                 }.buttonStyle(.borderless).disabled(busy)
                             }.padding(LayoutMetrics.small)
                         }
-                        ClipOriginalBlock(html: documents[index])
+                        if let reference = note.parts[index].mediaFile {
+                            StoredMediaCard(reference: reference, title: note.parts[index].text, parentSize: parentSize, thumbnails: thumbnails)
+                        } else {
+                            ClipOriginalBlock(html: documents[index])
+                        }
                     }
                     insertion(at: index + 1)
                 }

@@ -60,7 +60,7 @@ public enum LocalFileImport {
                     kCGImageSourceThumbnailMaxPixelSize: max(width.intValue, height.intValue)
                   ] as CFDictionary) else { throw WebCapture.ImportError.unsupported }
             let output = NSMutableData()
-            guard let destination = CGImageDestinationCreateWithData(output, UTType.png.identifier as CFString, 1, nil) else { throw WebCapture.ImportError.unsupported }
+            guard let destination = CGImageDestinationCreateWithData(output as CFMutableData, UTType.png.identifier as CFString, 1, nil) else { throw WebCapture.ImportError.unsupported }
             CGImageDestinationAddImage(destination, image, nil)
             guard CGImageDestinationFinalize(destination), output.length <= maxContentBytes else { throw WebCapture.ImportError.tooLarge }
             return .content(NotePart(text: filename, image: output as Data, imageMIME: "image/png", captureMode: "local"), title: filename, truncated: false)

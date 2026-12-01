@@ -12,16 +12,25 @@ import AppKit
         init(_ image: CGImage?) { self.image = image }
     }
 
+    private final class PresentationEntry {
+        let value: LocalMediaPresentation
+        init(_ value: LocalMediaPresentation) { self.value = value }
+    }
     private let cache = NSCache<NSUUID, Entry>()
+    private let mediaCache = NSCache<NSUUID, PresentationEntry>()
+    private let assetRoot: URL?
     private let decoder = MediaThumbnailDecoder()
     private let vectorRenderer = MediaVectorThumbnailRenderer()
     private var pendingVector: Task<CGImage?, Never>?
     private var generation = UUID()
     var isScrolling = false
 
-    init() {
+    init(assetRoot: URL? = nil) {
+        self.assetRoot = assetRoot
         cache.countLimit = 96
         cache.totalCostLimit = 16 * 1024 * 1024
+        mediaCache.countLimit = 32
+        mediaCache.totalCostLimit = 16 * 1024 * 1024
     }
 
     /// A reader owns this store for the lifetime of its selected clip, not
@@ -30,8 +39,24 @@ import AppKit
     func invalidate() {
         generation = UUID()
         cache.removeAllObjects()
+        mediaCache.removeAllObjects()
         pendingVector?.cancel()
         isScrolling = false
+    }
+
+    func audiovisualPresentation(for id: UUID, media: NoteMedia) async -> LocalMediaPresentation? {
+        let requestedGeneration = generation
+        if let cached = mediaCache.object(forKey: id as NSUUID) { return cached.value }
+        guard !Task.isCancelled, media.kind == .video || media.kind == .audio else { return nil }
+        let result = await decoder.audiovisual(media, assetRoot: assetRoot)
+        guard !Task.isCancelled, generation == requestedGeneration, let result else { return nil }
+        // Cache successful inspection, including audio with no embedded art.
+        // Missing files are not cached so a later local restore can be retried.
+        if result.playable {
+            let cost = result.cover.map { $0.bytesPerRow * $0.height } ?? 1
+            mediaCache.setObject(PresentationEntry(result), forKey: id as NSUUID, cost: cost)
+        }
+        return result
     }
 
     func image(for id: UUID, media: NoteMedia) async -> CGImage? {
@@ -72,6 +97,21 @@ import AppKit
 }
 
 actor MediaThumbnailDecoder {
+    func audiovisual(_ media: NoteMedia, assetRoot: URL?) async -> LocalMediaPresentation? {
+        guard !Task.isCancelled else { return nil }
+        let file: LocalMediaPlaybackFile?
+        if let reference = media.fileReference, let assetRoot {
+            file = try? LocalMediaPlaybackFile(reference: reference, store: ClipAssetStore(root: assetRoot))
+        } else if let embedded = media.embedded, let data = MediaData(url: embedded),
+                  data.bytes.count <= 32 * 1024 * 1024 {
+            file = try? LocalMediaPlaybackFile(embedded: data)
+        } else { return nil }
+        guard let file, !Task.isCancelled else { return nil }
+        let result = await LocalMediaPlayback.presentation(url: file.url, audio: media.kind == .audio)
+        // The temporary copy must stay alive through native asset inspection.
+        return withExtendedLifetime(file) { result }
+    }
+
     func image(for source: String) -> CGImage? {
         guard !Task.isCancelled, let data = MediaData(url: source), data.mimeType.hasPrefix("image/"),
               let image = CGImageSourceCreateWithData(data.bytes as CFData, [kCGImageSourceShouldCache: false] as CFDictionary)

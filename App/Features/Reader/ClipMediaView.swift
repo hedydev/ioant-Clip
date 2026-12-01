@@ -58,16 +58,8 @@ struct ClipMediaView: View {
             preview = item
         } label: {
             VStack(alignment: .leading, spacing: 8) {
-                MediaThumbnailView(media: item.media, id: item.id, thumbnails: thumbnails)
+                MediaThumbnailView(media: item.media, id: item.id, thumbnails: thumbnails, showPlayBadge: true)
                     .frame(height: 100)
-                    .overlay(alignment: .bottomTrailing) {
-                        if (item.media.embedded != nil || item.media.fileReference != nil || item.media.directURL != nil) && (item.media.kind == .video || item.media.kind == .audio) {
-                            Image(systemName: "play.circle.fill")
-                                .font(.title2)
-                                .padding(4)
-                                .background(.regularMaterial, in: Circle())
-                        }
-                    }
                     .accessibilityHidden(true)
                 title(item.media).font(.subheadline).lineLimit(2)
             }
@@ -97,7 +89,9 @@ struct MediaThumbnailView: View {
     let media: NoteMedia
     let id: UUID
     let thumbnails: MediaThumbnailStore
+    var showPlayBadge = false
     @State private var image: CGImage?
+    @State private var playable = false
 
     var body: some View {
         Group {
@@ -107,15 +101,38 @@ struct MediaThumbnailView: View {
                     .scaledToFit()
             } else {
                 Image(systemName: placeholder)
+                    .font(.system(size: 34))
                     .foregroundStyle(.secondary)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .task(id: id) {
-            let loaded = await thumbnails.image(for: id, media: media)
-            if !Task.isCancelled { image = loaded }
+        .overlay(alignment: .bottomTrailing) {
+            if showPlayBadge && playable {
+                Image(systemName: "play.circle.fill")
+                    .font(.title2)
+                    .padding(4)
+                    .background(.regularMaterial, in: Circle())
+                    .accessibilityHidden(true)
+            }
         }
-        .onDisappear { image = nil }
+        .task(id: id) {
+            let audiovisual = media.kind == .video || media.kind == .audio
+            if audiovisual && (media.fileReference != nil || media.embedded != nil) {
+                let result = await thumbnails.audiovisualPresentation(for: id, media: media)
+                guard !Task.isCancelled else { return }
+                playable = result?.playable == true
+                if let cover = result?.cover { image = cover }
+                else { image = await thumbnails.image(for: id, media: media) }
+            } else {
+                let loaded = await thumbnails.image(for: id, media: media)
+                guard !Task.isCancelled else { return }
+                image = loaded
+                // An observed direct URL is only a playback candidate; do not
+                // fetch or inspect network media until the user opens it.
+                playable = audiovisual && media.directURL != nil
+            }
+        }
+        .onDisappear { image = nil; playable = false }
     }
 
     private var placeholder: String {

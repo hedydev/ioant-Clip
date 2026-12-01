@@ -20,7 +20,7 @@ struct ClipMediaDetail: View {
 
     var body: some View {
         if let reference = media.fileReference {
-            StoredMovieDetail(reference: reference)
+            StoredMediaDetail(reference: reference, title: media.title)
         } else {
             embeddedContent
         }
@@ -75,6 +75,7 @@ struct ClipMediaDetail: View {
             if audiovisual, let file, !file.isLink {
                 let player = AVPlayer(url: file.url)
                 self.player = player
+                player.play()
             }
             prepared = true
         }
@@ -107,13 +108,7 @@ struct ClipMediaDetail: View {
 
     @ViewBuilder private var content: some View {
         if let player, let item = player.currentItem, !playbackFailed {
-            Group {
-                if media.kind == .audio {
-                    AudioMediaPreview(player: player, title: media.title)
-                } else {
-                    VideoPlayer(player: player)
-                }
-            }
+            NativeMediaPlayer(player: player, kind: media.kind, title: media.title)
             .onReceive(item.publisher(for: \.status).receive(on: RunLoop.main)) {
                 if $0 == .failed { playbackFailed = true }
             }
@@ -152,40 +147,6 @@ struct ClipMediaDetail: View {
                 }
                 .frame(maxWidth: .infinity)
             }
-        }
-    }
-}
-
-private struct AudioMediaPreview: View {
-    let player: AVPlayer
-    let title: String
-    @State private var playing = false
-
-    var body: some View {
-        VStack(spacing: LayoutMetrics.medium) {
-            Image(systemName: "waveform")
-                .font(.largeTitle)
-                .accessibilityHidden(true)
-            Text(verbatim: title).lineLimit(2)
-            Button {
-                if playing {
-                    player.pause()
-                } else {
-                    if let duration = player.currentItem?.duration.seconds, duration.isFinite,
-                       player.currentTime().seconds >= duration {
-                        player.seek(to: .zero)
-                    }
-                    player.play()
-                }
-            } label: {
-                Label(LocalizedStringKey(playing ? "reader.media.pause" : "reader.media.play"),
-                      systemImage: playing ? "pause.fill" : "play.fill")
-            }
-            .buttonStyle(.borderedProminent)
-        }
-        .padding(LayoutMetrics.large)
-        .onReceive(player.publisher(for: \.timeControlStatus).receive(on: RunLoop.main)) {
-            playing = $0 != .paused
         }
     }
 }
