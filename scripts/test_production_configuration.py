@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""Check generated build environments without touching the real generated project."""
+import json
+import plistlib
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+class ProductionConfigurationTests(unittest.TestCase):
+    def test_generation_is_explicit_and_preserves_development_defaults(self):
+        with tempfile.TemporaryDirectory(prefix="clip-build-environment-") as directory:
+            root = Path(directory)
+            for name in ("BrowserExtension", "Extensions", "Sources/ClipCore", "Config"):
+                shutil.copytree(ROOT / name, root / name)
+            for name in ("scripts/prepare_capture_extensions.py", "App/Localization/Localizable.xcstrings"):
+                target = root / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(ROOT / name, target)
+            def generate(*args):
+                subprocess.run([sys.executable, str(root/"scripts/prepare_capture_extensions.py"), *args], check=True)
+                return json.loads((root/"GeneratedExtensions/project.yml").read_text())
+            default = generate()
+            self.assertEqual(default, generate("--environment", "Development"))
+            prod = generate("--environment", "Production")
+            for platform in ("macOS", "iOS"):
+                target = "ioant-Clip-" + platform
+                dev = default["targets"][target]["settings"]["base"]
+                release = prod["targets"][target]["settings"]["base"]
+                self.assertEqual(dev["PRODUCT_BUNDLE_IDENTIFIER"], release["PRODUCT_BUNDLE_IDENTIFIER"])
+                self.assertEqual(dev["CLIP_CLOUDKIT_DEVELOPMENT"], "YES")
+                self.assertIn("CLIP_CLOUDKIT_DEVELOPMENT", dev["SWIFT_ACTIVE_COMPILATION_CONDITIONS"])
+                self.assertEqual(release["CLIP_CLOUDKIT_DEVELOPMENT"], "NO")
+                self.assertIn("CLIP_CLOUDKIT_PRODUCTION", release["SWIFT_ACTIVE_COMPILATION_CONDITIONS"])
+                self.assertNotIn("CLIP_CLOUDKIT_DEVELOPMENT", release["SWIFT_ACTIVE_COMPILATION_CONDITIONS"])
+                self.assertEqual(release["CLIP_UPDATE_CHANNEL"], "mac-app-store" if platform=="macOS" else "ios-app-store")
+                for settings, environment in ((dev,"Development"),(release,"Production")):
+                    ent = plistlib.loads((root/settings["CODE_SIGN_ENTITLEMENTS"]).read_bytes())
+                    info = plistlib.loads((root/settings["INFOPLIST_FILE"]).read_bytes())
+                    self.assertEqual(ent["com.apple.developer.icloud-container-environment"], environment)
+                    self.assertEqual(info["ClipCloudKitEnvironment"], environment)
+                    self.assertEqual(ent["com.apple.developer.icloud-container-identifiers"], ["iCloud.com.ioant.clip"])
+                    self.assertEqual(ent["com.apple.security.application-groups"], ["group.com.ioant.clip"])
+                    self.assertEqual(bool(ent.get("com.apple.security.app-sandbox")), environment=="Production" and platform=="macOS")
+                self.assertEqual(default["targets"][target]["dependencies"], prod["targets"][target]["dependencies"])
+                for dep in prod["targets"][target]["dependencies"]:
+                    ext = prod["targets"][dep["target"]]["settings"]["base"]
+                    self.assertEqual(ext, default["targets"][dep["target"]]["settings"]["base"])
+                    ent = plistlib.loads((root/ext["CODE_SIGN_ENTITLEMENTS"]).read_bytes())
+                    self.assertNotIn("com.apple.developer.icloud-services", ent)
+            self.assertEqual(default, generate(), "Production generation must not persist into default builds")
+
+    def test_no_production_ils_profile_is_enabled(self):
+        profiles = json.loads((ROOT/".ils/project.json").read_text())["profiles"]
+        self.assertEqual({p["lane"] for p in profiles}, {"macos-test","ios-simulator","ios-adhoc"})
+        self.assertIn("CLIP_CAPTURE_EXTENSIONS && !CLIP_CLOUDKIT_PRODUCTION",
+                      (ROOT/"App/Features/Library/LocalLibraryStore.swift").read_text())
+
+if __name__ == "__main__":
+    unittest.main()
