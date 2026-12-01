@@ -7,6 +7,11 @@ enum ClipPreferencesScope {
             preconditionFailure("Cannot initialize isolated UI review preferences")
         }
         return review
+        #elseif CLIP_CLOUDKIT_PRODUCTION
+        guard let production = UserDefaults(suiteName: "com.ioant.clip.production") else {
+            preconditionFailure("Cannot initialize isolated Production preferences")
+        }
+        return production
         #else
         return .standard
         #endif
