@@ -102,7 +102,8 @@ actor MediaThumbnailDecoder {
         let file: LocalMediaPlaybackFile?
         if let reference = media.fileReference, let assetRoot {
             file = try? LocalMediaPlaybackFile(reference: reference, store: ClipAssetStore(root: assetRoot))
-        } else if let embedded = media.embedded, let data = MediaData(url: embedded),
+        } else if let embedded = media.embedded, embedded.utf8.count <= 45 * 1024 * 1024,
+                  let data = MediaData(url: embedded),
                   data.bytes.count <= 32 * 1024 * 1024 {
             file = try? LocalMediaPlaybackFile(embedded: data)
         } else { return nil }
