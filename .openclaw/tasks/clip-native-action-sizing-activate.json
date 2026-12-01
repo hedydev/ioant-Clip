@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "title": "Verify platform library action sizing and simplified settings; incremental local clients only",
+  "steps": [
+    {
+      "name": "library_ui_contract",
+      "runtime": "python",
+      "script": "scripts/test_library_ui_contract.py",
+      "timeoutSeconds": 30
+    },
+    {
+      "name": "build_mac",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/build_capture_extensions_mac.sh",
+      "timeoutSeconds": 900
+    },
+    {
+      "name": "activate_mac",
+      "runtime": "bash",
+      "script": "scripts/relaunch_v2_mac.sh",
+      "timeoutSeconds": 120
+    },
+    {
+      "name": "build_ios",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/build_capture_extensions_simulator.sh",
+      "timeoutSeconds": 900
+    },
+    {
+      "name": "activate_iphone_ipad",
+      "runtime": "python",
+      "script": "scripts/relaunch_daily_simulators.py",
+      "timeoutSeconds": 720
+    }
+  ],
+  "artifacts": []
+}

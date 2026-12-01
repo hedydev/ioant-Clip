@@ -23,7 +23,9 @@ struct LibraryFilters: View {
                     filterMenu {
                         HStack(spacing: LayoutMetrics.small) {
                             row(selection)
-                            Image(systemName: "chevron.up.chevron.down").font(.caption2)
+                                .font(.body)
+                            Image(systemName: "chevron.up.chevron.down").font(.subheadline.weight(.medium))
+                                .foregroundStyle(theme.action)
                         }
                     }
                     editButton
@@ -38,8 +40,9 @@ struct LibraryFilters: View {
                                     }
                                     .font(.caption)
                                     .padding(.horizontal, LayoutMetrics.small)
-                                    .padding(.vertical, LayoutMetrics.xSmall)
+                                    .frame(minHeight: ClipControlMetrics.actionTarget)
                                     .frame(maxWidth: 160)
+                                    .contentShape(Rectangle())
                                     .background(isSelected(filter) ? theme.selectedFilter : Color.secondary.opacity(0.10), in: Capsule())
                                 }
                                 .buttonStyle(.plain)
@@ -51,7 +54,7 @@ struct LibraryFilters: View {
                 }
             }
             .padding(.horizontal, LayoutMetrics.medium)
-            .padding(.vertical, LayoutMetrics.small)
+            .padding(.vertical, LayoutMetrics.xSmall)
         } else {
             VStack(spacing: 0) {
                 HStack(spacing: LayoutMetrics.small) {
@@ -61,6 +64,7 @@ struct LibraryFilters: View {
                         filterMenu {
                             Label("library.filter", systemImage: "ellipsis.circle")
                                 .labelStyle(.iconOnly)
+                                .clipActionLabel()
                         }
                     }
                     editButton
@@ -87,8 +91,7 @@ struct LibraryFilters: View {
         Button(action: edit) {
             Label("tags.display", systemImage: "slider.horizontal.3").labelStyle(.iconOnly)
                 .foregroundStyle(theme.action)
-                .frame(minWidth: 28, minHeight: 28)
-                .contentShape(Rectangle())
+                .clipActionLabel()
         }
         .buttonStyle(.plain)
         .help(Text("tags.display"))
@@ -104,6 +107,8 @@ struct LibraryFilters: View {
             }
         } label: {
             label()
+                .frame(minHeight: ClipControlMetrics.actionTarget)
+                .contentShape(Rectangle())
         }
         .menuIndicator(.hidden)
         .accessibilityLabel(Text("library.filter"))
@@ -166,10 +171,10 @@ struct LibraryFilters: View {
             Text(count(filter), format: .number)
                 .font(.caption).foregroundStyle(.secondary).monospacedDigit()
             if isSelected(filter) {
-                Image(systemName: "checkmark").font(.caption.weight(.semibold)).foregroundStyle(theme.action)
+                Image(systemName: "checkmark").font(.subheadline.weight(.semibold)).foregroundStyle(theme.action)
             }
         }
-        .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: ClipControlMetrics.actionTarget, alignment: .leading)
         .contentShape(Rectangle())
     }
 }

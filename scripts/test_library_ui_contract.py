@@ -17,3 +17,20 @@ assert ".scrollContentBackground(.hidden)" in sidebar
 assert sidebar.count(".listRowBackground(Color.clear)") == 2
 assert ".listStyle(.plain)" in sidebar and ".onAppear { loadMore(after: note.id) }" in sidebar
 print("PASS: macOS list inherits native sidebar material, including loading and empty states")
+
+metrics = (root/"App/DesignSystem/LayoutMetrics.swift").read_text()
+filters = (root/"App/Features/Library/LibraryFilters.swift").read_text()
+selection = (root/"App/Features/Library/LibrarySelectionBar.swift").read_text()
+appearance = (root/"App/Features/Settings/AppearanceSettingsSection.swift").read_text()
+assert "static let actionTarget: CGFloat = 44" in metrics and "static let actionTarget: CGFloat = 28" in metrics
+assert "static let actionSymbol: CGFloat = 20" in metrics and "static let actionSymbol: CGFloat = 16" in metrics
+assert "@ScaledMetric(relativeTo: .body)" in metrics
+assert ".frame(minWidth: ClipControlMetrics.actionTarget, minHeight: ClipControlMetrics.actionTarget)" in metrics
+assert ".contentShape(Rectangle())" in metrics
+assert ".clipActionLabel()" in filters and "minHeight: ClipControlMetrics.actionTarget" in filters
+header=sidebar.split("private var collectionHeader:",1)[1].split("private func toggleSelection",1)[0]
+assert header.count(".clipActionLabel()") == 3
+assert selection.count(".clipActionLabel()") == 3
+assert "ThemePreview()" not in appearance and "settings.appearance.description" not in appearance and "settings.appearance.reset" not in appearance
+assert "Picker(selection: $theme.appearance)" in appearance and "theme.accent = accent" in appearance
+print("PASS: platform action sizing and simplified appearance settings contract")

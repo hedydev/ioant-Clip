@@ -293,7 +293,7 @@ struct LibrarySidebar: View {
     }
 
     private var collectionHeader: some View {
-        HStack(spacing: LayoutMetrics.small) {
+        HStack(spacing: LayoutMetrics.xSmall) {
             if selecting {
                 Text("library.selected \(checked.count)")
             } else {
@@ -307,7 +307,7 @@ struct LibrarySidebar: View {
                     Menu {
                         Button("sync.v2.publishClip") { prepareCloud(.publish,checked) }
                         Button("sync.v2.withdrawClip") { prepareCloud(.withdraw,checked) }
-                    } label: { Image(systemName:"icloud") }
+                    } label: { Image(systemName:"icloud").clipActionLabel() }
                     .disabled(store.cloudBusy || checked.isEmpty || checked.count > 40)
                     .accessibilityLabel(Text("sync.icloud"))
                 }
@@ -321,6 +321,7 @@ struct LibrarySidebar: View {
                     Label { Text(verbatim: language.localized("common.add")) } icon: { Image(systemName: "plus") }
                         .labelStyle(.iconOnly)
                         .foregroundStyle(theme.action)
+                        .clipActionLabel()
                 }
                 .buttonStyle(.borderless)
                 .help(Text(verbatim: language.localized("common.add")))
@@ -328,6 +329,8 @@ struct LibrarySidebar: View {
                 Button(action: toggleSelection) {
                     Label("common.edit", systemImage: "square.and.pencil")
                         .labelStyle(.iconOnly)
+                        .foregroundStyle(theme.action)
+                        .clipActionLabel()
                 }
                 .buttonStyle(.borderless)
                 .help(Text("common.edit"))
@@ -337,7 +340,7 @@ struct LibrarySidebar: View {
         .font(.subheadline.weight(.medium))
         .foregroundStyle(.secondary)
         .padding(.horizontal, LayoutMetrics.medium)
-        .padding(.vertical, LayoutMetrics.small)
+        .padding(.vertical, LayoutMetrics.xSmall)
     }
 
     private func toggleSelection() {

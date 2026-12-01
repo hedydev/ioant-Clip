@@ -28,11 +28,8 @@ struct AppearanceSettingsSection: View {
                         .accessibilityAddTraits(theme.accent == accent ? [.isSelected] : [])
                     }
                 }
-                ThemePreview()
             }
             .padding(.vertical, LayoutMetrics.small)
-            ModalDescription(key: "settings.appearance.description")
-            Button { theme.reset() } label: { Text(verbatim: language.localized("settings.appearance.reset")) }
         }
     }
 }
