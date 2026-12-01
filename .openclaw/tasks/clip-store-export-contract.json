@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "title": "Offline Production export-only contract and read-only local Store profile inventory",
+  "steps": [
+    {
+      "name": "store_export_contract",
+      "runtime": "python",
+      "script": "scripts/test_store_export_candidate.py",
+      "timeoutSeconds": 60
+    },
+    {
+      "name": "configuration_regression",
+      "runtime": "bash",
+      "script": "scripts/validate-production-configuration.sh",
+      "timeoutSeconds": 180
+    },
+    {
+      "name": "profile_inventory",
+      "runtime": "bash",
+      "script": "scripts/check_clip_store_profiles.sh",
+      "timeoutSeconds": 180
+    }
+  ],
+  "artifacts": []
+}
