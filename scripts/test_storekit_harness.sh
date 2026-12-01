@@ -77,9 +77,17 @@ print("STOREKIT_PREFLIGHT scheme points to isolated local configuration",flush=T
 PYSCHEME
 xcodebuild -version
 sw_vers
+python3 scripts/test_commerce_stage.py
+# Compile the isolated harness before creating a simulator. This isolates
+# compiler failures from boot and XCTest transaction failures.
+DESTINATION='platform=macOS,arch=arm64'
+BUILD_DESTINATION="$DESTINATION"
+if [[ "$PLATFORM" == iOS ]]; then BUILD_DESTINATION='generic/platform=iOS Simulator'; fi
+COMMON=(-project "$WORK/ClipCommerceHarness.xcodeproj" -scheme ClipCommerceHarness -derivedDataPath "$WORK/DerivedData" -parallel-testing-enabled NO)
+python3 scripts/run_commerce_stage.py build_for_testing 150 "$WORK/build.log" xcodebuild "${COMMON[@]}" -destination "$BUILD_DESTINATION" -destination-timeout 30 build-for-testing
+echo "STOREKIT_STAGE build.products_ready"
 # Use only a newly created, dedicated simulator. Never run against daily
 # devices or reuse the daily Clip application identity.
-DESTINATION='platform=macOS,arch=arm64'
 if [[ "$PLATFORM" == iOS ]]; then
     python3 scripts/test_commerce_simulator.py
     DEVICE_ARGS="$(python3 scripts/commerce_simulator.py select)"
@@ -98,9 +106,14 @@ if [[ "$PLATFORM" == iOS ]]; then
     OWNED_DEVICE="$CREATE_RECEIPT"
     python3 scripts/commerce_simulator.py verify "$OWNED_DEVICE" "$OWNED_NAME"
     echo "STOREKIT_OWNED_SIMULATOR $OWNED_DEVICE"
-    xcrun simctl boot "$OWNED_DEVICE"
-    xcrun simctl bootstatus "$OWNED_DEVICE" -b
+    python3 scripts/run_commerce_stage.py simulator_boot 120 "$WORK/boot.log" xcrun simctl boot "$OWNED_DEVICE"
+    python3 scripts/run_commerce_stage.py simulator_ready 120 "$WORK/bootstatus.log" xcrun simctl bootstatus "$OWNED_DEVICE" -b
     DESTINATION="platform=iOS Simulator,id=$OWNED_DEVICE"
 fi
-xcodebuild -project "$WORK/ClipCommerceHarness.xcodeproj" -scheme ClipCommerceHarness -destination "$DESTINATION" -derivedDataPath "$WORK/DerivedData" -parallel-testing-enabled NO test >"$WORK/test.log" 2>&1 || { grep -E 'STOREKIT_STAGE|error:|Test Case|TEST FAILED' "$WORK/test.log" | tail -n 60 || true; tail -n 35 "$WORK/test.log"; exit 1; }
-grep -E 'STOREKIT_STAGE|PASS:|Test Case|TEST SUCCEEDED|Executed [0-9]+ tests?' "$WORK/test.log" || true
+echo "STOREKIT_STAGE transaction_execution.target $DESTINATION"
+python3 scripts/run_commerce_stage.py transaction_execution 200 "$WORK/test.log" xcodebuild "${COMMON[@]}" -destination "$DESTINATION" -destination-timeout 30 -test-timeouts-enabled YES -default-test-execution-time-allowance 60 -maximum-test-execution-time-allowance 120 test-without-building
+# Exit 0 alone is insufficient: require all transaction milestones.
+for proof in 'PASS: signed non-consumable purchase restored from currentEntitlements' 'PASS: automatic restore with fresh controller' 'PASS: explicit AppStore.sync restore' 'PASS: refund removes Pro entitlement' 'PASS: restore without valid purchase remains Free'; do
+    grep -Fq "$proof" "$WORK/test.log" || { echo "STOREKIT_MISSING_PROOF $proof" >&2; exit 1; }
+done
+echo "STOREKIT_STAGE all_transaction_proofs_present"

@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "title": "Cross-check in-app StoreKit purchase and restoration in a dedicated iOS simulator",
+  "title": "Bounded StoreKit iOS compile, isolated simulator readiness, and transaction evidence",
   "steps": [
     {
-      "name": "storekit_ios_isolated",
+      "name": "staged_storekit_ios",
       "runtime": "bash",
       "script": "scripts/test_storekit_ios_harness.sh",
-      "timeoutSeconds": 900
+      "timeoutSeconds": 780
     }
   ],
   "artifacts": []
