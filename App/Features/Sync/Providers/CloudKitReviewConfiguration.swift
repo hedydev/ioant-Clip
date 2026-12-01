@@ -1,7 +1,7 @@
 import Foundation
 
 /// Deliberately opt-in at build time. The unsigned daily review build never
-/// constructs CKContainer. Only the Development lane is supported for now.
+/// constructs CKContainer. Production requires a separately compiled lane.
 struct CloudKitReviewConfiguration {
     let container: String
     let environment: String
@@ -15,6 +15,16 @@ struct CloudKitReviewConfiguration {
     }
     static func current(bundle: Bundle = .main) -> Self? {
         #if CLIP_CLOUDKIT_REVIEW
+        #if CLIP_CLOUDKIT_PRODUCTION
+        guard let id = bundle.object(forInfoDictionaryKey: "ClipCloudKitContainer") as? String,
+              id == "iCloud.com.ioant.clip",
+              bundle.object(forInfoDictionaryKey: "ClipCloudKitEnvironment") as? String == "Production",
+              bundle.object(forInfoDictionaryKey: "ClipCloudKitProduction") as? String == "YES",
+              bundle.object(forInfoDictionaryKey: "ClipCloudKitDevelopment") as? String == "NO",
+              bundle.object(forInfoDictionaryKey: "ClipCloudKitUIReview") as? String == "NO",
+              bundle.object(forInfoDictionaryKey: "ClipCloudKitSmoke") as? String == "NO" else { return nil }
+        return Self(container: id, environment: "Production")
+        #else
         guard let id = bundle.object(forInfoDictionaryKey: "ClipCloudKitContainer") as? String,
               id.hasPrefix("iCloud."), id.count > 7, !id.contains("$("), !id.contains(" "),
               let environment = bundle.object(forInfoDictionaryKey: "ClipCloudKitEnvironment") as? String,
@@ -30,7 +40,9 @@ struct CloudKitReviewConfiguration {
               bundle.object(forInfoDictionaryKey: "ClipCloudKitUIReview") as? String == "NO",
               bundle.object(forInfoDictionaryKey: "ClipCloudKitSmoke") as? String == "NO" else { return nil }
         #endif
+        guard bundle.object(forInfoDictionaryKey: "ClipCloudKitProduction") as? String != "YES" else { return nil }
         return Self(container: id, environment: environment)
+        #endif
         #else
         return nil
         #endif
