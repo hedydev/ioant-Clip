@@ -9,21 +9,38 @@ final class CommerceStoreKitTests: XCTestCase {
         XCTAssertEqual(Bundle.main.bundleIdentifier, "com.ioant.clip.commerce-harness")
         guard Bundle.main.bundleIdentifier == "com.ioant.clip.commerce-harness" else { return }
         let config = try XCTUnwrap(Bundle.main.url(forResource: "ClipCommerce", withExtension: "storekit"))
+        print("STOREKIT_STAGE session.initialize")
         let session = try SKTestSession(contentsOf: config)
+        print("STOREKIT_STAGE session.initialized")
+        session.resetToDefaultState()
         session.disableDialogs = true
         session.clearTransactions()
         defer { session.clearTransactions() }
 
+        print("STOREKIT_STAGE controller.initialized")
         let controller = ClipPurchaseController()
         guard controller.configured else { XCTFail("Harness product Info.plist key missing"); return }
         await controller.refreshEntitlements()
         XCTAssertEqual(controller.access, .free)
+        print("STOREKIT_STAGE product.load")
         await controller.loadProduct()
         XCTAssertEqual(controller.product?.id, ClipPurchaseController.proposedProductID)
         guard controller.product?.type == .nonConsumable else { XCTFail("Local StoreKit product missing"); return }
-        // SKTestSession creates a local purchase, then the actual production
-        // controller reads verified StoreKit 2 evidence. Never issue real payment.
-        try session.buyProduct(productIdentifier: ClipPurchaseController.proposedProductID)
+        // Only the isolated Xcode test service can create this transaction.
+        print("STOREKIT_STAGE product.loaded")
+        print("STOREKIT_STAGE testPurchase.begin")
+        do {
+            let transaction = try await session.buyProduct(identifier: ClipPurchaseController.proposedProductID, options: [])
+            guard transaction.environment == .xcode else {
+                XCTFail("Unexpected transaction environment; stopping")
+                return
+            }
+        } catch {
+            let failure = error as NSError
+            print("STOREKIT_STAGE testPurchase.failed domain=\(failure.domain) code=\(failure.code) error=\(error)")
+            throw error
+        }
+        print("STOREKIT_STAGE testPurchase.returned")
         try await waitFor(.pro, controller)
         await controller.recoverUnfinishedTransactions()
         print("PASS: signed non-consumable purchase restored from currentEntitlements")
@@ -34,12 +51,14 @@ final class CommerceStoreKitTests: XCTestCase {
         await restored.refreshEntitlements()
         XCTAssertEqual(restored.access, .pro)
         print("PASS: automatic restore with fresh controller")
+        print("STOREKIT_STAGE restore.begin")
         await restored.restore()
         XCTAssertEqual(restored.access, .pro)
         XCTAssertEqual(restored.notice, "settings.purchase.restored")
         print("PASS: explicit AppStore.sync restore")
 
         let transaction = try XCTUnwrap(session.allTransactions().first { $0.productIdentifier == ClipPurchaseController.proposedProductID })
+        print("STOREKIT_STAGE refund.begin")
         try session.refundTransaction(identifier: transaction.identifier)
         try await waitFor(.free, restored)
         print("PASS: refund removes Pro entitlement")
@@ -55,6 +74,6 @@ final class CommerceStoreKitTests: XCTestCase {
             if controller.access == expected { return }
             try await Task.sleep(for: .milliseconds(250))
         }
-        XCTFail("Expected \(expected), got \(controller.access)")
+        throw NSError(domain: "CommerceHarness.EntitlementTimeout", code: 1, userInfo: [NSLocalizedDescriptionKey: "Expected \(expected), got \(controller.access)"])
     }
 }

@@ -20,6 +20,23 @@ spec={"name":"ClipCommerceHarness","options":{"deploymentTarget":{"macOS":"14.0"
 (root/"project.yml").write_text(json.dumps(spec))
 PY
 (cd "$WORK" && xcodegen generate --spec project.yml)
+python3 - "$WORK" <<'PYSCHEME'
+import pathlib, sys, xml.etree.ElementTree as ET
+root=pathlib.Path(sys.argv[1])
+scheme=root/"ClipCommerceHarness.xcodeproj/xcshareddata/xcschemes/ClipCommerceHarness.xcscheme"
+tree=ET.parse(scheme)
+launch=tree.getroot().find("LaunchAction")
+assert launch is not None
+node=launch.find("StoreKitConfigurationFileReference")
+if node is None:
+    node=ET.SubElement(launch,"StoreKitConfigurationFileReference")
+# Scheme paths are relative to the project container, not the bundle.
+node.set("identifier","../../Harness/ClipCommerce.storekit")
+tree.write(scheme,encoding="utf-8",xml_declaration=True)
+print("STOREKIT_PREFLIGHT scheme points to isolated local configuration",flush=True)
+PYSCHEME
+xcodebuild -version
+sw_vers
 # No simulator, no daily app installation, no external Apple credentials.
-xcodebuild -project "$WORK/ClipCommerceHarness.xcodeproj" -scheme ClipCommerceHarness -destination 'platform=macOS,arch=arm64' -derivedDataPath "$WORK/DerivedData" -parallel-testing-enabled NO test >"$WORK/test.log" 2>&1 || { tail -n 100 "$WORK/test.log"; exit 1; }
-grep -E 'PASS:|Test Case|TEST SUCCEEDED|Executed [0-9]+ tests?' "$WORK/test.log" || true
+xcodebuild -project "$WORK/ClipCommerceHarness.xcodeproj" -scheme ClipCommerceHarness -destination 'platform=macOS,arch=arm64' -derivedDataPath "$WORK/DerivedData" -parallel-testing-enabled NO test >"$WORK/test.log" 2>&1 || { grep -E 'STOREKIT_STAGE|error:|Test Case|TEST FAILED' "$WORK/test.log" | tail -n 60 || true; tail -n 35 "$WORK/test.log"; exit 1; }
+grep -E 'STOREKIT_STAGE|PASS:|Test Case|TEST SUCCEEDED|Executed [0-9]+ tests?' "$WORK/test.log" || true
