@@ -13,7 +13,6 @@ import plistlib
 import subprocess
 import time
 import hashlib
-import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
 ILS = Path.home() / "Documents/workspace/ioant-localservice"

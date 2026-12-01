@@ -77,6 +77,11 @@ event '{"stage":"preflight","state":"started","message":"Preparing Clip extensio
 # The plain root project.yml does not embed Safari/Share extensions. Use the
 # existing project generator for the real app + capture extensions instead.
 # GeneratedExtensions/ and the temporary root spec are git-ignored.
+# ILS runs non-interactively: XcodeGen requires USER even when the service
+# environment omitted it. Resolve the actual process user, not a hardcoded name.
+export USER="$(/usr/bin/id -un)"
+export LOGNAME="$USER"
+[[ -n "$USER" ]] || fail 'Unable to resolve current build username'
 python3 scripts/prepare_capture_extensions.py
 # Each ILS run owns only its unique root-level spec. Preserve the old
 # fixed-name spec (including any developer-owned file) without reusing it.

@@ -52,6 +52,12 @@ class ClipILSIntegration(unittest.TestCase):
         self.assertIn("Scripts_DO_NOT_EXIST", script) if False else None
         self.assertNotIn("xcodegen generate\n", script)
 
+    def test_xcodegen_user_is_resolved_in_noninteractive_service_environment(self):
+        source = COMMON.read_text()
+        prefix = source.split("# ILS runs non-interactively:",1)[1].split("python3 scripts/prepare_capture_extensions.py",1)[0]
+        result = subprocess.run(["bash","-c","set -eu\n# ILS runs non-interactively:"+prefix+'\n[[ "$USER" == "$(id -un)" && "$LOGNAME" == "$USER" ]]'],env={"PATH":"/usr/bin:/bin"},capture_output=True,text=True)
+        self.assertEqual(result.returncode,0,result.stderr)
+
     def test_ils_temporary_spec_preserves_legacy_and_cleans_owned_file(self):
         source = COMMON.read_text()
         cleanup = source.split("on_exit() {", 1)[1].split("\ntrap on_exit EXIT", 1)[0]
