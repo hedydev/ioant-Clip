@@ -10,3 +10,7 @@ Current priority: modularization, internationalization (en, zh-Hans, zh-Hant, ja
 
 ## Window and modal UI
 Use `App/DesignSystem/Presentation/ClipSheet.swift` and `ModalScrollPage` for all feature sheets. Shared `PresentationMetrics` owns window/sheet sizes and margins; no per-feature arbitrary fixed modal sizes or macOS two-column Form for long content. Keep system sheet/navigation transitions and actions; let page content scroll and wrap. See docs/ARCHITECTURE.md.
+
+## Media scope
+
+Keep media capture metadata-only and playback/export native: embedded or stored files and safely observed direct media URLs. Otherwise show the source link. Enhanced video parsing/downloading and Media Engine/Server integration are paused; do not add external resolver processes, credentials or server dependencies to Clip unless the product owner reauthorizes that scope. See docs/MEDIA-DISCOVERY.md.

@@ -59,12 +59,6 @@ struct ExtensionSettingsSection: View {
             .buttonStyle(.bordered)
             .accessibilityIdentifier("clip-extensions-refresh")
         }
-        #if os(macOS)
-        Divider()
-        MediaEngineSettingsSection()
-        #endif
-        Divider()
-        MediaServerSettingsSection()
         }
         .task { await model.refresh() }
         .onChange(of: phase) { _, next in

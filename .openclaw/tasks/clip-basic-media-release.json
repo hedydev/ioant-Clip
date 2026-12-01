@@ -1,12 +1,24 @@
 {
   "schemaVersion": 1,
-  "title": "Build browser-independent Media Server client for Mac and iOS",
+  "title": "Verify simplified native-only media scope and signed clients",
   "steps": [
     {
-      "name": "client_contract",
+      "name": "native_only_contract",
       "runtime": "python",
-      "script": "scripts/test_media_server_contract.py",
+      "script": "scripts/test_basic_media_contract.py",
       "timeoutSeconds": 30
+    },
+    {
+      "name": "media_discovery_contract",
+      "runtime": "python",
+      "script": "scripts/test_media_discovery_contract.py",
+      "timeoutSeconds": 30
+    },
+    {
+      "name": "media_discovery_tests",
+      "runtime": "bash",
+      "script": "scripts/test_media_discovery.sh",
+      "timeoutSeconds": 360
     },
     {
       "name": "localization",
