@@ -1,5 +1,8 @@
 import Foundation
 import WebKit
+#if os(macOS)
+import AppKit
+#endif
 
 final class PreviewCoordinator: NSObject, WKNavigationDelegate {
     private var loadedHTML: String?
@@ -64,7 +67,7 @@ final class PreviewCoordinator: NSObject, WKNavigationDelegate {
         Task { @MainActor [weak self, weak view] in
             guard let self, let view, let size = try? await PreviewGeometry.contentSize(of: view),
                   self.loadedHTML == expected, self.measureGeneration == generation else { return }
-            self.onSize?(max(80, min(100000, size.height)))
+            self.onSize?(max(80, size.height))
         }
     }
 
@@ -95,9 +98,48 @@ func previewWebView(_ coordinator: PreviewCoordinator) -> WKWebView {
     return view
 }
 
-private final class LayoutAwarePreviewWebView: WKWebView {
+final class LayoutAwarePreviewWebView: WKWebView {
     weak var layoutCoordinator: PreviewCoordinator?
     #if os(macOS)
+    // Only fitted blocks inside the merged reader forward vertical wheel
+    // events. A standalone preview and oversized block remain native.
+    var forwardVerticalWheel = false
+    private var wheelMonitor: Any?
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if let wheelMonitor { NSEvent.removeMonitor(wheelMonitor); self.wheelMonitor = nil }
+        guard window != nil else { return }
+        wheelMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+            guard let self, self.forwardVerticalWheel,
+                  let outer = self.outerReaderScrollView(for: event) else { return event }
+            outer.scrollWheel(with: event)
+            return nil
+        }
+    }
+
+    deinit {
+        if let wheelMonitor { NSEvent.removeMonitor(wheelMonitor) }
+    }
+
+    func outerReaderScrollView(for event: NSEvent) -> NSScrollView? {
+        guard forwardVerticalWheel, let window, event.window === window,
+              !isHiddenOrHasHiddenAncestor,
+              abs(event.scrollingDeltaY) > abs(event.scrollingDeltaX),
+              let content = window.contentView else { return nil }
+        let location = content.convert(event.locationInWindow, from: nil)
+        // A hit outside this actual WebView (or obscured by other UI) must
+        // never be intercepted. Preserve link clicks and horizontal wheels.
+        guard let hit = content.hitTest(location),
+              hit === self || hit.isDescendant(of: self) else { return nil }
+        var ancestor = superview
+        while let view = ancestor {
+            if let scroll = view as? NSScrollView { return scroll }
+            ancestor = view.superview
+        }
+        return nil
+    }
+
     override func layout() {
         super.layout()
         layoutCoordinator?.layoutChanged(self)

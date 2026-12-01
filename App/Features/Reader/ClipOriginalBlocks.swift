@@ -26,6 +26,32 @@ struct ClipOriginalBlocks: View {
     private var busy: Bool { pendingWrite || store.libraryWriteBusy }
 
     var body: some View {
+        Group {
+            if documents.count == 1, let document = documents.first {
+                // A single archived page owns its native WebKit viewport. Do not
+                // expand it into a second scroll view (wheel events and very tall pages).
+                VStack(spacing: 0) {
+                    if busy { ProgressView().controlSize(.small) }
+                    insertion(at: 0)
+                    ReaderHTMLPreview(html: document)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    insertion(at: 1)
+                }
+            } else {
+                mergedContent
+            }
+        }
+        .onChange(of: note.parts) { _, _ in dragSession = UUID() }
+        .alert("reader.part.confirm", isPresented: Binding(get: { removal != nil }, set: { if !$0 { removal = nil } }), presenting: removal) { request in
+            Button("common.delete", role: .destructive) {
+                _ = submit { await store.removePart(from: request.id, at: request.index, expected: request.expected) }
+                removal = nil
+            }
+            Button("common.cancel", role: .cancel) { removal = nil }
+        }
+    }
+
+    private var mergedContent: some View {
         ScrollView {
             LazyVStack(spacing: LayoutMetrics.small) {
                 if busy { ProgressView().controlSize(.small) }
@@ -64,19 +90,9 @@ struct ClipOriginalBlocks: View {
                         }
                         ClipOriginalBlock(html: documents[index])
                     }
-                    .background(.background, in: RoundedRectangle(cornerRadius: 8))
-                    .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(.secondary.opacity(0.2)) }
                     insertion(at: index + 1)
                 }
             }.padding(LayoutMetrics.medium)
-        }
-        .onChange(of: note.parts) { _, _ in dragSession = UUID() }
-        .alert("reader.part.confirm", isPresented: Binding(get: { removal != nil }, set: { if !$0 { removal = nil } }), presenting: removal) { request in
-            Button("common.delete", role: .destructive) {
-                _ = submit { await store.removePart(from: request.id, at: request.index, expected: request.expected) }
-                removal = nil
-            }
-            Button("common.cancel", role: .cancel) { removal = nil }
         }
     }
 
@@ -114,7 +130,7 @@ private struct ClipInsertionZone: View {
     @State private var targeted = false
     var body: some View {
         Rectangle()
-            .fill(targeted ? Color.accentColor : Color.secondary.opacity(0.12))
+            .fill(targeted ? Color.accentColor : Color.clear)
             .frame(height: targeted ? 3 : 1)
             .frame(height: 16)
             .contentShape(Rectangle())
@@ -130,10 +146,13 @@ private struct ClipInsertionZone: View {
 private struct ClipOriginalBlock: View {
     let html: String
     @State private var height: CGFloat = 320
+    @State private var fitsContent = true
     var body: some View {
         ReaderHTMLPreview(html: html, onSize: { value in
-            if abs(height - value) > 0.5 { height = value }
-        })
+            fitsContent = value <= 100000
+            let bounded = min(100000, value)
+            if abs(height - bounded) > 0.5 { height = bounded }
+        }, forwardVerticalWheel: fitsContent)
             .frame(height: height)
     }
 }

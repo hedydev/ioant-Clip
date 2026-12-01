@@ -24,6 +24,7 @@ import Foundation
             try await verifyLongPNG()
             try await verifyMergedHTMLExport()
             try await verifyReaderCursor()
+            try await verifyLongNativeScroll()
             print("WebKit real snapshot: single and merged rich content visible")
         } catch {
             fputs("WebKit render regression: \(error)\n", stderr)
@@ -233,6 +234,38 @@ import Foundation
         // the green fragment must remain visible after the first full block.
         try await verify(note, red: true, green: true, html: html, size: CGSize(width: 960, height: 1100))
         print("Merged HTML export: independent offline frames, embedded artwork and subsequent block visible")
+    }
+
+    @MainActor static func verifyLongNativeScroll() async throws {
+        let coordinator = PreviewCoordinator()
+        let view = previewWebView(coordinator)
+        let size = CGSize(width:680,height:500)
+        let window = NSWindow(contentRect:NSRect(origin:.zero,size:size),styleMask:[.borderless],backing:.buffered,defer:false)
+        window.isReleasedWhenClosed = false
+        window.contentView = view
+        view.frame = NSRect(origin:.zero,size:size)
+        defer { view.stopLoading(); window.contentView = nil; window.close() }
+        let part = NotePart(html:"<div style='height:125000px'>Head</div><p id='tail'>Tail</p>")
+        var loaded: Bool?
+        coordinator.onLoad = { loaded = $0 }
+        coordinator.render(Note.document(for:part),in:view)
+        let deadline = Date().addingTimeInterval(15)
+        while loaded == nil && Date() < deadline { try await Task.sleep(for:.milliseconds(50)) }
+        guard loaded == true, let native = view as? LayoutAwarePreviewWebView,
+              !native.forwardVerticalWheel else { throw TestError.navigationFailed }
+        let geometry = try await PreviewGeometry.contentSize(of:view)
+        guard geometry.height > 100000 else { throw TestError.htmlIncomplete }
+        let _: Any = try await withCheckedThrowingContinuation { continuation in
+            view.evaluateJavaScript("window.scrollTo(0,document.body.scrollHeight); window.scrollY",in:nil,in:.defaultClient) { result in continuation.resume(with:result) }
+        }
+        let value: Any = try await withCheckedThrowingContinuation { continuation in
+            view.evaluateJavaScript("[window.scrollY,document.getElementById('tail').getBoundingClientRect().bottom,window.innerHeight]",in:nil,in:.defaultClient) { result in continuation.resume(with:result) }
+        }
+        guard let values = value as? [NSNumber], values.count == 3,
+              values[0].doubleValue > 100000,
+              values[1].doubleValue > 0,
+              values[1].doubleValue <= values[2].doubleValue else { throw TestError.htmlIncomplete }
+        print("Native reader scroll: tail visible beyond 100000px; standalone view has no wheel forwarding")
     }
 
     @MainActor static func verifyReaderCursor() async throws {

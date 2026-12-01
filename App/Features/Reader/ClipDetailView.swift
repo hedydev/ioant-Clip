@@ -59,7 +59,6 @@ struct ClipDetailView: View {
                     .labelsHidden()
                     .padding(.horizontal, LayoutMetrics.large)
                     .padding(.bottom, 8)
-                    Divider()
                     ClipReaderContent(note: note, mode: mode,
                                       sheetParentSize: sheetParentSize)
                         .id(note.id)
