@@ -33,7 +33,7 @@ import WebKit
         .clip{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
         </style><div class="head"><a class="sr">Skip to main content</a><a class="sr">Accessibility help</a><span class="brand">Search brand</span><input class="search" type="search" placeholder="Search" value="private field value"><button>Search</button></div>
         <main><nav class="sticky">Filters</nav><article><a class="result-link"><h2>A long result title wrapping correctly over multiple words in the original search results</h2></a><p class="marker">First description with ordinary line wrapping.</p></article><article><h2>Second result title</h2><p>Second description</p></article><a class="clip">Hidden clipped help</a><video controls title="Fixture video" src="data:video/mp4;base64,AA=="></video><section class="featured"><a class="featured-video" href="https://www.tiktok.com/@fixture/video/123?tracking=example"><video style="width:240px;height:135px" preload="none" title="Fixture short video" src="blob:https://www.tiktok.com/fixture" poster="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jH1sAAAAASUVORK5CYII="></video></a><aside class="featured-details">Fixture neighboring card</aside></section><audio title="Fixture audio" src="data:audio/mpeg;base64,AA=="></audio></main>
-        """,baseURL:nil)
+        """,baseURL:URL(string:"https://example.invalid/fixture"))
         try await wait(observer)
         let result = try await view.callAsyncJavaScript(js + "\nreturn await capture('page');",arguments:[:],in:nil,contentWorld:.page)
         guard let data=result as? [String:Any], let html=data["html"] as? String, let text=data["text"] as? String,
@@ -46,7 +46,8 @@ import WebKit
               html.contains("data-ioant-media=\"audio\""),
               html.contains("data-ioant-video-preview"),
               html.contains("data-ioant-media-src=\"https://www.tiktok.com/@fixture/video/123\""),
-              html.contains("data-ioant-media-src=\"data:video/mp4;base64,AA==\""),
+              !html.contains("data-ioant-media-src=\"data:video/mp4;base64,AA==\""),
+              !html.contains("data-ioant-media-file="),
               !html.contains("<video"), !html.contains("<audio") else {
             throw NSError(domain:"MediaMetadata",code:1)
         }
@@ -80,8 +81,22 @@ import WebKit
         const r=stage?.getBoundingClientRect();return !!r && r.left>=-1 && r.right<=391 &&
         document.documentElement.scrollWidth<=391 && document.body.innerText.includes('Second result title');})()
         """) as? Bool
-        guard fit == true else { throw NSError(domain:"MobileShareFit",code:1) }
+        guard fit == true else {
+            let geometry = try await narrow.evaluateJavaScript("JSON.stringify({viewport:innerWidth,scroll:document.documentElement.scrollWidth,body:document.body.getBoundingClientRect().toJSON(),stage:document.querySelector('[data-ioant-layout=page]')?.firstElementChild?.getBoundingClientRect().toJSON()})")
+            throw NSError(domain:"MobileShareFit",code:1,userInfo:[NSLocalizedDescriptionKey:String(describing:geometry)])
+        }
         print("PASS: phone-width archived page fits viewport without horizontal overflow")
+        for width in [428.0, 768.0, 320.0] {
+            narrowWindow.setContentSize(NSSize(width:width,height:760))
+            narrow.frame = NSRect(x:0,y:0,width:width,height:760)
+            try await PreviewGeometry.fitToViewport(of:narrow)
+            let dimensions = try await narrow.evaluateJavaScript("JSON.stringify({viewport:innerWidth,scroll:document.documentElement.scrollWidth,right:document.querySelector('[data-ioant-layout=page]').firstElementChild.getBoundingClientRect().right})") as? String
+            guard let dimensions, let data = dimensions.data(using:.utf8),
+                  let values = try JSONSerialization.jsonObject(with:data) as? [String:Double],
+                  values["viewport"] == width, (values["scroll"] ?? .infinity) <= width+1,
+                  (values["right"] ?? .infinity) <= width+1 else { throw NSError(domain:"MobileResizeFit",code:1,userInfo:[NSLocalizedDescriptionKey:dimensions ?? "no dimensions"]) }
+            print("PASS: resized archive width",width)
+        }
         let part=NotePart(html:html,text:text)
         let preview=previewWebView(PreviewCoordinator())
         let previewObserver=Observer()
@@ -258,8 +273,8 @@ import WebKit
         guard homeLayout == true else { throw NSError(domain:"HomeGeometry",code:1) }
         print("PASS: YouTube home preserved the navigation, side rail, and loaded feed grid")
         try await checkConversation(js, in: view, window: window)
-        // Make a real local movie so validation covers fetching a whole asset,
-        // opening it for metadata inspection, and serializing it for playback.
+        // Browser capture is discovery-only. Even a real blob movie must not
+        // be downloaded or embedded by whole-page capture.
         window.contentView = view
         let movie = try await fixtureMovie()
         let savedMovie = try await view.callAsyncJavaScript(js + """
@@ -272,14 +287,16 @@ import WebKit
         document.body.append(video);
         try {
             const result = await capture('page');
-            return result.html.includes('data-ioant-media-file="data:video/mp4;base64,');
+            return result.html.includes('data-ioant-media="video"') &&
+              !result.html.includes('data-ioant-media-file=') &&
+              !result.html.includes('data-ioant-media-direct="blob:');
         } finally {
             video.remove();
             URL.revokeObjectURL(url);
         }
         """,arguments:["movie":movie.base64EncodedString()],in:nil,contentWorld:.page) as? Bool
         guard savedMovie == true else { throw NSError(domain:"PlayableVideoCapture",code:1) }
-        print("PASS: whole-page capture embedded a complete MP4 after WebKit read its video metadata")
+        print("PASS: whole-page capture records blob video metadata without embedding the movie")
         print("PASS: WebKit source-to-production-reader layout, hidden labels, inert input, pseudo-elements and result text geometry")
     }
 

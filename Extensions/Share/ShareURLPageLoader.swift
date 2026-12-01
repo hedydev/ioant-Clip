@@ -13,7 +13,9 @@ import WebKit
     init(width: CGFloat) {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
+        #if os(iOS)
         config.defaultWebpagePreferences.preferredContentMode = .mobile
+        #endif
         webView = WKWebView(frame: CGRect(x: 0, y: 0, width: width, height: 760), configuration: config)
         super.init()
         webView.navigationDelegate = self

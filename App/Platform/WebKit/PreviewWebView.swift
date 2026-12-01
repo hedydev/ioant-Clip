@@ -222,9 +222,11 @@ final class LayoutAwarePreviewWebView: WKWebView {
               const root = document.documentElement;
               if (!body || !root) return null;
               const rect = body.getBoundingClientRect();
-              const margin = parseFloat(getComputedStyle(body).marginBottom) || 0;
-              return [Math.max(root.scrollWidth, body.scrollWidth, rect.right),
-                      Math.max(body.scrollHeight + Math.max(0, rect.top) + margin,
+              const computed = getComputedStyle(body);
+              const zoom = parseFloat(computed.zoom) || 1;
+              const margin = (parseFloat(computed.marginBottom) || 0) * zoom;
+              return [Math.max(root.scrollWidth, body.scrollWidth * zoom, rect.right),
+                      Math.max(body.scrollHeight * zoom + Math.max(0, rect.top) + margin,
                                rect.bottom + margin)];
             })()
             """, in: nil, in: .defaultClient) { result in continuation.resume(with: result) }
