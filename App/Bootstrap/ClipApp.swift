@@ -6,6 +6,8 @@ import SwiftUI
     @StateObject private var language: LanguagePreferences
     @StateObject private var theme: ThemePreferences
     @StateObject private var updates = UpdateController()
+    @StateObject private var purchase = ClipPurchaseController()
+    @Environment(\.scenePhase) private var scenePhase
 
     init() {
         let defaults = ClipPreferencesScope.defaults
@@ -17,9 +19,13 @@ import SwiftUI
     var body: some Scene {
         WindowGroup(ClipPreferencesScope.windowTitle, id: "clip-main") {
             AppThemeScope(preferences: theme) {
-                AppLocaleScope(preferences: language) { LibraryView().environmentObject(store).environmentObject(updates) }
+                AppLocaleScope(preferences: language) { LibraryView().environmentObject(store).environmentObject(updates).environmentObject(purchase) }
             }
                 .defaultAppStorage(ClipPreferencesScope.defaults)
+                .task { await purchase.observeTransactions() }
+                .task(id: scenePhase) {
+                    if scenePhase == .active { await purchase.refreshEntitlements() }
+                }
             #if os(macOS)
                 .frame(minWidth: PresentationMetrics.mainMinimum.width, minHeight: PresentationMetrics.mainMinimum.height)
                 .background(MainWindowSizing())

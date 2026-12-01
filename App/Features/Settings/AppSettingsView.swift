@@ -22,6 +22,8 @@ struct AppSettingsView: View {
             Divider()
             AppearanceSettingsSection()
             Divider()
+            PurchaseSettingsSection()
+            Divider()
             UpdateSection()
         }
     }
