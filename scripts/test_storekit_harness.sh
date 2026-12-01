@@ -10,16 +10,22 @@ esac
 # The isolated host is generated in a temporary folder, never the daily Xcode project.
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/clip-commerce.XXXXXXXX")"
 OWNED_DEVICE=""
+OWNED_NAME=""
 cleanup() {
     local rc=$?
     trap - EXIT
     if [[ -n "$OWNED_DEVICE" ]]; then
-        xcrun simctl shutdown "$OWNED_DEVICE" >/dev/null 2>&1 || true
-        if ! xcrun simctl delete "$OWNED_DEVICE"; then
-            echo "STOREKIT_CLEANUP_FAILED owned simulator $OWNED_DEVICE" >&2
-            rc=1
+        if python3 scripts/commerce_simulator.py verify "$OWNED_DEVICE" "$OWNED_NAME"; then
+            xcrun simctl shutdown "$OWNED_DEVICE" >/dev/null 2>&1 || true
+            if ! xcrun simctl delete "$OWNED_DEVICE"; then
+                echo "STOREKIT_CLEANUP_FAILED owned simulator $OWNED_DEVICE" >&2
+                rc=1
+            else
+                echo "STOREKIT_CLEANUP_PASS owned simulator $OWNED_DEVICE"
+            fi
         else
-            echo "STOREKIT_CLEANUP_PASS owned simulator $OWNED_DEVICE"
+            echo "STOREKIT_CLEANUP_UNVERIFIED $OWNED_DEVICE; no deletion attempted" >&2
+            rc=1
         fi
     fi
     rm -rf -- "$WORK"
@@ -75,22 +81,22 @@ sw_vers
 # devices or reuse the daily Clip application identity.
 DESTINATION='platform=macOS,arch=arm64'
 if [[ "$PLATFORM" == iOS ]]; then
-    DEVICE_ARGS="$(python3 - <<'PYDEVICE'
-import json,subprocess
-data=json.loads(subprocess.check_output(["xcrun","simctl","list","-j"]))
-runtimes=[r for r in data["runtimes"] if r.get("isAvailable") and r["identifier"].startswith("com.apple.CoreSimulator.SimRuntime.iOS-")]
-if not runtimes: raise SystemExit("No available iOS runtime")
-runtime=max(runtimes,key=lambda r:tuple(map(int,r["version"].split("."))))
-phones=[d for d in data["devicetypes"] if d["name"].startswith("iPhone ") and d.get("productFamily")=="iPhone"]
-preferred=next((d for d in phones if d["name"]=="iPhone 18 Pro"),None)
-if not preferred: preferred=next((d for d in phones if d["name"]=="iPhone 17 Pro"),None)
-if not preferred: raise SystemExit("No designated compatible test phone type")
-print(preferred["identifier"],runtime["identifier"])
-PYDEVICE
-)"
+    python3 scripts/test_commerce_simulator.py
+    DEVICE_ARGS="$(python3 scripts/commerce_simulator.py select)"
     read -r DEVICE_TYPE RUNTIME <<< "$DEVICE_ARGS"
-    OWNED_DEVICE="$(xcrun simctl create "Clip-Commerce-Isolated-$(uuidgen)" "$DEVICE_TYPE" "$RUNTIME")"
-    [[ "$OWNED_DEVICE" =~ ^[0-9A-Fa-f-]{36}$ ]] || { OWNED_DEVICE=""; echo "Invalid simulator receipt" >&2; exit 1; }
+    echo "STOREKIT_SIMULATOR_PAIR $DEVICE_TYPE $RUNTIME"
+    OWNED_NAME="Clip-Commerce-Isolated-$(uuidgen)"
+    # A failed command may print error text to stdout. Do not record it as a UDID.
+    if ! CREATE_RECEIPT="$(xcrun simctl create "$OWNED_NAME" "$DEVICE_TYPE" "$RUNTIME")"; then
+        echo "STOREKIT_SIMULATOR_CREATE_FAILED $CREATE_RECEIPT" >&2
+        exit 1
+    fi
+    [[ "$CREATE_RECEIPT" =~ ^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$ ]] || {
+        echo "Invalid create receipt; no simulator deletion attempted" >&2
+        exit 1
+    }
+    OWNED_DEVICE="$CREATE_RECEIPT"
+    python3 scripts/commerce_simulator.py verify "$OWNED_DEVICE" "$OWNED_NAME"
     echo "STOREKIT_OWNED_SIMULATOR $OWNED_DEVICE"
     xcrun simctl boot "$OWNED_DEVICE"
     xcrun simctl bootstatus "$OWNED_DEVICE" -b

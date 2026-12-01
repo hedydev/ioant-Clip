@@ -84,3 +84,7 @@ The second local harness attempt read the product configuration without the prev
 ### iOS isolated cross-check
 
 Mac diagnostic on Xcode 27.2 / macOS 27.0.1 proved local session and product loading succeeded, but simulated off-device purchase failed with StoreKitError.unknown (underlying SKServiceErrorDomain code 2). No restore or refund test was reached. A separate iOS harness now tests the production controller's in-app purchase method, validates fixture metadata and Xcode transaction environment, checks Free/Pro policy from signed evidence, then tests restore and refund. The script creates a dedicated simulator and cleans up only that simulator; daily devices are not targets. No release price, real payments or production activation. Actual outcomes require the run receipt.
+
+### Compatible isolated simulator recovery
+
+Initial iOS cross-check stopped before test launch: newest installed runtime `iOS-27-2-iPhone19-4` rejected iPhone 18 Pro (CoreSimulator code 403). The previous shell assignment also incorrectly recorded error text as a simulator ID. Use the existing daily iPhone's available runtime/device type pair solely as read-only selection evidence; create a separate uniquely named device; verify a valid successful UUID and exact owned name before any boot, shutdown or deletion. Three fixture tests cover the selection and cleanup guard. The original failure remains recorded. No purchase test ran in that attempt.
