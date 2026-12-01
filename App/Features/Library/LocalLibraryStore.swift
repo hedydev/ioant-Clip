@@ -9,6 +9,20 @@ import CloudKit
     @Published private(set) var listRevision = 0
     @Published private(set) var tagCounts: [String:Int] = [:]
     @Published private(set) var totalCount = 0
+    @Published private(set) var purchaseAccess: ClipPurchasePolicy.Access =
+        Bundle.main.object(forInfoDictionaryKey: "ClipStoreProductID") as? String == "com.ioant.clip.pro.lifetime" ? .unverified : .notConfigured
+    var localClipLimit: Int? { ClipPurchasePolicy.maximumLocalClips(for: purchaseAccess) }
+    var permitsCloudActivation: Bool { ClipPurchasePolicy.permitsCloudActivation(for: purchaseAccess) }
+    var localClipLimitReached: Bool { localClipLimit.map { totalCount >= $0 } ?? false }
+    @Published private(set) var captureWaitingForSpace = false
+    func updatePurchaseAccess(_ access: ClipPurchasePolicy.Access) {
+        guard purchaseAccess != access else { return }
+        purchaseAccess = access
+        if !permitsCloudActivation { verifiedCloudAccount = nil }
+        // Do not alter the existing account binding or initiate any upload.
+        // Pending captures remain intact and can be imported after space is freed.
+        if !localClipLimitReached { captureWaitingForSpace = false }
+    }
     @Published private(set) var untaggedCount = 0
     @Published private(set) var lastIncoming: UUID?
     @Published private(set) var libraryWriteBusy = false
@@ -19,7 +33,7 @@ import CloudKit
     // Session-only identity evidence; a saved binding alone is not a connection.
     @Published private(set) var verifiedCloudAccount: SyncAccount?
     var cloudConnected: Bool {
-        cloudAvailable && activeCloudAccount != nil && activeCloudAccount == verifiedCloudAccount
+        permitsCloudActivation && cloudAvailable && activeCloudAccount != nil && activeCloudAccount == verifiedCloudAccount
     }
     @Published private(set) var cloudBusy = false
     struct CloudActivity: Equatable, Sendable {
@@ -127,6 +141,7 @@ import CloudKit
 
     /// Called only after explicit consent; does not enumerate or upload clips.
     func connectV2Cloud() async {
+        guard permitsCloudActivation else { cloudIssue = "settings.purchase.cloudRequired"; return }
         guard cloudAvailable, !cloudBusy, let repository else { return }
         cloudBusy = true
         cloudIssue = nil
@@ -135,10 +150,10 @@ import CloudKit
         do {
             let transport = try v2Transport()
             let account = try await transport.identity()
-            guard epoch == cloudAccountEpoch else { throw ClipCloudQueueError.inactiveAccount }
+            guard permitsCloudActivation, epoch == cloudAccountEpoch else { throw ClipCloudQueueError.inactiveAccount }
             _ = try await transport.initializeNewZone(account:account)
             try Task.checkCancellation()
-            guard try await transport.identity() == account, epoch == cloudAccountEpoch else { throw ClipCloudQueueError.inactiveAccount }
+            guard try await transport.identity() == account, permitsCloudActivation, epoch == cloudAccountEpoch else { throw ClipCloudQueueError.inactiveAccount }
             try repository.setActiveCloudAccount(account)
             activeCloudAccount = account
             verifiedCloudAccount = account
@@ -223,6 +238,7 @@ import CloudKit
     }
 
     func prepareCloudConfirmation(_ action: CloudClipAction, ids: Set<UUID>) async -> CloudConfirmation? {
+        guard action != .publish || permitsCloudActivation else { cloudIssue = "settings.purchase.cloudRequired"; return nil }
         guard cloudAvailable, !cloudBusy, let account = activeCloudAccount else { return nil }
         do {
             let snapshots = try await read { try $0.cloudSelections(account:account,ids:ids) }
@@ -236,6 +252,7 @@ import CloudKit
 
     func performCloudClipAction(_ confirmation: CloudConfirmation) async {
         let account = confirmation.account
+        guard confirmation.action != .publish || permitsCloudActivation else { cloudIssue = "settings.purchase.cloudRequired"; return }
         guard cloudAvailable, !cloudBusy, activeCloudAccount == account else {
             cloudIssue = "sync.v2.cloudError"
             return
@@ -255,6 +272,7 @@ import CloudKit
             let transport = try v2Transport()
             let worker = try ClipCloudDispatchWorker(root:root,transport:transport)
             for selection in confirmation.selections {
+                if confirmation.action == .publish && !permitsCloudActivation { cloudIssue = "settings.purchase.cloudRequired"; break }
                 try Task.checkCancellation()
                 summary.notProcessed -= 1
                 do {
@@ -340,6 +358,7 @@ import CloudKit
             let result: ClipCloudDispatchWorker.Result
             switch action {
             case .resume:
+                guard expected.kind != .publish || permitsCloudActivation else { cloudIssue = "settings.purchase.cloudRequired"; return nil }
                 guard expected.state == .pending(expected.id) else { throw ClipCloudQueueError.reconciliationRequired }
                 showCloudActivity(expected.clipID,.checking)
                 result = try await worker.dispatch(account:account,id:expected.id) { [weak self] stage in
@@ -400,11 +419,14 @@ import CloudKit
             cloudBusy = false
         }
         do {
-            let worker = try ClipCloudImportWorker(root:root,transport:try v2Transport())
+            let worker = try ClipCloudImportWorker(root:root,transport:try v2Transport(),maximumLocalClips:localClipLimit)
             return try await worker.pullBatch(account:account,selections:selections,
                                               maxDownloadBytes:singleLargeClip ? Int64.max : 64*1024*1024) { [weak self] id, stage in
                 await self?.showCloudActivity(id,stage)
             }
+        } catch ClipPurchasePolicy.LimitError.localClipLimit {
+            cloudIssue = "settings.purchase.localLimitReached"
+            return nil
         } catch {
             // Earlier per-clip commits can survive an interrupted batch.
             cloudIssue = "sync.v2.batchInterrupted"
@@ -421,8 +443,11 @@ import CloudKit
             cloudBusy = false
         }
         do {
-            let worker = try ClipCloudImportWorker(root:root,transport:try v2Transport())
+            let worker = try ClipCloudImportWorker(root:root,transport:try v2Transport(),maximumLocalClips:localClipLimit)
             return try await worker.keepRemoteCopy(account:account,clipID:selection.id,version:selection.version) != nil
+        } catch ClipPurchasePolicy.LimitError.localClipLimit {
+            cloudIssue = "settings.purchase.localLimitReached"
+            return false
         } catch {
             cloudIssue = "sync.v2.cloudError"
             return false
@@ -504,6 +529,7 @@ import CloudKit
     }
 
     func changeV2CloudBudget(_ bytes: Int64?) async {
+        guard permitsCloudActivation else { cloudIssue = "settings.purchase.cloudRequired"; return }
         guard !cloudBusy, let account = activeCloudAccount, let snapshot = cloudUsage, cloudAvailable else { return }
         cloudBusy = true
         cloudIssue = nil
@@ -606,8 +632,9 @@ import CloudKit
         defer { libraryWriteBusy = false }
         do {
             let root = root
+            let limit = localClipLimit
             let result = try await Task.detached(priority: .userInitiated) {
-                try work(ClipLocalRepository(root: root, create: false))
+                try work(ClipLocalRepository(root: root, create: false, maximumLocalClips: limit))
             }.value
             if let repository {
                 do { try refresh(repository) }
@@ -705,6 +732,7 @@ import CloudKit
 
     func receivePendingCaptures() {
         guard repository != nil, !captureDrainRunning else { return }
+        if captureWaitingForSpace && localClipLimitReached { return }
         var pending: [(URL, InboxHealth.Source)] = []
         #if os(macOS)
         if inboxHealth.isDue(.local) {
@@ -725,19 +753,21 @@ import CloudKit
         captureDrainRunning = true
         let directories = pending
         let root = root
+        let limit = localClipLimit
         Task {
             defer { captureDrainRunning = false }
             let outcomes = await Task.detached(priority: .utility) {
                 directories.map { directory, source -> CaptureDrainOutcome in
                     do {
-                        let result = try ClipLocalRepository(root: root, create: false).drainInbox(directory)
-                        return CaptureDrainOutcome(source: source, state: result.failures.isEmpty ? .healthy : .partial(result.failures.count), imported: result.imported)
+                        let result = try ClipLocalRepository(root: root, create: false, maximumLocalClips: limit).drainInbox(directory)
+                        return CaptureDrainOutcome(source: source, state: result.failures.isEmpty ? .healthy : .partial(result.failures.count), imported: result.imported, blockedByLimit: result.blockedByLocalLimit)
                     } catch {
                         let failure = error as NSError
                         return CaptureDrainOutcome(source: source, state: .unreadable(domain: failure.domain, code: failure.code), imported: [])
                     }
                 }
             }.value
+            captureWaitingForSpace = outcomes.contains { $0.blockedByLimit }
             var newest: UUID?
             for outcome in outcomes {
                 updateInboxHealth(outcome.source, state: outcome.state)
@@ -760,6 +790,7 @@ import CloudKit
         let source: InboxHealth.Source
         let state: InboxHealth.State
         let imported: [UUID]
+        var blockedByLimit = false
     }
 
     private func updateInboxHealth(_ source: InboxHealth.Source, state: InboxHealth.State) {

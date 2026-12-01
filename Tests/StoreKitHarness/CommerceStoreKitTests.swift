@@ -15,12 +15,12 @@ final class CommerceStoreKitTests: XCTestCase {
         defer { session.clearTransactions() }
 
         let controller = ClipPurchaseController()
-        XCTAssertTrue(controller.configured)
+        guard controller.configured else { XCTFail("Harness product Info.plist key missing"); return }
         await controller.refreshEntitlements()
         XCTAssertEqual(controller.access, .free)
         await controller.loadProduct()
         XCTAssertEqual(controller.product?.id, ClipPurchaseController.proposedProductID)
-        XCTAssertEqual(controller.product?.type, .nonConsumable)
+        guard controller.product?.type == .nonConsumable else { XCTFail("Local StoreKit product missing"); return }
         // SKTestSession creates a local purchase, then the actual production
         // controller reads verified StoreKit 2 evidence. Never issue real payment.
         try session.buyProduct(productIdentifier: ClipPurchaseController.proposedProductID)

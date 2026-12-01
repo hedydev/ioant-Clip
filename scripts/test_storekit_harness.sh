@@ -10,10 +10,11 @@ cp App/Features/Settings/ClipPurchaseController.swift Sources/ClipCore/Commerce/
 cp -R Tests/StoreKitHarness "$WORK/Harness"
 export USER="$(id -un)" LOGNAME="$(id -un)"
 python3 - "$WORK" <<'PY'
-import json, pathlib, sys
+import json, pathlib, sys, plistlib
 root=pathlib.Path(sys.argv[1])
+(root/'HarnessInfo.plist').write_bytes(plistlib.dumps({'CFBundleIdentifier':'$(PRODUCT_BUNDLE_IDENTIFIER)','CFBundleExecutable':'$(EXECUTABLE_NAME)','CFBundleName':'$(PRODUCT_NAME)','CFBundlePackageType':'APPL','CFBundleShortVersionString':'1.0','CFBundleVersion':'1','ClipStoreProductID':'com.ioant.clip.pro.lifetime'}))
 spec={"name":"ClipCommerceHarness","options":{"deploymentTarget":{"macOS":"14.0"}},"settings":{"base":{"SWIFT_VERSION":"5.0","GENERATE_INFOPLIST_FILE":"YES","CODE_SIGN_STYLE":"Manual","CODE_SIGN_IDENTITY":"-","DEVELOPMENT_TEAM":"","ENABLE_HARDENED_RUNTIME":"NO"}},"targets":{
-"ClipCommerceHarness":{"type":"application","platform":"macOS","sources":["ClipPurchaseController.swift","ClipPurchasePolicy.swift","Harness/CommerceHarnessApp.swift",{"path":"Harness/ClipCommerce.storekit","buildPhase":"resources"}],"settings":{"base":{"PRODUCT_BUNDLE_IDENTIFIER":"com.ioant.clip.commerce-harness","INFOPLIST_KEY_ClipStoreProductID":"com.ioant.clip.pro.lifetime","ENABLE_TESTABILITY":"YES"}}},
+"ClipCommerceHarness":{"type":"application","platform":"macOS","sources":["ClipPurchaseController.swift","ClipPurchasePolicy.swift","Harness/CommerceHarnessApp.swift",{"path":"Harness/ClipCommerce.storekit","buildPhase":"resources"}],"settings":{"base":{"PRODUCT_BUNDLE_IDENTIFIER":"com.ioant.clip.commerce-harness","INFOPLIST_FILE":"HarnessInfo.plist","GENERATE_INFOPLIST_FILE":"NO","ENABLE_TESTABILITY":"YES"}}},
 "ClipCommerceHarnessTests":{"type":"bundle.unit-test","platform":"macOS","sources":["Harness/CommerceStoreKitTests.swift"],"dependencies":[{"target":"ClipCommerceHarness"}],"settings":{"base":{"PRODUCT_BUNDLE_IDENTIFIER":"com.ioant.clip.commerce-harness.tests","TEST_HOST":"$(BUILT_PRODUCTS_DIR)/ClipCommerceHarness.app/Contents/MacOS/ClipCommerceHarness","BUNDLE_LOADER":"$(TEST_HOST)"}}}},
 "schemes":{"ClipCommerceHarness":{"build":{"targets":{"ClipCommerceHarness":"all"}},"test":{"targets":["ClipCommerceHarnessTests"],"config":"Debug"},"run":{"config":"Debug","storeKitConfiguration":"Harness/ClipCommerce.storekit"}}}}
 (root/"project.yml").write_text(json.dumps(spec))

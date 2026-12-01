@@ -7,6 +7,7 @@ struct LibraryIssue {
     init(_ key: String, detail: String? = nil) { self.key = key; self.detail = detail }
     init(_ error: Error) {
         switch error {
+        case ClipPurchasePolicy.LimitError.localClipLimit: self.init("settings.purchase.localLimitReached")
         case WebCapture.ImportError.tooLarge: self.init("error.capture.large")
         case WebCapture.ImportError.unsupported: self.init("error.capture.format")
         case WebCapture.ImportError.empty: self.init("error.capture.empty")

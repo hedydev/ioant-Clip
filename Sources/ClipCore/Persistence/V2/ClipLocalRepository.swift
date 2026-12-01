@@ -44,15 +44,17 @@ public final class ClipLocalRepository {
     }
     public let assets: ClipAssetStore
     private let db: OpaquePointer
+    private let maximumLocalClips: Int?
     private let lease: ClipLibraryLease
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
 
-    public convenience init(root: URL, create: Bool = true) throws {
-        try self.init(root: root, create: create, exclusive: false)
+    public convenience init(root: URL, create: Bool = true, maximumLocalClips: Int? = nil) throws {
+        try self.init(root: root, create: create, exclusive: false, maximumLocalClips: maximumLocalClips)
     }
 
-    private init(root: URL, create: Bool, exclusive: Bool) throws {
+    private init(root: URL, create: Bool, exclusive: Bool, maximumLocalClips: Int? = nil) throws {
+        self.maximumLocalClips = maximumLocalClips
         let fm = FileManager.default
         if create { try fm.createDirectory(at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700]) }
         lease = try ClipLibraryLease(root: root, exclusive: exclusive)
@@ -638,6 +640,12 @@ public final class ClipLocalRepository {
     }
 
     private func insertRecord(id: UUID, title: String, created: Date, marker: ClipMarker?, tags: [String], parts: [IndexedPart]) throws {
+        // Every new row (capture/import/merge/cloud copy) goes through this
+        // function inside BEGIN IMMEDIATE. Count actual unfiltered local rows,
+        // not a UI snapshot, so simultaneous writers cannot exceed the limit.
+        if let maximumLocalClips, try count(where: "", args: []) >= maximumLocalClips {
+            throw ClipPurchasePolicy.LimitError.localClipLimit
+        }
         try execute("INSERT INTO clips VALUES (?,?,?,?,?,0)",
                     [.text(id.uuidString),.text(title),.text(Self.searchKey(title)),.real(created.timeIntervalSinceReferenceDate),
                      try marker.map { .blob(try encoder.encode($0)) } ?? .null])

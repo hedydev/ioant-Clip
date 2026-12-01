@@ -27,8 +27,8 @@ public actor ClipCloudImportWorker {
     private let transport: any ClipCloudDownloadTransport
     private var working = false
 
-    public init(root: URL, transport: any ClipCloudDownloadTransport) throws {
-        repository = try ClipLocalRepository(root:root,create:false)
+    public init(root: URL, transport: any ClipCloudDownloadTransport, maximumLocalClips: Int? = nil) throws {
+        repository = try ClipLocalRepository(root:root,create:false,maximumLocalClips:maximumLocalClips)
         self.transport = transport
     }
 

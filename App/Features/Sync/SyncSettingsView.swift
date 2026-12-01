@@ -21,12 +21,20 @@ struct SyncSettingsView: View {
                 } else if store.activeCloudAccount == nil {
                     Text(verbatim: language.localized("sync.disconnected")).foregroundStyle(.secondary)
                     ModalDescription(key:"sync.v2.localFirst")
-                    Button(language.localized("sync.connect")) { confirmConnect = true }
-                        .buttonStyle(.borderedProminent)
-                        .disabled(store.cloudBusy)
-                        .accessibilityIdentifier("clip-v2-cloud-connect")
+                    if store.permitsCloudActivation {
+                        Button(language.localized("sync.connect")) { confirmConnect = true }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(store.cloudBusy)
+                            .accessibilityIdentifier("clip-v2-cloud-connect")
+                    } else {
+                        ModalDescription(key: "settings.purchase.cloudRequired")
+                        PurchaseSettingsSection()
+                    }
                 } else {
                     Label { Text(verbatim: language.localized("sync.bound")) } icon: { Image(systemName:"icloud") }
+                    if !store.permitsCloudActivation {
+                        ModalDescription(key: "settings.purchase.cloudRecoveryOnly")
+                    }
                     if let account = store.activeCloudAccount {
                         LabeledContent {
                             Text(verbatim: accountDisplayCode(account)).monospacedDigit().textSelection(.enabled)
@@ -65,7 +73,7 @@ struct SyncSettingsView: View {
                             }
                         } label: { Text(verbatim: language.localized("sync.v2.budget")) }
                         Button(language.localized("sync.v2.changeBudget")) { showBudget = true }
-                            .disabled(store.cloudBusy)
+                            .disabled(store.cloudBusy || !store.permitsCloudActivation)
                             .accessibilityIdentifier("clip-v2-cloud-budget")
                         ModalDescription(key:"sync.v2.estimateNotice")
                     }

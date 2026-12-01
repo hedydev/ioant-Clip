@@ -6,6 +6,7 @@ public enum CaptureInbox {
     public struct Result: Equatable, Sendable {
         public var imported: [UUID] = []
         public var failures: [String] = []
+        public var blockedByLocalLimit = false
     }
     public static func drain(directory: URL, libraryURL: URL, library: inout NoteLibrary) throws -> Result {
         try drain(directory: directory) { id, read in
@@ -55,6 +56,10 @@ public enum CaptureInbox {
                     result.imported.append(id)
                 }
                 try fm.removeItem(at: file)
+            } catch ClipPurchasePolicy.LimitError.localClipLimit {
+                // Keep this file and all later captures, without a false success receipt.
+                result.blockedByLocalLimit = true
+                break
             } catch { result.failures.append(file.lastPathComponent) }
         }
         return result

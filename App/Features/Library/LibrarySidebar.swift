@@ -126,6 +126,15 @@ struct LibrarySidebar: View {
             ExtensionStatusEntry(showingDetails: $extensionDetails)
             Divider()
             #endif
+            if store.captureWaitingForSpace {
+                Button { appSettings = true } label: {
+                    Label { Text(verbatim: language.localized("settings.purchase.captureWaiting")) }
+                          icon: { Image(systemName: "tray") }
+                        .font(.caption).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .buttonStyle(.plain).padding(LayoutMetrics.small)
+            }
             if let issue = store.captureInboxIssue {
                 Label { Text(verbatim: language.localized(issue)) }
                       icon: { Image(systemName: "exclamationmark.triangle") }
@@ -297,7 +306,11 @@ struct LibrarySidebar: View {
             if selecting {
                 Text("library.selected \(checked.count)")
             } else {
-                Text("library.count \(total)")
+                if let limit = store.localClipLimit {
+                    Text(verbatim: "\(language.localized("settings.purchase.localClips")) · \(store.totalCount)/\(limit)")
+                } else {
+                    Text("library.count \(total)")
+                }
             }
             Spacer(minLength: 0)
             if store.libraryWriteBusy {

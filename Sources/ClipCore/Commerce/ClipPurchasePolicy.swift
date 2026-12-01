@@ -1,6 +1,18 @@
 import Foundation
 public enum ClipPurchasePolicy {
     public enum Access: Equatable, Sendable { case notConfigured, free, pro, unverified }
+    public static let freeLocalClipLimit = 15
+    public enum LimitError: Swift.Error, Equatable, Sendable { case localClipLimit }
+    public static func maximumLocalClips(for access: Access) -> Int? {
+        // Existing unpaid development/preview lanes are deliberately unrestricted.
+        switch access {
+        case .notConfigured, .pro: nil
+        case .free, .unverified: freeLocalClipLimit
+        }
+    }
+    public static func permitsCloudActivation(for access: Access) -> Bool {
+        access == .pro || access == .notConfigured
+    }
     public struct Evidence: Sendable {
         public let productID: String
         public let verified: Bool

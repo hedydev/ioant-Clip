@@ -5986,6 +5986,111 @@
         }
       }
     },
+    "settings.purchase.captureWaiting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shared captures are waiting for a free local clip slot. Nothing has been deleted."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分享采集内容正在等待本地收藏名额，未删除任何内容。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分享擷取內容正在等待本機收藏名額，未刪除任何內容。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共有内容は空き件数を待機中です。削除されていません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "공유 캡처가 로컬 빈 자리를 기다리고 있습니다. 삭제되지 않았습니다."
+          }
+        }
+      }
+    },
+    "settings.purchase.cloudRecoveryOnly": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New uploads are paused without Pro. Existing cloud data can be managed or retrieved within the local clip limit."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未获得 Pro 权益时暂停新上传。已有云端数据仍可管理，并在本地条数上限内取回。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未取得 Pro 權益時暫停新上傳。現有雲端資料仍可管理，並在本機筆數上限內取回。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proがない場合、新規アップロードは停止します。既存のクラウドデータは管理・件数制限内で取得できます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro 없이 새 업로드는 중지됩니다. 기존 클라우드 데이터는 관리하거나 로컬 제한 내에서 가져올 수 있습니다."
+          }
+        }
+      }
+    },
+    "settings.purchase.cloudRequired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud sync requires Pro. Enable cloud separately after purchase."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud 云同步需要 Pro。购买后仍需单独开启云存储。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud 雲端同步需要 Pro。購買後仍須另行開啟雲端儲存。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud同期にはProが必要です。購入後に別途有効にしてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud 동기화에는 Pro가 필요하며 구매 후 별도로 켜야 합니다."
+          }
+        }
+      }
+    },
     "settings.purchase.failed": {
       "extractionState": "manual",
       "localizations": {
@@ -6087,6 +6192,76 @@
           "stringUnit": {
             "state": "translated",
             "value": "구매는 App Store 계정을 사용합니다. 로컬 보관과 iCloud 저장은 독립적입니다."
+          }
+        }
+      }
+    },
+    "settings.purchase.localClips": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local clips"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本地收藏"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本機收藏"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ローカルの保存件数"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "로컬 보관"
+          }
+        }
+      }
+    },
+    "settings.purchase.localLimitReached": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free supports 15 local clips. Delete a clip to free a slot or unlock Pro. Existing clips are retained."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "免费版本地最多保存 15 条 Clip。删除一条收藏释放名额，或解锁 Pro。已有收藏不会被删除。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "免費版本機最多儲存 15 筆 Clip。刪除一筆收藏以釋出名額，或解鎖 Pro。現有收藏不會被刪除。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無料版は15件まで保存できます。1件削除するかProを解除してください。既存の保存内容は保持されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "무료는 로컬 15개까지 저장합니다. 한 개를 삭제하거나 Pro를 해제하세요. 기존 보관은 유지됩니다."
           }
         }
       }
@@ -6227,6 +6402,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pro · 평생"
+          }
+        }
+      }
+    },
+    "settings.purchase.proFeatures": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free: up to 15 local clips. Pro: no local clip count limit and optional iCloud storage. Cloud must be enabled separately."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "免费版：本地最多 15 条 Clip。Pro：不限本地条数，可选择开启 iCloud 云存储。购买不会自动开启云同步。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "免費版：本機最多 15 筆 Clip。Pro：不限本機筆數，可選擇開啟 iCloud 雲端儲存。購買不會自動開啟同步。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無料版はローカル15件まで。Proは件数無制限で、iCloudは別途有効にできます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "무료는 로컬 15개까지, Pro는 개수 제한 없이 iCloud를 별도로 켤 수 있습니다."
           }
         }
       }
@@ -6437,6 +6647,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "구매"
+          }
+        }
+      }
+    },
+    "settings.purchase.unlimited": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No clip count limit"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不限收藏条数"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不限收藏筆數"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "件数制限なし"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "개수 제한 없음"
           }
         }
       }

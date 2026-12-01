@@ -24,6 +24,7 @@ import Combine
                 AppLocaleScope(preferences: language) { LibraryView().environmentObject(store).environmentObject(updates).environmentObject(purchase) }
             }
                 .defaultAppStorage(ClipPreferencesScope.defaults)
+                .onReceive(purchase.$access) { store.updatePurchaseAccess($0) }
                 .task { await purchase.observeTransactions() }
                 .task { await purchase.recoverUnfinishedTransactions() }
                 .task(id: scenePhase) {

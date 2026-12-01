@@ -205,6 +205,11 @@ struct LibraryView: View {
         .alert(Text(verbatim: store.error == nil ? language.localized("sync.v2.resultTitle") : "ioant-Clip"),
                isPresented: Binding(get: { store.error != nil || store.cloudBatchSummary != nil },
                                     set: { if !$0 { dismissResult() } })) {
+            if store.error?.key == "settings.purchase.localLimitReached" {
+                Button { dismissResult(); appSettings = true } label: {
+                    Text(verbatim: language.localized("settings.purchase.title"))
+                }
+            }
             Button { dismissResult() } label: { Text(verbatim: language.localized("common.ok")) }
         } message: {
             Text(verbatim: resultMessage)

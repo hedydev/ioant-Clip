@@ -2,6 +2,7 @@ import SwiftUI
 struct PurchaseSettingsSection: View {
     @EnvironmentObject private var purchase: ClipPurchaseController
     @EnvironmentObject private var language: LanguagePreferences
+    @EnvironmentObject private var store: LocalLibraryStore
     private var statusKey: String {
         switch purchase.access {
         case .notConfigured: "settings.purchase.preview"
@@ -13,6 +14,12 @@ struct PurchaseSettingsSection: View {
     var body: some View {
         ModalSection(title: "settings.purchase.title") {
             LabeledContent { Text(verbatim: language.localized(statusKey)) } label: { Text(verbatim: language.localized("settings.purchase.status")) }
+            LabeledContent {
+                if let limit = store.localClipLimit {
+                    Text(verbatim: "\(store.totalCount) / \(limit)").monospacedDigit()
+                } else { Text(verbatim: language.localized("settings.purchase.unlimited")) }
+            } label: { Text(verbatim: language.localized("settings.purchase.localClips")) }
+            ModalDescription(key: "settings.purchase.proFeatures")
             if let code = purchase.accountCode {
                 LabeledContent { Text(verbatim: code).monospacedDigit().textSelection(.enabled) }
                 label: { Text(verbatim: language.localized("settings.purchase.accountCode")) }
