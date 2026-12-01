@@ -150,6 +150,9 @@ struct LibrarySidebar: View {
             List {
                 if rows.isEmpty && loadedRequest != request {
                     ProgressView().controlSize(.small)
+                        #if os(macOS)
+                        .listRowBackground(Color.clear)
+                        #endif
                 } else if rows.isEmpty {
                     Label(query.isEmpty ? LocalizedStringKey("library.noClips") : LocalizedStringKey("library.noResults"), systemImage: query.isEmpty ? "tray" : "magnifyingglass")
                         .font(.subheadline).foregroundStyle(.secondary)
@@ -157,6 +160,9 @@ struct LibrarySidebar: View {
                         .padding(.horizontal, LayoutMetrics.large)
                         .listRowInsets(clipRowInsets)
                         .listRowSeparator(.hidden)
+                        #if os(macOS)
+                        .listRowBackground(Color.clear)
+                        #endif
                 }
                 ForEach(rows) { note in
                     Button { open(note) } label: {
@@ -178,6 +184,11 @@ struct LibrarySidebar: View {
                 }
             }
             .listStyle(.plain)
+            #if os(macOS)
+            // Keep the NavigationSplitView's native sidebar material visible
+            // through the list, including its empty scroll area.
+            .scrollContentBackground(.hidden)
+            #endif
             .contentMargins(.top, 0, for: .scrollContent)
             .accessibilityIdentifier("clip-list")
             #if os(macOS)
