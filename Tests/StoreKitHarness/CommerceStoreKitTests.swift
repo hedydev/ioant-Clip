@@ -54,7 +54,7 @@ final class CommerceStoreKitTests: XCTestCase {
             return
         }
         print("STOREKIT_STAGE testPurchase.returned")
-        try await waitForObservedAccess(.pro, controller)
+        try await waitFor(.pro, controller)
         var foundXcode = false
         for await result in StoreKit.Transaction.currentEntitlements {
             if case .verified(let transaction) = result,
@@ -84,7 +84,7 @@ final class CommerceStoreKitTests: XCTestCase {
         let transaction = try XCTUnwrap(session.allTransactions().first { $0.productIdentifier == ClipPurchaseController.proposedProductID })
         print("STOREKIT_STAGE refund.begin")
         try session.refundTransaction(identifier: transaction.identifier)
-        try await waitForObservedAccess(.free, restored)
+        try await waitFor(.free, restored)
         XCTAssertEqual(ClipPurchasePolicy.maximumLocalClips(for:restored.access),15)
         XCTAssertFalse(ClipPurchasePolicy.permitsCloudActivation(for:restored.access))
         print("PASS: refund removes Pro entitlement")
@@ -92,14 +92,6 @@ final class CommerceStoreKitTests: XCTestCase {
         XCTAssertEqual(restored.access, .free)
         XCTAssertEqual(restored.notice, "settings.purchase.none")
         print("PASS: restore without valid purchase remains Free")
-    }
-
-    @MainActor private func waitForObservedAccess(_ expected: ClipPurchasePolicy.Access, _ controller: ClipPurchaseController) async throws {
-        for _ in 0..<40 {
-            if controller.access == expected { return }
-            try await Task.sleep(for: .milliseconds(250))
-        }
-        throw NSError(domain: "CommerceHarness.TransactionUpdateTimeout", code: 1, userInfo: [NSLocalizedDescriptionKey: "Transaction updates did not produce \(expected); got \(controller.access)"])
     }
 
     @MainActor private func waitFor(_ expected: ClipPurchasePolicy.Access, _ controller: ClipPurchaseController) async throws {
