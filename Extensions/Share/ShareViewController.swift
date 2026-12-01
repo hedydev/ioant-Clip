@@ -1,5 +1,6 @@
 import UIKit
 import UniformTypeIdentifiers
+import WebKit
 
 /// A deliberate Save tap is required. Safari supplies its page capture
 /// through the same share item channel as other source attachments.
@@ -7,6 +8,8 @@ final class ShareViewController: UIViewController {
     private let status = UILabel()
     private let save = UIButton(type: .system)
     private var working = false
+    private var fallbackEnvelope: Data?
+    private var pageLoader: ShareURLPageLoader?
     private lazy var language = CaptureLanguage.read(from: CaptureLanguage.groupFile)
         ?? CaptureLanguage.resolve(selection: "system", preferred: Locale.preferredLanguages)
     private func localized(_ key: String) -> String {
@@ -50,16 +53,26 @@ final class ShareViewController: UIViewController {
                 let items = (extensionContext?.inputItems as? [NSExtensionItem]) ?? []
                 let providers = items.flatMap { $0.attachments ?? [] }
                 guard providers.count <= ShareCaptureComposer.maxProviders else { throw WebCapture.ImportError.unsupported }
-                let envelope = try await captureEnvelope(items: items, providers: providers)
+                let envelope: Data
+                if let fallbackEnvelope {
+                    envelope = fallbackEnvelope
+                } else {
+                    envelope = try await captureEnvelope(items: items, providers: providers)
+                }
                 _ = try SharedCaptureInbox.enqueue(envelope)
                 try? SharedExtensionEvidence.record(.share, activity: .queued)
                 extensionContext?.completeRequest(returningItems: [], completionHandler: nil)
             } catch {
-                switch error {
+                if fallbackEnvelope != nil {
+                    status.text = localized("share.pageUnavailable")
+                    save.setTitle(localized("share.saveLinkOnly"), for: .normal)
+                } else {
+                    switch error {
                 case WebCapture.ImportError.tooLarge: status.text = localized("error.capture.large")
                 case WebCapture.ImportError.unsupported: status.text = localized("error.capture.format")
                 case WebCapture.ImportError.empty: status.text = localized("error.capture.empty")
                 default: status.text = localized("share.error")
+                    }
                 }
                 working = false
                 save.isEnabled = true
@@ -106,6 +119,21 @@ final class ShareViewController: UIViewController {
                 try composer.addText(text)
             } else { throw WebCapture.ImportError.unsupported }
         }
-        return try composer.envelope()
+        let fallback = try composer.envelope()
+        guard let url = composer.pageCandidate else { return fallback }
+        // Chrome/other browsers usually give us only a URL. Reload in a
+        // temporary local WebKit context, not the source browser's session.
+        status.text = localized("share.loadingPage")
+        let loader = ShareURLPageLoader(width: max(320, view.bounds.width))
+        pageLoader = loader
+        defer { pageLoader = nil }
+        do {
+            return try await loader.capture(url)
+        } catch {
+            // Do not claim that a link is a full webpage. Require another
+            // explicit Save tap to retain the link if retrieval fails.
+            fallbackEnvelope = fallback
+            throw error
+        }
     }
 }

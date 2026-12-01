@@ -48,6 +48,18 @@ public struct ShareCaptureComposer {
         return data
     }
 
+    /// A URL-only browser share has no DOM. Explicit text/image shares
+    /// remain local; an exact URL in plain text also qualifies.
+    public var pageCandidate: URL? {
+        guard image == nil else { return nil }
+        if links.count == 1 { return URL(string: links[0]) }
+        guard links.isEmpty, text.count == 1, let url = URL(string: text[0]),
+              !text[0].contains(where: { $0.isWhitespace }) else { return nil }
+        var check = Self()
+        guard (try? check.addURL(url)) != nil else { return nil }
+        return url
+    }
+
     public func envelope() throws -> Data {
         var combined = text.joined(separator: "\n")
         for link in links where !combined.contains(link) {

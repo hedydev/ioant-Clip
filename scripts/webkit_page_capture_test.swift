@@ -64,6 +64,24 @@ import WebKit
             throw NSError(domain:"SafariSharePreprocessing",code:1)
         }
         print("PASS: Safari Share callback returned page HTML and text")
+        // Same offline snapshot rendered in a phone-width native view.
+        let narrow = WKWebView(frame: NSRect(x:0,y:0,width:390,height:760))
+        let narrowWindow = NSWindow(contentRect:narrow.frame,styleMask:[.borderless],backing:.buffered,defer:false)
+        narrowWindow.isReleasedWhenClosed = false
+        narrowWindow.contentView = narrow
+        defer { narrowWindow.contentView=nil; narrowWindow.close() }
+        let narrowObserver = Observer()
+        narrow.navigationDelegate = narrowObserver
+        narrow.loadHTMLString(Note.document(for:sharePage.part),baseURL:nil)
+        try await wait(narrowObserver)
+        try await PreviewGeometry.fitToViewport(of:narrow)
+        let fit = try await narrow.evaluateJavaScript("""
+        (()=>{const stage=document.querySelector('[data-ioant-layout=page]')?.firstElementChild;
+        const r=stage?.getBoundingClientRect();return !!r && r.left>=-1 && r.right<=391 &&
+        document.documentElement.scrollWidth<=391 && document.body.innerText.includes('Second result title');})()
+        """) as? Bool
+        guard fit == true else { throw NSError(domain:"MobileShareFit",code:1) }
+        print("PASS: phone-width archived page fits viewport without horizontal overflow")
         let part=NotePart(html:html,text:text)
         let preview=previewWebView(PreviewCoordinator())
         let previewObserver=Observer()

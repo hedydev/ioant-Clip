@@ -42,6 +42,21 @@ final class ExtensionCaptureTests: XCTestCase {
         XCTAssertThrowsError(try composer.addPNG(png))
         XCTAssertThrowsError(try composer.addURL(URL(fileURLWithPath:"/example")))
     }
+    func testURLShareCandidate() throws {
+        let link = URL(string: "https://example.com/article")!
+        var chrome = ShareCaptureComposer()
+        try chrome.addText("Article title")
+        try chrome.addURL(link)
+        XCTAssertEqual(chrome.pageCandidate, link)
+        var text = ShareCaptureComposer()
+        try text.addText(link.absoluteString)
+        XCTAssertEqual(text.pageCandidate, link)
+        var plain = ShareCaptureComposer()
+        try plain.addText("See https://example.com/article")
+        XCTAssertNil(plain.pageCandidate)
+        try chrome.addURL(URL(string:"https://example.org")!)
+        XCTAssertNil(chrome.pageCandidate)
+    }
     func testSafariShareUsesTheRenderedPageEnvelope() throws {
         let capture = WebCapture(version: 1, title: "Example", sourceURL: "https://example.com/", mode: "page",
                                  html: "<main><h1>Example article</h1></main>", text: "Example article", truncated: false)
