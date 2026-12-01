@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Reconcile only the two designated simulator activations after prior partial update; no recompilation",
+  "steps": [
+    {
+      "name": "recover_iphone_ipad",
+      "runtime": "python",
+      "script": "scripts/recover_daily_simulators.py",
+      "timeoutSeconds": 360
+    }
+  ],
+  "artifacts": []
+}
