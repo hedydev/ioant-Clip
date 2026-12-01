@@ -5,7 +5,7 @@
     {
       "name": "staged_storekit_macos",
       "runtime": "bash",
-      "script": "scripts/test_storekit_harness.sh macOS",
+      "script": "scripts/test_storekit_macos_harness.sh",
       "timeoutSeconds": 480
     }
   ],
