@@ -16,6 +16,11 @@ import CloudKit
     @Published var error: LibraryIssue?
     @Published private(set) var cleanupScheduled = false
     @Published private(set) var activeCloudAccount: SyncAccount?
+    // Session-only identity evidence; a saved binding alone is not a connection.
+    @Published private(set) var verifiedCloudAccount: SyncAccount?
+    var cloudConnected: Bool {
+        cloudAvailable && activeCloudAccount != nil && activeCloudAccount == verifiedCloudAccount
+    }
     @Published private(set) var cloudBusy = false
     struct CloudActivity: Equatable, Sendable {
         let clipID: UUID
@@ -33,6 +38,7 @@ import CloudKit
     @Published private(set) var cloudIssue: String?
     private var cloudTransport: CloudKitV2TransactionTransport?
     private var cloudAccountEpoch = 0
+    private var cloudIdentityCheck = 0
     @Published private(set) var cloudAccountHistory = CloudAccountHistory()
 
     private func saveCloudAccountHistory() {
@@ -60,6 +66,7 @@ import CloudKit
     func cloudAccountDidChange() {
         guard cloudAvailable else { return }
         cloudAccountEpoch += 1
+        verifiedCloudAccount = nil
         cloudTransport = nil
         cloudUsage = nil
         guard activeCloudAccount != nil || cloudBusy else { return }
@@ -95,13 +102,27 @@ import CloudKit
     /// Never changes enrollment or accesses the cloud catalog.
     func verifyV2CloudAccount(_ expected: SyncAccount) async -> String {
         guard cloudAvailable, activeCloudAccount == expected else { return "sync.v2.accountUnverified" }
+        cloudIdentityCheck += 1
+        let check = cloudIdentityCheck
+        let epoch = cloudAccountEpoch
         do {
             let current = try await v2Transport().identity()
-            guard activeCloudAccount == expected else { return "sync.v2.accountUnverified" }
-            if current == expected { rememberCloudAccount(expected); return "sync.v2.accountVerified" }
+            guard !Task.isCancelled, activeCloudAccount == expected,
+                  epoch == cloudAccountEpoch, check == cloudIdentityCheck else { return "sync.v2.accountUnverified" }
+            if current == expected {
+                verifiedCloudAccount = expected
+                rememberCloudAccount(expected)
+                return "sync.v2.accountVerified"
+            }
             cloudAccountDidChange()
             return "sync.v2.accountMismatch"
-        } catch { return "sync.v2.accountUnverified" }
+        } catch {
+            if !Task.isCancelled, activeCloudAccount == expected,
+               epoch == cloudAccountEpoch, check == cloudIdentityCheck {
+                verifiedCloudAccount = nil
+            }
+            return "sync.v2.accountUnverified"
+        }
     }
 
     /// Called only after explicit consent; does not enumerate or upload clips.
@@ -120,6 +141,8 @@ import CloudKit
             guard try await transport.identity() == account, epoch == cloudAccountEpoch else { throw ClipCloudQueueError.inactiveAccount }
             try repository.setActiveCloudAccount(account)
             activeCloudAccount = account
+            verifiedCloudAccount = account
+            cloudIdentityCheck += 1
             rememberCloudAccount(account)
             cloudUsage = nil
             listRevision += 1
@@ -137,6 +160,8 @@ import CloudKit
         guard !cloudBusy, let repository else { return }
         do {
             try repository.setActiveCloudAccount(nil)
+            cloudAccountEpoch += 1
+            verifiedCloudAccount = nil
             activeCloudAccount = nil
             cloudUsage = nil
             cloudIssue = nil
