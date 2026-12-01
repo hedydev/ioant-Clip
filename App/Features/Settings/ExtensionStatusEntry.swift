@@ -5,6 +5,7 @@ import SwiftUI
 struct ExtensionStatusEntry: View {
     @EnvironmentObject private var language: LanguagePreferences
     @Environment(\.scenePhase) private var phase
+    @Environment(\.clipTheme) private var theme
     @StateObject private var model = ExtensionStatusModel()
     @Binding var showingDetails: Bool
 
@@ -35,14 +36,27 @@ struct ExtensionStatusEntry: View {
             .padding(.vertical, LayoutMetrics.small)
             .contentShape(Rectangle())
             #else
-            Image(systemName: "puzzlepiece")
+            // Match the adjacent native toolbar symbols. Keep the status
+            // indicator inside the label's measured bounds: a negative
+            // offset can be clipped by UIKit's toolbar button mask.
+            Image(systemName: "safari")
+                .font(.system(size: 18, weight: .medium))
+                .symbolRenderingMode(.monochrome)
+                .foregroundStyle(theme.action)
+                .frame(width: 28, height: 24)
                 .overlay(alignment: .topTrailing) {
-                    Circle().fill(model.safariColor).frame(width: 7, height: 7)
-                        .offset(x: 3, y: -2)
+                    Circle()
+                        .fill(model.safariColor)
+                        .frame(width: 6, height: 6)
+                        .padding(1)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
                 }
             #endif
         }
+        #if os(macOS)
         .buttonStyle(.plain)
+        #endif
         .accessibilityIdentifier("clip-extension-status")
         .accessibilityLabel(Text(verbatim: language.localized("settings.extensions")))
         .accessibilityValue(Text(verbatim: language.localized(model.safari.label)))

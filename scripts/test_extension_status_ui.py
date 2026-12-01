@@ -11,3 +11,16 @@ assert 'ExtensionStatusEntry(showingDetails: $extensionDetails)' in sidebar
 assert 'onChange(of: phase)' in entry
 assert 'onChange(of: showingDetails)' in entry
 print("PASS: platform extension status entry and evidence contracts")
+
+mobile=entry.split('// Match the adjacent native toolbar symbols.',1)[1].split('#endif',1)[0]
+assert 'Image(systemName: "safari")' in mobile
+assert '.font(.system(size: 18, weight: .medium))' in mobile
+assert '.symbolRenderingMode(.monochrome)' in mobile
+assert '.foregroundStyle(theme.action)' in mobile
+assert '.frame(width: 28, height: 24)' in mobile
+assert '.frame(width: 6, height: 6)' in mobile and '.padding(1)' in mobile
+assert '.offset(' not in mobile and '.fixedSize(' not in mobile
+assert '.fill(model.safariColor)' in mobile
+assert '.accessibilityHidden(true)' in mobile and '.allowsHitTesting(false)' in mobile
+assert '#if os(macOS)\n        .buttonStyle(.plain)\n        #endif' in entry
+print("PASS: iOS native browser toolbar label, theme tint, in-bounds semantic status indicator")
