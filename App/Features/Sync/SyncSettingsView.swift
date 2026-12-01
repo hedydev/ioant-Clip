@@ -7,6 +7,7 @@ struct SyncSettingsView: View {
     @State private var confirmConnect = false
     @State private var showBudget = false
     @State private var accountVerification = "sync.v2.accountChecking"
+    @State private var accountAlias = ""
 
     private let limits: [Int64] = [536870912,1073741824,2147483648,5368709120,10737418240]
 
@@ -32,6 +33,12 @@ struct SyncSettingsView: View {
                         } label: { Text(verbatim: language.localized("sync.v2.accountCode")) }
                         Text(verbatim: language.localized(accountVerification)).font(.caption).foregroundStyle(.secondary)
                         ModalDescription(key:"sync.v2.accountPrivacy")
+                        if accountVerification == "sync.v2.accountVerified" {
+                            TextField("sync.v2.accountAlias", text: $accountAlias)
+                                .textFieldStyle(.roundedBorder)
+                            Button("common.save") { store.renameCloudAccount(account, alias: accountAlias) }
+                                .buttonStyle(.bordered)
+                        }
                     }
                     ModalDescription(key:"sync.v2.localFirst")
                     HStack {
@@ -72,6 +79,24 @@ struct SyncSettingsView: View {
                     ModalDescription(key:issue)
                 }
             }
+            if !store.cloudAccountHistory.entries.isEmpty {
+                ModalSection(title: "sync.v2.accountHistory") {
+                    ForEach(store.cloudAccountHistory.entries) { entry in
+                        VStack(alignment: .leading, spacing: LayoutMetrics.small) {
+                            LabeledContent {
+                                Text(LocalizedStringKey(store.activeCloudAccount.map(CloudAccountHistory.key) == entry.id ? "sync.v2.accountCurrent" : "sync.v2.accountOffline"))
+                                    .foregroundStyle(.secondary)
+                            } label: { Text(verbatim: entry.alias ?? String(entry.id.prefix(10))) }
+                            if let bytes = entry.estimatedBytes, let count = entry.clipCount, let date = entry.measuredAt {
+                                usageRow("sync.v2.lastKnownUsage",bytes:bytes)
+                                LabeledContent { Text(count,format:.number) } label: { Text("sync.v2.cloudClips") }
+                                Text(date,format:.dateTime.year().month().day().hour().minute()).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    ModalDescription(key: "sync.v2.accountSwitchHelp")
+                }
+            }
             if store.cloudAvailable, let account = store.activeCloudAccount {
                 CloudQueueSection(account:account).id(account)
                 CloudCatalogSection(account:account).id(account)
@@ -84,6 +109,7 @@ struct SyncSettingsView: View {
             let result = await store.verifyV2CloudAccount(account)
             guard !Task.isCancelled, store.activeCloudAccount == account else { return }
             accountVerification = result
+            accountAlias = store.cloudAccountHistory.entries.first { $0.id == CloudAccountHistory.key(account) }?.alias ?? ""
         }
         .confirmationDialog(Text(verbatim: language.localized("sync.consent.title")),isPresented:$confirmConnect,titleVisibility:.visible) {
             Button(language.localized("sync.connect")) { Task { await store.connectV2Cloud() } }
@@ -102,8 +128,7 @@ struct SyncSettingsView: View {
 
     private func accountDisplayCode(_ account: SyncAccount) -> String {
         // Short local comparison code, not a login identifier or Apple email.
-        SHA256.hash(data: Data(account.accountID.utf8)).prefix(5)
-            .map { String(format: "%02X", Int($0)) }.joined()
+        String(CloudAccountHistory.key(account).prefix(10))
     }
 
     private func usageRow(_ key: String, bytes: Int64) -> some View {

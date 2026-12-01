@@ -1,5 +1,7 @@
 #if !CLIP_CLOUDKIT_SMOKE && !CLIP_CLOUDKIT_SIM_SMOKE
 import SwiftUI
+import CloudKit
+import Combine
 
 @main struct ClipApp: App {
     @StateObject private var store = LocalLibraryStore()
@@ -24,7 +26,12 @@ import SwiftUI
                 .defaultAppStorage(ClipPreferencesScope.defaults)
                 .task { await purchase.observeTransactions() }
                 .task(id: scenePhase) {
-                    if scenePhase == .active { await purchase.refreshEntitlements() }
+                    guard scenePhase == .active else { return }
+                    await purchase.refreshEntitlements()
+                    if let account = store.activeCloudAccount { _ = await store.verifyV2CloudAccount(account) }
+                }
+                .onReceive(NotificationCenter.default.publisher(for: .CKAccountChanged)) { _ in
+                    store.cloudAccountDidChange()
                 }
             #if os(macOS)
                 .frame(minWidth: PresentationMetrics.mainMinimum.width, minHeight: PresentationMetrics.mainMinimum.height)

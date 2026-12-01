@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import OSLog
+import CloudKit
 
 /// Daily V2 app: local storage is authoritative. The old cloud test lane is
 /// not instantiated by this store, even on signed builds.
@@ -31,6 +32,44 @@ import OSLog
     @Published private(set) var cloudUsage: ClipCloudUsage?
     @Published private(set) var cloudIssue: String?
     private var cloudTransport: CloudKitV2TransactionTransport?
+    private var cloudAccountEpoch = 0
+    @Published private(set) var cloudAccountHistory = CloudAccountHistory()
+
+    private func saveCloudAccountHistory() {
+        if let data = try? JSONEncoder().encode(cloudAccountHistory) {
+            ClipPreferencesScope.defaults.set(data, forKey: "ioant.clip.cloud.accountHistory.v1")
+        }
+    }
+    private func rememberCloudAccount(_ account: SyncAccount) {
+        cloudAccountHistory.remember(account)
+        saveCloudAccountHistory()
+    }
+    private func recordCloudUsage(_ usage: ClipCloudUsage, account: SyncAccount) {
+        guard activeCloudAccount == account else { return }
+        cloudUsage = usage
+        cloudAccountHistory.recordUsage(account, bytes: usage.estimatedUsedBytes, count: usage.synchronizedClips)
+        saveCloudAccountHistory()
+    }
+    func renameCloudAccount(_ account: SyncAccount, alias: String) {
+        guard activeCloudAccount == account else { return }
+        cloudAccountHistory.rename(account, alias: alias)
+        saveCloudAccountHistory()
+    }
+    /// Suspend authorization; retain local clips and account-scoped queue.
+    /// Requests already submitted remotely require reconciliation.
+    func cloudAccountDidChange() {
+        guard cloudAvailable else { return }
+        cloudAccountEpoch += 1
+        cloudTransport = nil
+        cloudUsage = nil
+        guard activeCloudAccount != nil || cloudBusy else { return }
+        do {
+            try repository?.setActiveCloudAccount(nil)
+            cloudIssue = "sync.v2.accountMismatch"
+        } catch { cloudIssue = "sync.v2.cloudError" }
+        activeCloudAccount = nil
+        listRevision += 1
+    }
 
     /// Only explicitly configured Development or Production lanes may construct a native
     /// V2 provider. Never call the legacy transport or enroll at launch.
@@ -58,7 +97,10 @@ import OSLog
         guard cloudAvailable, activeCloudAccount == expected else { return "sync.v2.accountUnverified" }
         do {
             let current = try await v2Transport().identity()
-            return current == expected ? "sync.v2.accountVerified" : "sync.v2.accountMismatch"
+            guard activeCloudAccount == expected else { return "sync.v2.accountUnverified" }
+            if current == expected { rememberCloudAccount(expected); return "sync.v2.accountVerified" }
+            cloudAccountDidChange()
+            return "sync.v2.accountMismatch"
         } catch { return "sync.v2.accountUnverified" }
     }
 
@@ -68,17 +110,22 @@ import OSLog
         cloudBusy = true
         cloudIssue = nil
         defer { cloudBusy = false }
+        let epoch = cloudAccountEpoch
         do {
             let transport = try v2Transport()
             let account = try await transport.identity()
+            guard epoch == cloudAccountEpoch else { throw ClipCloudQueueError.inactiveAccount }
             _ = try await transport.initializeNewZone(account:account)
             try Task.checkCancellation()
-            guard try await transport.identity() == account else { throw ClipCloudQueueError.inactiveAccount }
+            guard try await transport.identity() == account, epoch == cloudAccountEpoch else { throw ClipCloudQueueError.inactiveAccount }
             try repository.setActiveCloudAccount(account)
             activeCloudAccount = account
+            rememberCloudAccount(account)
             cloudUsage = nil
             listRevision += 1
-            cloudUsage = try await transport.usage(account:account)
+            let usage = try await transport.usage(account:account)
+            guard activeCloudAccount == account, epoch == cloudAccountEpoch else { return }
+            recordCloudUsage(usage, account:account)
         } catch {
             cloudIssue = "sync.v2.cloudError"
         }
@@ -105,7 +152,8 @@ import OSLog
         do {
             let transport = try v2Transport()
             let worker = try ClipCloudMaintenanceWorker(root:root,transport:transport)
-            cloudUsage = try await worker.usage(account:account)
+            let usage = try await worker.usage(account:account)
+            recordCloudUsage(usage, account:account)
         } catch {
             cloudUsage = nil
             cloudIssue = "sync.v2.cloudError"
@@ -419,7 +467,9 @@ import OSLog
         defer { cloudBusy = false }
         do {
             let worker = try ClipCloudMaintenanceWorker(root:root,transport:try v2Transport())
-            cloudUsage = try await worker.cleanup(account:preview.account,confirmed:preview)
+            let usage = try await worker.cleanup(account:preview.account,confirmed:preview)
+            guard activeCloudAccount == preview.account else { return false }
+            recordCloudUsage(usage, account:preview.account)
             return true
         } catch {
             cloudUsage = nil
@@ -435,7 +485,8 @@ import OSLog
         defer { cloudBusy = false }
         do {
             let worker = try ClipCloudMaintenanceWorker(root:root,transport:try v2Transport())
-            cloudUsage = try await worker.setBudget(account:account,expectedGeneration:snapshot.generation,bytes:bytes)
+            let usage = try await worker.setBudget(account:account,expectedGeneration:snapshot.generation,bytes:bytes)
+            recordCloudUsage(usage, account:account)
         } catch {
             cloudUsage = nil
             cloudIssue = "sync.v2.cloudError"
@@ -471,7 +522,13 @@ import OSLog
             try refresh(db)
             repository = db
             // Restore local authorization state only. No network at launch.
-            if cloudAvailable { activeCloudAccount = try db.activeCloudAccount() }
+            if cloudAvailable {
+                activeCloudAccount = try db.activeCloudAccount()
+                if let data = ClipPreferencesScope.defaults.data(forKey: "ioant.clip.cloud.accountHistory.v1"),
+                   let saved = try? JSONDecoder().decode(CloudAccountHistory.self, from:data) {
+                    cloudAccountHistory = saved
+                }
+            }
         } catch { self.error = LibraryIssue("error.library.open", detail: error.localizedDescription) }
     }
 

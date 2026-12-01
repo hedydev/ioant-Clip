@@ -9241,6 +9241,41 @@
         }
       }
     },
+    "sync.v2.accountAlias": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local account name"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本地账户名称"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本機帳戶名稱"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アカウントの表示名"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "계정 표시 이름"
+          }
+        }
+      }
+    },
     "sync.v2.accountChecking": {
       "extractionState": "manual",
       "localizations": {
@@ -9311,6 +9346,76 @@
         }
       }
     },
+    "sync.v2.accountCurrent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connected"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已连接"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已連線"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接続済み"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "연결됨"
+          }
+        }
+      }
+    },
+    "sync.v2.accountHistory": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Known iCloud accounts"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已使用的 iCloud 账户"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已使用的 iCloud 帳戶"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "利用した iCloud アカウント"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사용한 iCloud 계정"
+          }
+        }
+      }
+    },
     "sync.v2.accountMismatch": {
       "extractionState": "manual",
       "localizations": {
@@ -9346,6 +9451,41 @@
         }
       }
     },
+    "sync.v2.accountOffline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not connected"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未连接"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未連線"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未接続"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "연결 안 됨"
+          }
+        }
+      }
+    },
     "sync.v2.accountPrivacy": {
       "extractionState": "manual",
       "localizations": {
@@ -9377,6 +9517,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "Apple은 Clip에 계정 이메일을 제공하지 않습니다. 시스템 설정의 Apple 계정을 확인하세요. 이 코드는 비교용이며 계정이나 비밀번호가 아닙니다."
+          }
+        }
+      }
+    },
+    "sync.v2.accountSwitchHelp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch iCloud in system settings, then connect explicitly. Local clips and account-specific sync records remain. Historical usage is not live iCloud quota."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在系统设置中切换 iCloud，再手动连接。本地收藏和各账户同步记录保留。历史用量不是实时 iCloud 容量。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請在系統設定中切換 iCloud，再手動連線。本機收藏和各帳戶同步紀錄保留。歷史用量並非即時 iCloud 容量。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "システム設定で iCloud を切り替え、手動で接続してください。保存内容と同期記録は保持されます。過去の使用量は現在の容量ではありません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시스템 설정에서 iCloud를 전환한 뒤 직접 연결하세요. 로컬 보관과 계정별 동기화 기록은 유지됩니다. 이전 사용량은 실시간 용량이 아닙니다."
           }
         }
       }
@@ -10778,6 +10953,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "일괄 전송 한도 없이 이 버전을 다운로드할까요? 큰 클립은 저장 공간과 데이터를 많이 사용할 수 있으며 로컬 변경은 유지됩니다."
+          }
+        }
+      }
+    },
+    "sync.v2.lastKnownUsage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last known Clip usage (estimate)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上次记录的 Clip 占用（估算）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上次記錄的 Clip 用量（估算）"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前回の Clip 使用量（推定）"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "마지막 Clip 사용량(추정)"
           }
         }
       }
