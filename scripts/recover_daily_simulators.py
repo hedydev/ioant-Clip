@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import plistlib
+import re
 import subprocess
 import sys
 from simulator_frontend import show_device
@@ -47,13 +48,20 @@ def refresh(label, udid, device):
     print(label, device["name"], device["state"], flush=True)
     if device["state"] != "Booted":
         raise RuntimeError("Unexpected device state; no boot or reset in recovery")
-    apps = plistlib.loads(sim("listapps", udid).stdout.encode())
     installed_result = sim("get_app_container", udid, BUNDLE, "app", check=False)
     if installed_result.returncode:
         print(label, "get_app_container exit=", installed_result.returncode,
               "detail=", installed_result.stderr.strip()[:400], flush=True)
-        if BUNDLE in apps:
-            raise RuntimeError("Clip is registered but app path is inaccessible; no replacement")
+        raw = sim("listapps", udid).stdout.strip()
+        # simctl emits OpenStep dictionary syntax on some Xcode releases.
+        # Require recognizable non-empty app inventory and no Clip identifier.
+        try:
+            apps = plistlib.loads(raw.encode())
+            absent = isinstance(apps, dict) and bool(apps) and BUNDLE not in apps
+        except plistlib.InvalidFileException:
+            absent = raw.startswith("{") and raw.endswith("}") and "CFBundleIdentifier" in raw and BUNDLE not in raw
+        if not absent:
+            raise RuntimeError("Cannot establish Clip absent from simulator inventory; no replacement")
         print(label, "Clip absent in simulator app inventory; installing verified local debug artifact", flush=True)
         sim("install", udid, str(app), timeout=90)
     else:
