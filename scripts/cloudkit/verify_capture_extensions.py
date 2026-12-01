@@ -57,8 +57,13 @@ main_authorized = profile_group_authorized(app)
 print("Main App Group embedded profile authorized:",main_authorized)
 if not main_authorized:
     print("WARNING: main app profile lacks group.com.ioant.clip; runtime group access may be denied")
-expected = {"com.ioant.clip."+("macos" if mac else "ios")+".safari":"com.apple.Safari.web-extension"}
-if not mac: expected["com.ioant.clip.ios.share"]="com.apple.share-services"
+main_info = plistlib.loads((base/"Info.plist").read_bytes())
+production = main_info.get("ClipCloudKitProduction") == "YES"
+if production:
+    assert main_info["CFBundleIdentifier"] == "com.ioant.clip" and main_authorized
+prefix = ("com.ioant.clip.store." if production else "com.ioant.clip.") + ("macos" if mac else "ios")
+expected = {prefix+".safari":"com.apple.Safari.web-extension"}
+if not mac: expected[prefix+".share"]="com.apple.share-services"
 seen = set()
 for extension in (base/"PlugIns").glob("*.appex"):
     extbase = extension/"Contents" if mac else extension

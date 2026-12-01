@@ -686,9 +686,8 @@ import CloudKit
             pending.append((LibraryLocation.notesURL.deletingLastPathComponent().appending(path: "CaptureInbox"), .local))
         }
         #endif
-        #if CLIP_CAPTURE_EXTENSIONS && !CLIP_CLOUDKIT_PRODUCTION
-        // Production candidate must not drain an unscoped Development inbox.
-        // Enable only after environment-scoped extension routing is validated.
+        #if CLIP_CAPTURE_EXTENSIONS
+        // Production and Development resolve distinct shared inbox directories.
         if !LibraryLocation.isCloudReview, inboxHealth.isDue(.shared) {
             if let inbox = SharedCaptureInbox.directory {
                 pending.append((inbox, .shared))

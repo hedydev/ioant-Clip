@@ -4,9 +4,16 @@ import Foundation
 /// The daily main app is the single writer and uses CaptureInbox.drain.
 public enum SharedCaptureInbox {
     public static let group = "group.com.ioant.clip"
+    public static var directoryName: String {
+        #if CLIP_CLOUDKIT_PRODUCTION
+        "CaptureInbox-Production"
+        #else
+        "CaptureInbox"
+        #endif
+    }
     public static var directory: URL? {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)?
-            .appendingPathComponent("CaptureInbox", isDirectory: true)
+            .appendingPathComponent(directoryName, isDirectory: true)
     }
     public static func enqueue(_ data: Data, directory: URL) throws -> UUID {
         _ = try WebCapture.decode(data)

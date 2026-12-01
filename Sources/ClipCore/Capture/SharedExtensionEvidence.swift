@@ -13,7 +13,11 @@ public struct SharedExtensionEvidence: Codable, Equatable, Sendable {
         SharedCaptureInbox.directory?.deletingLastPathComponent()
     }
     private static func file(_ source: Source, _ directory: URL) -> URL {
+        #if CLIP_CLOUDKIT_PRODUCTION
+        directory.appendingPathComponent("production-extension-\(source.rawValue)-contact.json")
+        #else
         directory.appendingPathComponent("extension-\(source.rawValue)-contact.json")
+        #endif
     }
     public static func read(_ source: Source, directory: URL? = directory, now: Date = Date()) -> Self? {
         guard let directory else { return nil }

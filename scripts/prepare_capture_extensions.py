@@ -21,6 +21,8 @@ def extension_sources(name, original, localized=False):
     return [str(dest.relative_to(root))]
 
 for platform, suffix in (("macOS","macos"), ("iOS","ios")):
+    main_id = "com.ioant.clip" if production else "com.ioant.clip."+suffix
+    extension_prefix = "com.ioant.clip.store."+suffix if production else main_id
     target = "ioant-Clip-" + platform
     safari = target + "-Safari"
     dest = generated / (platform + "Safari")
@@ -37,13 +39,13 @@ for platform, suffix in (("macOS","macos"), ("iOS","ios")):
     for name in ("popup.js","localization.js"):
         path = dest/"Popup"/name
         js = path.read_text().replace("chrome.", "(globalThis.browser ?? globalThis.chrome).")
-        js = js.replace("com.ioant.clip.capture","com.ioant.clip."+suffix)
+        js = js.replace("com.ioant.clip.capture",main_id)
         path.write_text(js)
     resources = [{"path":str((dest/name).relative_to(root)), "type":"folder", "buildPhase":"resources"} for name in ("CaptureEngine","Popup","_locales","Icons")]
     resources.append({"path":str((dest/"manifest.json").relative_to(root)), "buildPhase":"resources"})
     targets[safari] = {"type":"app-extension","platform":platform,
         "sources":extension_sources(platform+"SafariSources","Extensions/Safari/SafariWebExtensionHandler.swift")+resources,
-        "settings":{"base":{"PRODUCT_BUNDLE_IDENTIFIER":"com.ioant.clip."+suffix+".safari","INFOPLIST_FILE":"Config/SafariExtension-Info.plist","APPLICATION_EXTENSION_API_ONLY":"YES","CODE_SIGN_ENTITLEMENTS":"Config/"+("MacSafariExtension" if platform=="macOS" else "CaptureExtension")+".entitlements","SKIP_INSTALL":"YES"}}}
+        "settings":{"base":{"PRODUCT_BUNDLE_IDENTIFIER":extension_prefix+".safari","INFOPLIST_FILE":"Config/SafariExtension-Info.plist","APPLICATION_EXTENSION_API_ONLY":"YES","CODE_SIGN_ENTITLEMENTS":"Config/"+("MacSafariExtension" if platform=="macOS" else "CaptureExtension")+".entitlements","SKIP_INSTALL":"YES"}}}
     deps = [{"target":safari,"embed":True}]
     if platform == "iOS":
         share = target + "-Share"
@@ -56,9 +58,12 @@ for platform, suffix in (("macOS","macos"), ("iOS","ios")):
         )
         share_sources = extension_sources("iOSShareSources","Extensions/Share/ShareViewController.swift",localized=True)
         share_sources.append({"path":str(preprocessor.relative_to(root)), "buildPhase":"resources"})
-        targets[share] = {"type":"app-extension","platform":"iOS","sources":share_sources,"settings":{"base":{"PRODUCT_BUNDLE_IDENTIFIER":"com.ioant.clip.ios.share","INFOPLIST_FILE":"Config/ShareExtension-Info.plist","CODE_SIGN_ENTITLEMENTS":"Config/CaptureExtension.entitlements","APPLICATION_EXTENSION_API_ONLY":"YES","SKIP_INSTALL":"YES","TARGETED_DEVICE_FAMILY":"1,2"}}}
+        targets[share] = {"type":"app-extension","platform":"iOS","sources":share_sources,"settings":{"base":{"PRODUCT_BUNDLE_IDENTIFIER":extension_prefix+".share","INFOPLIST_FILE":"Config/ShareExtension-Info.plist","CODE_SIGN_ENTITLEMENTS":"Config/CaptureExtension.entitlements","APPLICATION_EXTENSION_API_ONLY":"YES","SKIP_INSTALL":"YES","TARGETED_DEVICE_FAMILY":"1,2"}}}
         deps.append({"target":share,"embed":True})
-    settings = {"PRODUCT_BUNDLE_IDENTIFIER":"com.ioant.clip."+suffix,"INFOPLIST_FILE":"Config/CloudKitReview-Info.plist","CODE_SIGN_ENTITLEMENTS":"Config/CloudKitExtensions.entitlements","CLIP_CLOUDKIT_CONTAINER":"iCloud.com.ioant.clip","CLIP_CLOUDKIT_SMOKE":"NO","CLIP_CLOUDKIT_UI_REVIEW":"NO","CLIP_CLOUDKIT_DEVELOPMENT":"YES","SWIFT_ACTIVE_COMPILATION_CONDITIONS":"$(inherited) CLIP_CLOUDKIT_REVIEW CLIP_CLOUDKIT_DEVELOPMENT CLIP_CAPTURE_EXTENSIONS"}
+    if production:
+        for dep in deps:
+            targets[dep["target"]]["settings"]["base"]["SWIFT_ACTIVE_COMPILATION_CONDITIONS"] = "$(inherited) CLIP_CLOUDKIT_PRODUCTION"
+    settings = {"PRODUCT_BUNDLE_IDENTIFIER":main_id,"INFOPLIST_FILE":"Config/CloudKitReview-Info.plist","CODE_SIGN_ENTITLEMENTS":"Config/CloudKitExtensions.entitlements","CLIP_CLOUDKIT_CONTAINER":"iCloud.com.ioant.clip","CLIP_CLOUDKIT_SMOKE":"NO","CLIP_CLOUDKIT_UI_REVIEW":"NO","CLIP_CLOUDKIT_DEVELOPMENT":"YES","SWIFT_ACTIVE_COMPILATION_CONDITIONS":"$(inherited) CLIP_CLOUDKIT_REVIEW CLIP_CLOUDKIT_DEVELOPMENT CLIP_CAPTURE_EXTENSIONS"}
     if production:
         settings.update({
             "INFOPLIST_FILE": "Config/CloudKitProduction-Info.plist",

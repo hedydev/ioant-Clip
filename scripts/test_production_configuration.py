@@ -31,7 +31,8 @@ class ProductionConfigurationTests(unittest.TestCase):
                 target = "ioant-Clip-" + platform
                 dev = default["targets"][target]["settings"]["base"]
                 release = prod["targets"][target]["settings"]["base"]
-                self.assertEqual(dev["PRODUCT_BUNDLE_IDENTIFIER"], release["PRODUCT_BUNDLE_IDENTIFIER"])
+                self.assertEqual(dev["PRODUCT_BUNDLE_IDENTIFIER"], "com.ioant.clip."+platform.lower())
+                self.assertEqual(release["PRODUCT_BUNDLE_IDENTIFIER"], "com.ioant.clip")
                 self.assertEqual(dev["CLIP_CLOUDKIT_DEVELOPMENT"], "YES")
                 self.assertIn("CLIP_CLOUDKIT_DEVELOPMENT", dev["SWIFT_ACTIVE_COMPILATION_CONDITIONS"])
                 self.assertEqual(release["CLIP_CLOUDKIT_DEVELOPMENT"], "NO")
@@ -49,15 +50,24 @@ class ProductionConfigurationTests(unittest.TestCase):
                 self.assertEqual(default["targets"][target]["dependencies"], prod["targets"][target]["dependencies"])
                 for dep in prod["targets"][target]["dependencies"]:
                     ext = prod["targets"][dep["target"]]["settings"]["base"]
-                    self.assertEqual(ext, default["targets"][dep["target"]]["settings"]["base"])
+                    old = default["targets"][dep["target"]]["settings"]["base"]
+                    self.assertEqual(ext["PRODUCT_BUNDLE_IDENTIFIER"], old["PRODUCT_BUNDLE_IDENTIFIER"].replace("com.ioant.clip.", "com.ioant.clip.store.", 1))
+                    self.assertEqual(ext["SWIFT_ACTIVE_COMPILATION_CONDITIONS"], "$(inherited) CLIP_CLOUDKIT_PRODUCTION")
+                    self.assertEqual({k:v for k,v in ext.items() if k not in ("PRODUCT_BUNDLE_IDENTIFIER","SWIFT_ACTIVE_COMPILATION_CONDITIONS")}, {k:v for k,v in old.items() if k!="PRODUCT_BUNDLE_IDENTIFIER"})
                     ent = plistlib.loads((root/ext["CODE_SIGN_ENTITLEMENTS"]).read_bytes())
                     self.assertNotIn("com.apple.developer.icloud-services", ent)
             self.assertEqual(default, generate(), "Production generation must not persist into default builds")
 
+    def test_capture_routing_names_are_separate(self):
+        for name,expected in (("SharedCaptureInbox.swift",("CaptureInbox-Production","CaptureInbox")),("SharedExtensionEvidence.swift",("production-extension-","extension-")),("CaptureLanguage.swift",("production-interface-language.json","interface-language.json"))):
+            source=(ROOT/"Sources/ClipCore/Capture"/name).read_text()
+            self.assertIn("#if CLIP_CLOUDKIT_PRODUCTION",source)
+            for value in expected: self.assertIn(value,source)
+
     def test_no_production_ils_profile_is_enabled(self):
         profiles = json.loads((ROOT/".ils/project.json").read_text())["profiles"]
         self.assertEqual({p["lane"] for p in profiles}, {"macos-test","ios-simulator","ios-adhoc"})
-        self.assertIn("CLIP_CAPTURE_EXTENSIONS && !CLIP_CLOUDKIT_PRODUCTION",
+        self.assertIn("if let inbox = SharedCaptureInbox.directory",
                       (ROOT/"App/Features/Library/LocalLibraryStore.swift").read_text())
 
 if __name__ == "__main__":

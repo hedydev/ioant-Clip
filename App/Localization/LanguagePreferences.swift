@@ -42,7 +42,7 @@ enum AppLanguage: String, CaseIterable, Identifiable {
     func publishExtensionLanguage(_ language: String) {
         #if CLIP_CAPTURE_EXTENSIONS
         if let url = CaptureLanguage.groupFile { try? CaptureLanguage.write(language, to: url) }
-        #if os(macOS)
+        #if os(macOS) && !CLIP_CLOUDKIT_PRODUCTION
         let host = URL.applicationSupportDirectory.appending(path: "ioant-Clip/NativeMessaging/interface-language.json")
         try? CaptureLanguage.write(language, to: host)
         #endif

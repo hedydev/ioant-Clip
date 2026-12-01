@@ -89,6 +89,7 @@ def check_store_info(info, mac):
     require(info.get("ClipUpdateChannel") == ("mac-app-store" if mac else "ios-app-store"),
             "Store candidate must use the platform App Store update channel")
     require(not info.get("ClipUpdateFeedURL"), "Store candidate must not use an ILS update feed")
+    require(not info.get("ClipStoreProductID"), "Paid product activation requires separate reviewed release gate")
 
 
 def check_store_signing(signed, profile, mac, bundle, identity, details, main):
@@ -129,7 +130,7 @@ def check(mode, app, team, version, build, identity):
     require(app.is_dir(), "App bundle is missing: " + str(app))
     base = app / "Contents" if mac else app
     info = plist(base / "Info.plist")
-    bundle = "com.ioant.clip.macos" if mac else "com.ioant.clip.ios"
+    bundle = "com.ioant.clip" if store else ("com.ioant.clip.macos" if mac else "com.ioant.clip.ios")
     require(info.get("CFBundleIdentifier") == bundle, "Clip bundle identifier mismatch")
     require(str(info.get("CFBundleShortVersionString")) == version, "Clip app version mismatch")
     require(str(info.get("CFBundleVersion")) == build, "Clip app build number mismatch")
@@ -149,9 +150,10 @@ def check(mode, app, team, version, build, identity):
     verify_arm64(exe)
     details = signature(app, team, identity, simulator=simulator)
 
-    expected = {bundle + ".safari": "com.apple.Safari.web-extension"}
+    prefix = "com.ioant.clip.store." + ("macos" if mac else "ios") if store else bundle
+    expected = {prefix + ".safari": "com.apple.Safari.web-extension"}
     if not mac:
-        expected[bundle + ".share"] = "com.apple.share-services"
+        expected[prefix + ".share"] = "com.apple.share-services"
     plug_ins = base / "PlugIns"
     found = {}
     for ext in plug_ins.glob("*.appex"):

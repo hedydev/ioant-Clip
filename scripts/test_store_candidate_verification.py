@@ -19,13 +19,13 @@ class StoreVerificationTests(unittest.TestCase):
             verify.check_store_info(info, mac)
             for key,value in (("ClipCloudKitEnvironment","Development"),("ClipCloudKitProduction","NO"),
                               ("ClipCloudKitDevelopment","YES"),("ClipUpdateChannel","macos-test"),
-                              ("ClipUpdateFeedURL","https://example.invalid/feed")):
+                              ("ClipUpdateFeedURL","https://example.invalid/feed"),("ClipStoreProductID","com.ioant.clip.pro.lifetime")):
                 with self.subTest(mac=mac, key=key), self.assertRaises(RuntimeError):
                     verify.check_store_info({**info,key:value}, mac)
 
     def test_main_store_signing_fails_closed(self):
         for mac in (True, False):
-            bundle = "com.ioant.clip." + ("macos" if mac else "ios")
+            bundle = "com.ioant.clip"
             key = "com.apple.application-identifier" if mac else "application-identifier"
             identity = "Apple Distribution: Fixture"
             details = {"Authority":identity}
@@ -55,7 +55,7 @@ class StoreVerificationTests(unittest.TestCase):
                 verify.check_store_signing(signed,profile,mac,bundle,"Apple Development: Fixture",details,True)
 
     def test_extensions_do_not_receive_cloud_access(self):
-        bundle = "com.ioant.clip.macos.safari"
+        bundle = "com.ioant.clip.store.macos.safari"
         identity = "3rd Party Mac Developer Application: Fixture"
         signed = {"com.apple.application-identifier":"TESTTEAM00."+bundle,
                   "com.apple.security.app-sandbox":True}

@@ -21,9 +21,16 @@ public enum CaptureLanguage {
         if codes.contains(selection) { return selection }
         return preferred.compactMap(canonical).first ?? "en"
     }
+    public static var groupFilename: String {
+        #if CLIP_CLOUDKIT_PRODUCTION
+        "production-interface-language.json"
+        #else
+        "interface-language.json"
+        #endif
+    }
     public static var groupFile: URL? {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.ioant.clip")?
-            .appendingPathComponent("interface-language.json")
+            .appendingPathComponent(groupFilename)
     }
     public static func read(from url: URL?) -> String? {
         guard let url, let info = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]),
