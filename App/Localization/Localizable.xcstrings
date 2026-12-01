@@ -917,31 +917,31 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unsupported web capture format."
+            "value": "Unsupported file or capture format."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "不支持的网页采集格式。"
+            "value": "不支持的文件或采集格式。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "不支援的網頁擷取格式。"
+            "value": "不支援的檔案或擷取格式。"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "対応していないキャプチャ形式です。"
+            "value": "対応していないファイルまたはキャプチャ形式です。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "지원되지 않는 웹 캡처 형식입니다."
+            "value": "지원되지 않는 파일 또는 캡처 형식입니다."
           }
         }
       }
@@ -1292,6 +1292,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "라이브러리를 사용할 수 없습니다."
+          }
+        }
+      }
+    },
+    "error.local.mediaLarge": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local audio or video exceeds the 1 GB limit."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本地音频或视频超过 1 GB 限制。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本機音訊或影片超過 1 GB 限制。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音声または動画が 1 GB の上限を超えています。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "로컬 오디오 또는 동영상이 1 GB 제한을 초과합니다."
           }
         }
       }
@@ -1687,31 +1722,31 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Import web capture"
+            "value": "Import from device"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "导入网页采集"
+            "value": "从本地导入"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "匯入網頁擷取"
+            "value": "從本機匯入"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ウェブキャプチャを読み込む"
+            "value": "ローカルから読み込む"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "웹 캡처 가져오기"
+            "value": "기기에서 가져오기"
           }
         }
       }
@@ -3087,31 +3122,31 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Video file is not available on this device."
+            "value": "Media file is unavailable or cannot be played on this device."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此设备上的视频文件不可用。"
+            "value": "此设备上的媒体文件不可用或无法播放。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "此裝置上的影片檔案無法使用。"
+            "value": "此裝置上的媒體檔案無法使用或播放。"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このデバイスでは動画ファイルを利用できません。"
+            "value": "このデバイスではメディアファイルを利用または再生できません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 기기에서 동영상 파일을 사용할 수 없습니다."
+            "value": "이 기기에서 미디어 파일을 사용하거나 재생할 수 없습니다."
           }
         }
       }

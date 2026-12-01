@@ -25,6 +25,11 @@ public struct NoteMedia: Equatable, Sendable {
         self.directURL = directURL; self.mimeType = mimeType; self.duration = duration; self.width = width; self.height = height
     }
 
+    public static func stored(_ reference: MediaFileReference, title: String = "") -> Self {
+        Self(kind: reference.kind == .audio ? .audio : .video,
+             title: reference.filename ?? title, embedded: nil, poster: nil, source: nil, fileReference: reference)
+    }
+
     public var previewDocument: String? {
         guard let embedded else { return nil }
         let value = NotePart.escape(embedded)
@@ -77,7 +82,7 @@ public struct NoteMedia: Equatable, Sendable {
             guard items.count < 256 else { break }
             if let reference = part.mediaFile, reference.byteCount > 0,
                seen.insert("file:" + reference.id.uuidString).inserted {
-                items.append(Self(kind: .video, title: "", embedded: nil, poster: nil, source: nil, fileReference: reference))
+                items.append(Self.stored(reference, title: part.text))
             }
             guard items.count < 256 else { break }
             let html = part.renderedHTML

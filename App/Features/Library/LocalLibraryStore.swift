@@ -695,19 +695,33 @@ import OSLog
         if captureInboxIssue != issue { captureInboxIssue = issue }
     }
     func importFile(_ fileURL: URL) async -> UUID? {
-        // The security-scoped URL stays accessible through decode and commit.
+        // Keep the selected security scope alive through decode AND durable commit.
         guard !libraryWriteBusy else { error = LibraryIssue("error.library.busy"); return nil }
         let access = fileURL.startAccessingSecurityScopedResource()
         defer { if access { fileURL.stopAccessingSecurityScopedResource() } }
         do {
-            let capture = try await Task.detached(priority: .userInitiated) {
-                let size = try fileURL.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
-                guard size <= WebCapture.maxBytes else { throw WebCapture.ImportError.tooLarge }
-                return try WebCapture.decode(Data(contentsOf: fileURL))
+            let prepared = try await Task.detached(priority: .userInitiated) {
+                try LocalFileImport.prepare(fileURL)
             }.value
-            let id = await addClipAsync(capture.part, title: capture.title, waitForSlot: true)
-            if capture.truncated == true, id != nil { error = LibraryIssue("error.capture.truncated") }
-            return id
-        } catch { self.error = LibraryIssue(error); return nil }
+            switch prepared {
+            case .content(let part, let title, let truncated):
+                let id = await addClipAsync(part, title: title, waitForSlot: true)
+                if truncated, id != nil { error = LibraryIssue("error.capture.truncated") }
+                return id
+            case .richText(let bytes, let title):
+                guard let html = Clipboard.richHTML(bytes) else { throw WebCapture.ImportError.unsupported }
+                return await addClipAsync(NotePart(html: html, text: title, captureMode: "local"), title: title, waitForSlot: true)
+            case .media(let part, let title):
+                return await write(waitForSlot: true) { db in
+                    var library = NoteLibrary()
+                    guard library.add(part, title: title) != nil, let note = library.notes.first else { throw WebCapture.ImportError.empty }
+                    return try db.insert(note, mediaFiles: [0: fileURL])
+                }
+            }
+        } catch {
+            if case ClipAssetStore.Failure.tooLarge = error { self.error = LibraryIssue("error.local.mediaLarge") }
+            else { self.error = LibraryIssue(error) }
+            return nil
+        }
     }
 }

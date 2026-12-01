@@ -6,6 +6,14 @@ import UIKit
 #endif
 
 @MainActor enum Clipboard {
+    static func localFileURL() -> URL? {
+        #if os(macOS)
+        return (NSPasteboard.general.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL])?.first
+        #else
+        guard let url = UIPasteboard.general.url, url.isFileURL else { return nil }
+        return url
+        #endif
+    }
     static func read() -> NotePart? {
         #if os(macOS)
         let board = NSPasteboard.general

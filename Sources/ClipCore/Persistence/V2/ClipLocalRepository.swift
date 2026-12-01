@@ -983,6 +983,8 @@ extension ClipLocalRepository {
                 try Task.checkCancellation()
                 guard part.html == nil || part.htmlSegments == nil,
                       (part.mediaFile == nil) == (part.mediaIdentity == nil),
+                      part.mediaFile != nil || (part.mediaKind == nil && part.mediaFilename == nil),
+                      part.mediaFilename.map(MediaFileReference.validFilename) ?? true,
                       part.text.byteCount <= 32 * 1024 * 1024,
                       let text = String(data:try assets.data(for:part.text),encoding:.utf8) else {
                     throw ClipCloudQueueError.invalidReferenceIndex

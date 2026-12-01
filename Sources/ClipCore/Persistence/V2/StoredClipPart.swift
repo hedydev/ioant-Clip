@@ -13,6 +13,8 @@ public struct StoredClipPart: Codable, Equatable, Sendable {
     public let captureMode: String?
     public let mediaFile: ClipAssetReference?
     public let mediaIdentity: UUID?
+    public let mediaKind: MediaFileReference.Kind?
+    public let mediaFilename: String?
 
     public init(part: NotePart, store: ClipAssetStore, resolvedMediaFile: URL? = nil) throws {
         // External movie identities cannot be saved as unresolved local paths.
@@ -25,6 +27,10 @@ public struct StoredClipPart: Codable, Equatable, Sendable {
             mediaFile = asset
         } else { mediaFile = nil }
         mediaIdentity = part.mediaFile?.id
+        // Omit legacy movie kind when no new metadata was supplied.
+        mediaKind = part.mediaFile.flatMap { $0.kind == .movie && $0.filename == nil ? nil : $0.kind }
+        mediaFilename = part.mediaFile?.filename
+        guard mediaFilename.map(MediaFileReference.validFilename) ?? true else { throw ClipAssetStore.Failure.invalidReference }
         if let original = part.html, let split = try ClipHTMLSegments.extract(original, store: store) {
             html = nil
             htmlSegments = split
@@ -49,9 +55,10 @@ public struct StoredClipPart: Codable, Equatable, Sendable {
         let movie: MediaFileReference?
         if let mediaFile {
             guard let mediaIdentity else { throw ClipAssetStore.Failure.invalidReference }
-            movie = MediaFileReference(id: mediaIdentity, kind: .movie, byteCount: mediaFile.byteCount, asset: mediaFile)
+            guard mediaFilename.map(MediaFileReference.validFilename) ?? true else { throw ClipAssetStore.Failure.invalidReference }
+            movie = MediaFileReference(id: mediaIdentity, kind: mediaKind ?? .movie, byteCount: mediaFile.byteCount, asset: mediaFile, filename: mediaFilename)
         } else {
-            guard mediaIdentity == nil else { throw ClipAssetStore.Failure.invalidReference }
+            guard mediaIdentity == nil, mediaKind == nil, mediaFilename == nil else { throw ClipAssetStore.Failure.invalidReference }
             movie = nil
         }
         func string(_ ref: ClipAssetReference) throws -> String {

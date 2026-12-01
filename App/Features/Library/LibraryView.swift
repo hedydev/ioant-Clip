@@ -121,7 +121,7 @@ struct LibraryView: View {
         .onChange(of: store.lastIncoming) { _, id in
             if let id, !selecting { selected = id; compactColumn = .detail; tagFilter = .all; query = "" }
         }
-        .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
+        .fileImporter(isPresented: $importing, allowedContentTypes: LocalFileImport.allowedTypes) { result in
             switch result {
             case .success(let url):
                 guard !savingCapture else { return }
@@ -293,6 +293,14 @@ struct LibraryView: View {
 
     func paste() {
         guard !savingCapture, !store.libraryWriteBusy else { return }
+        if let file = Clipboard.localFileURL() {
+            savingCapture = true
+            Task {
+                defer { savingCapture = false }
+                if let id = await store.importFile(file) { showSavedCapture(id) }
+            }
+            return
+        }
         guard let part = Clipboard.read(), !part.isEmpty else { store.error = LibraryIssue("error.clipboard.empty"); return }
         savingCapture = true
         Task {
