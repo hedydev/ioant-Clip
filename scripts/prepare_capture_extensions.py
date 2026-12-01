@@ -1,5 +1,9 @@
 """Generate separate extension build spec and Safari resources. No portal or user-data access."""
-import json, pathlib, shutil
+import argparse, json, pathlib, shutil
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--environment', choices=('Development', 'Production'), default='Development')
+args = parser.parse_args()
+production = args.environment == 'Production'
 root = pathlib.Path(__file__).resolve().parents[1]
 generated = root / "GeneratedExtensions"
 generated.mkdir(exist_ok=True)
@@ -55,6 +59,14 @@ for platform, suffix in (("macOS","macos"), ("iOS","ios")):
         targets[share] = {"type":"app-extension","platform":"iOS","sources":share_sources,"settings":{"base":{"PRODUCT_BUNDLE_IDENTIFIER":"com.ioant.clip.ios.share","INFOPLIST_FILE":"Config/ShareExtension-Info.plist","CODE_SIGN_ENTITLEMENTS":"Config/CaptureExtension.entitlements","APPLICATION_EXTENSION_API_ONLY":"YES","SKIP_INSTALL":"YES","TARGETED_DEVICE_FAMILY":"1,2"}}}
         deps.append({"target":share,"embed":True})
     settings = {"PRODUCT_BUNDLE_IDENTIFIER":"com.ioant.clip."+suffix,"INFOPLIST_FILE":"Config/CloudKitReview-Info.plist","CODE_SIGN_ENTITLEMENTS":"Config/CloudKitExtensions.entitlements","CLIP_CLOUDKIT_CONTAINER":"iCloud.com.ioant.clip","CLIP_CLOUDKIT_SMOKE":"NO","CLIP_CLOUDKIT_UI_REVIEW":"NO","CLIP_CLOUDKIT_DEVELOPMENT":"YES","SWIFT_ACTIVE_COMPILATION_CONDITIONS":"$(inherited) CLIP_CLOUDKIT_REVIEW CLIP_CLOUDKIT_DEVELOPMENT CLIP_CAPTURE_EXTENSIONS"}
+    if production:
+        settings.update({
+            "INFOPLIST_FILE": "Config/CloudKitProduction-Info.plist",
+            "CODE_SIGN_ENTITLEMENTS": "Config/CloudKitProduction-" + platform + ".entitlements",
+            "CLIP_CLOUDKIT_DEVELOPMENT": "NO",
+            "SWIFT_ACTIVE_COMPILATION_CONDITIONS": "$(inherited) CLIP_CLOUDKIT_REVIEW CLIP_CLOUDKIT_PRODUCTION CLIP_CAPTURE_EXTENSIONS",
+            "CLIP_UPDATE_CHANNEL": "mac-app-store" if platform == "macOS" else "ios-app-store",
+        })
     if platform=="macOS": settings["ENABLE_HARDENED_RUNTIME"]="YES"
     else: settings.update({"TARGETED_DEVICE_FAMILY":"1,2","INFOPLIST_KEY_UILaunchScreen_Generation":"YES","INFOPLIST_KEY_UIApplicationSceneManifest_Generation":"YES"})
     settings["ASSETCATALOG_COMPILER_APPICON_NAME"] = "AppIcon"
