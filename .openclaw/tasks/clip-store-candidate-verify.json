@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "title": "Validate Store candidate metadata and signed-entitlement rules without building or publishing",
+  "steps": [
+    {
+      "name": "store_verifier_fixtures",
+      "runtime": "python",
+      "script": "scripts/test_store_candidate_verification.py",
+      "timeoutSeconds": 60
+    },
+    {
+      "name": "production_configuration_regression",
+      "runtime": "bash",
+      "script": "scripts/validate-production-configuration.sh",
+      "timeoutSeconds": 180
+    },
+    {
+      "name": "local_distribution_inventory",
+      "runtime": "python",
+      "script": "scripts/check_store_candidate_host.py",
+      "timeoutSeconds": 90
+    }
+  ],
+  "artifacts": []
+}

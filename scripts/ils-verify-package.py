@@ -12,7 +12,8 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 CONTAINER = "iCloud.com.ioant.clip"
 GROUP = "group.com.ioant.clip"
-PLATFORMS = {"macos-test", "ios-simulator", "ios-archive", "ios-adhoc"}
+STORE_MODES = {"macos-appstore", "ios-appstore"}
+PLATFORMS = {"macos-test", "ios-simulator", "ios-archive", "ios-adhoc"} | STORE_MODES
 
 
 def require(condition, message):
@@ -47,7 +48,7 @@ def signature(path, team, expected_identity="", simulator=False):
         details.setdefault(key, value)
     require(details.get("TeamIdentifier") == team, "Code-signing TeamIdentifier mismatch")
     if expected_identity:
-        require(details.get("Authority") == expected_identity, "App is not signed by selected Apple Development identity")
+        require(details.get("Authority") == expected_identity, "App is not signed by selected Apple signing identity")
     return details
 
 
@@ -81,9 +82,49 @@ def verify_arm64(executable):
     print("Verified arm64 executable:", executable.name, flush=True)
 
 
+def check_store_info(info, mac):
+    require(info.get("ClipCloudKitEnvironment") == "Production", "Store candidate must declare Production CloudKit")
+    require(info.get("ClipCloudKitProduction") == "YES" and info.get("ClipCloudKitDevelopment") == "NO",
+            "Store candidate has mixed runtime environment flags")
+    require(info.get("ClipUpdateChannel") == ("mac-app-store" if mac else "ios-app-store"),
+            "Store candidate must use the platform App Store update channel")
+    require(not info.get("ClipUpdateFeedURL"), "Store candidate must not use an ILS update feed")
+
+
+def check_store_signing(signed, profile, mac, bundle, identity, details, main):
+    prefixes = ("Apple Distribution:", "3rd Party Mac Developer Application:") if mac else ("Apple Distribution:",)
+    require(identity.startswith(prefixes) and details.get("Authority") == identity,
+            "Store candidate must use the selected distribution application identity")
+    permitted = profile.get("Entitlements", {})
+    require(not profile.get("ProvisionedDevices") and not profile.get("ProvisionsAllDevices"),
+            "Store candidate uses a device or enterprise provisioning profile")
+    for key in ("get-task-allow", "com.apple.security.get-task-allow"):
+        require(not signed.get(key) and not permitted.get(key), "Store candidate allows debugger attachment")
+    app_id = signed.get("com.apple.application-identifier" if mac else "application-identifier")
+    require(isinstance(app_id, str) and app_id.endswith("." + bundle),
+            "Store candidate signed application identifier mismatch")
+    if mac:
+        require(signed.get("com.apple.security.app-sandbox") is True, "Mac Store candidate lacks App Sandbox")
+    if main:
+        require(signed.get("com.apple.developer.icloud-container-environment") == "Production",
+                "Store candidate signed CloudKit environment must be Production")
+        env = permitted.get("com.apple.developer.icloud-container-environment")
+        require(env == "Production" or (isinstance(env, list) and "Production" in env),
+                "Store candidate profile does not authorize Production CloudKit")
+        require(CONTAINER in permitted.get("com.apple.developer.icloud-container-identifiers", []),
+                "Store candidate profile does not authorize Clip CloudKit container")
+    else:
+        for key in ("com.apple.developer.icloud-services", "com.apple.developer.icloud-container-identifiers",
+                    "com.apple.developer.icloud-container-environment"):
+            require(key not in signed, "Store capture extension must not carry CloudKit permissions")
+
+
 def check(mode, app, team, version, build, identity):
     require(mode in PLATFORMS, "Unsupported Clip ILS verification mode")
-    mac = mode == "macos-test"
+    store = mode in STORE_MODES
+    mac = mode in {"macos-test", "macos-appstore"}
+    if store:
+        require(bool(identity), "Store candidate requires a selected signing identity")
     simulator = mode == "ios-simulator"
     require(app.is_dir(), "App bundle is missing: " + str(app))
     base = app / "Contents" if mac else app
@@ -93,16 +134,20 @@ def check(mode, app, team, version, build, identity):
     require(str(info.get("CFBundleShortVersionString")) == version, "Clip app version mismatch")
     require(str(info.get("CFBundleVersion")) == build, "Clip app build number mismatch")
     require(info.get("ClipCloudKitContainer") == CONTAINER, "Clip app CloudKit container mismatch")
-    require(info.get("ClipCloudKitEnvironment") == "Development", "Clip currently only supports Development CloudKit")
+    if store:
+        check_store_info(info, mac)
+    else:
+        require(info.get("ClipCloudKitEnvironment") == "Development", "Clip test package must use Development CloudKit")
     require(info.get("ClipCloudKitSmoke") == "NO" and info.get("ClipCloudKitUIReview") == "NO", "Release package includes a smoke/UI review build flag")
-    require(info.get("ClipCloudKitDevelopment") == "YES", "Clip package is missing its Development feature flag")
+    if not store:
+        require(info.get("ClipCloudKitDevelopment") == "YES", "Clip package is missing its Development feature flag")
     if not mac:
         platform = info.get("DTPlatformName")
         require(platform == ("iphonesimulator" if simulator else "iphoneos"), "Wrong iOS platform in package")
     exe = base / "MacOS" / info["CFBundleExecutable"] if mac else base / info["CFBundleExecutable"]
     require(exe.is_file(), "Clip executable missing")
     verify_arm64(exe)
-    signature(app, team, identity, simulator=simulator)
+    details = signature(app, team, identity, simulator=simulator)
 
     expected = {bundle + ".safari": "com.apple.Safari.web-extension"}
     if not mac:
@@ -119,12 +164,16 @@ def check(mode, app, team, version, build, identity):
         require(str(ext_info.get("CFBundleVersion")) == build, "Extension build mismatch")
         if mac:
             verify_arm64(ebase / "MacOS" / ext_info["CFBundleExecutable"])
-        signature(ext, team, simulator=simulator)
+        if store and not mac:
+            verify_arm64(ebase / ext_info["CFBundleExecutable"])
+        ext_details = signature(ext, team, identity if store else "", simulator=simulator)
         if not simulator:
-            authorized_group(ext, mac, team)
+            ext_profile = authorized_group(ext, mac, team)
             signed_ext = entitlements(ext)
             require(signed_ext.get("com.apple.security.application-groups") == [GROUP], "Extension App Group entitlement mismatch")
             require("com.apple.developer.icloud-services" not in signed_ext, "Capture extension must not access CloudKit")
+            if store:
+                check_store_signing(signed_ext, ext_profile, mac, ext_id, identity, ext_details, main=False)
         if ext_id.endswith(".safari"):
             res = ebase / "Resources" if mac else ebase
             require((res / "manifest.json").is_file(), "Safari extension manifest missing")
@@ -149,13 +198,16 @@ def check(mode, app, team, version, build, identity):
         require(signed.get("com.apple.developer.icloud-container-identifiers") == [CONTAINER], "Signed CloudKit container mismatch")
         require("CloudKit" in signed.get("com.apple.developer.icloud-services", []), "Missing signed CloudKit service")
         signed_env = signed.get("com.apple.developer.icloud-container-environment")
-        require(signed_env == "Development", "Signed CloudKit environment differs from current Development-only app; distribution not ready")
+        if store:
+            check_store_signing(signed, profile, mac, bundle, identity, details, main=True)
+        else:
+            require(signed_env == "Development", "Signed CloudKit environment differs from current Development-only app; distribution not ready")
         if mode == "ios-adhoc":
             require(bool(profile.get("ProvisionedDevices")), "Ad Hoc provisioning profile has no registered devices")
             for ext in plug_ins.glob("*.appex"):
                 ext_profile = profile_of(ext, mac=False)
                 require(bool(ext_profile.get("ProvisionedDevices")), "Ad Hoc extension provisioning profile has no registered devices")
-        if mac:
+        if mac and not store:
             subprocess.run([sys.executable, str(ROOT / "scripts/cloudkit/verify_signed_review.py"),
                             "macOS", str(app), team, CONTAINER], check=True)
         subprocess.run([sys.executable, str(ROOT / "scripts/cloudkit/verify_capture_extensions.py"),
