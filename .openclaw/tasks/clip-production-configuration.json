@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Validate Clip Development and Production candidate configuration, runtime guards and isolated library paths; no signing/install/upload",
+  "steps": [
+    {
+      "name": "production_configuration",
+      "runtime": "bash",
+      "script": "scripts/validate-production-configuration.sh",
+      "timeoutSeconds": 180
+    }
+  ],
+  "artifacts": []
+}
