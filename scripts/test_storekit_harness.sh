@@ -1,0 +1,24 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+python3 scripts/test_localization.py
+swift test --filter ClipCommerceTests
+# The isolated host is generated in a temporary folder, never the daily Xcode project.
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/clip-commerce.XXXXXXXX")"
+trap 'rm -rf "$WORK"' EXIT
+cp App/Features/Settings/ClipPurchaseController.swift Sources/ClipCore/Commerce/ClipPurchasePolicy.swift "$WORK/"
+cp -R Tests/StoreKitHarness "$WORK/Harness"
+export USER="$(id -un)" LOGNAME="$(id -un)"
+python3 - "$WORK" <<'PY'
+import json, pathlib, sys
+root=pathlib.Path(sys.argv[1])
+spec={"name":"ClipCommerceHarness","options":{"deploymentTarget":{"macOS":"14.0"}},"settings":{"base":{"SWIFT_VERSION":"5.0","GENERATE_INFOPLIST_FILE":"YES","CODE_SIGN_STYLE":"Manual","CODE_SIGN_IDENTITY":"-","DEVELOPMENT_TEAM":"","ENABLE_HARDENED_RUNTIME":"NO"}},"targets":{
+"ClipCommerceHarness":{"type":"application","platform":"macOS","sources":["ClipPurchaseController.swift","ClipPurchasePolicy.swift","Harness/CommerceHarnessApp.swift",{"path":"Harness/ClipCommerce.storekit","buildPhase":"resources"}],"settings":{"base":{"PRODUCT_BUNDLE_IDENTIFIER":"com.ioant.clip.commerce-harness","INFOPLIST_KEY_ClipStoreProductID":"com.ioant.clip.pro.lifetime","ENABLE_TESTABILITY":"YES"}}},
+"ClipCommerceHarnessTests":{"type":"bundle.unit-test","platform":"macOS","sources":["Harness/CommerceStoreKitTests.swift"],"dependencies":[{"target":"ClipCommerceHarness"}],"settings":{"base":{"PRODUCT_BUNDLE_IDENTIFIER":"com.ioant.clip.commerce-harness.tests","TEST_HOST":"$(BUILT_PRODUCTS_DIR)/ClipCommerceHarness.app/Contents/MacOS/ClipCommerceHarness","BUNDLE_LOADER":"$(TEST_HOST)"}}}},
+"schemes":{"ClipCommerceHarness":{"build":{"targets":{"ClipCommerceHarness":"all"}},"test":{"targets":["ClipCommerceHarnessTests"],"config":"Debug"},"run":{"config":"Debug","storeKitConfiguration":"Harness/ClipCommerce.storekit"}}}}
+(root/"project.yml").write_text(json.dumps(spec))
+PY
+(cd "$WORK" && xcodegen generate --spec project.yml)
+# No simulator, no daily app installation, no external Apple credentials.
+xcodebuild -project "$WORK/ClipCommerceHarness.xcodeproj" -scheme ClipCommerceHarness -destination 'platform=macOS,arch=arm64' -derivedDataPath "$WORK/DerivedData" -parallel-testing-enabled NO test >"$WORK/test.log" 2>&1 || { tail -n 100 "$WORK/test.log"; exit 1; }
+grep -E 'PASS:|Test Case|TEST SUCCEEDED|Executed [0-9]+ tests?' "$WORK/test.log" || true

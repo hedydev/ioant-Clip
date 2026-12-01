@@ -25,6 +25,7 @@ import Combine
             }
                 .defaultAppStorage(ClipPreferencesScope.defaults)
                 .task { await purchase.observeTransactions() }
+                .task { await purchase.recoverUnfinishedTransactions() }
                 .task(id: scenePhase) {
                     guard scenePhase == .active else { return }
                     await purchase.refreshEntitlements()

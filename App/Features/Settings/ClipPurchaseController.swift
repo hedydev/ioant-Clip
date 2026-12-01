@@ -9,6 +9,8 @@ import CryptoKit
     private let productID: String?
     @Published private(set) var access: ClipPurchasePolicy.Access = .notConfigured
     @Published private(set) var product: Product?
+    @Published private(set) var loadingProduct = false
+    @Published private(set) var productUnavailable = false
     @Published private(set) var busy = false
     @Published private(set) var notice: String?
     @Published private(set) var accountCode: String?
@@ -39,6 +41,19 @@ import CryptoKit
             }
         }
     }
+    /// Recover a transaction interrupted before finish. Called at startup,
+    /// independently of the optional cloud binding.
+    func recoverUnfinishedTransactions() async {
+        guard let productID else { return }
+        for await result in StoreKit.Transaction.unfinished {
+            guard !Task.isCancelled else { return }
+            if case .verified(let transaction) = result,
+               transaction.productID == productID, transaction.productType == .nonConsumable {
+                await refreshEntitlements()
+                await transaction.finish()
+            }
+        }
+    }
     func refreshEntitlements() async {
         guard let productID else { return }
         generation += 1
@@ -60,12 +75,18 @@ import CryptoKit
         access = ClipPurchasePolicy.access(productID: productID, evidence: evidence)
     }
     func loadProduct() async {
-        guard let productID else { return }
+        guard let productID, !loadingProduct else { return }
+        loadingProduct = true
+        productUnavailable = false
+        defer { loadingProduct = false }
         do {
             let products = try await Product.products(for: [productID])
             guard !Task.isCancelled else { return }
             product = products.first { $0.id == productID && $0.type == .nonConsumable }
-        } catch { product = nil }
+            productUnavailable = product == nil
+        } catch {
+            if !Task.isCancelled { product = nil; productUnavailable = true }
+        }
     }
     func loadAccountCode() async {
         accountCode = nil

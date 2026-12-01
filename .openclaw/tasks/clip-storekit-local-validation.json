@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Isolated local StoreKit test purchase, restore and refund",
+  "steps": [
+    {
+      "name": "storekit_local",
+      "runtime": "bash",
+      "script": "scripts/test_storekit_harness.sh",
+      "timeoutSeconds": 360
+    }
+  ],
+  "artifacts": []
+}

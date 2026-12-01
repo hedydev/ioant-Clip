@@ -1,6 +1,7 @@
 import SwiftUI
 struct PurchaseSettingsSection: View {
     @EnvironmentObject private var purchase: ClipPurchaseController
+    @EnvironmentObject private var language: LanguagePreferences
     private var statusKey: String {
         switch purchase.access {
         case .notConfigured: "settings.purchase.preview"
@@ -11,18 +12,27 @@ struct PurchaseSettingsSection: View {
     }
     var body: some View {
         ModalSection(title: "settings.purchase.title") {
-            LabeledContent { Text(LocalizedStringKey(statusKey)) } label: { Text("settings.purchase.status") }
+            LabeledContent { Text(verbatim: language.localized(statusKey)) } label: { Text(verbatim: language.localized("settings.purchase.status")) }
             if let code = purchase.accountCode {
                 LabeledContent { Text(verbatim: code).monospacedDigit().textSelection(.enabled) }
-                label: { Text("settings.purchase.accountCode") }
+                label: { Text(verbatim: language.localized("settings.purchase.accountCode")) }
             }
             if purchase.configured {
                 if purchase.access != .pro, let product = purchase.product {
                     Button { Task { await purchase.purchase() } } label: {
-                        HStack { Text("settings.purchase.upgrade"); Spacer(); Text(verbatim: product.displayPrice) }
+                        HStack { Text(verbatim: language.localized("settings.purchase.upgrade")); Spacer(); Text(verbatim: product.displayPrice) }
                     }.buttonStyle(.borderedProminent).disabled(purchase.busy)
                 }
-                Button("settings.purchase.restore") { Task { await purchase.restore() } }
+                if purchase.access != .pro && purchase.productUnavailable {
+                    ModalDescription(key: "settings.purchase.productUnavailable")
+                    Button { Task { await purchase.loadProduct() } } label: {
+                        Text(verbatim: language.localized("settings.purchase.retry"))
+                    }.buttonStyle(.bordered).disabled(purchase.busy || purchase.loadingProduct)
+                }
+                if purchase.loadingProduct { ProgressView().controlSize(.small) }
+                Button { Task { await purchase.restore() } } label: {
+                    Text(verbatim: language.localized("settings.purchase.restore"))
+                }
                     .buttonStyle(.bordered).disabled(purchase.busy)
                 if purchase.busy { ProgressView().controlSize(.small) }
                 if let notice = purchase.notice { ModalDescription(key: notice) }

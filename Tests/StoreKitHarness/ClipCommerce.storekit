@@ -1,0 +1,39 @@
+{
+  "identifier": "D5BB32DF-A0B5-42C3-97A8-D372FECF930A",
+  "nonRenewingSubscriptions": [],
+  "products": [
+    {
+      "displayPrice": "9.99",
+      "familyShareable": false,
+      "internalID": "B33558DF-3803-44EC-91BE-45BC30E9A33F",
+      "localizations": [
+        {
+          "description": "Local testing only. Unlock Clip Pro.",
+          "displayName": "Clip Pro (Test)",
+          "locale": "en_US"
+        },
+        {
+          "description": "仅供本地测试，解锁 Clip Pro。",
+          "displayName": "Clip Pro（测试）",
+          "locale": "zh_CN"
+        }
+      ],
+      "productID": "com.ioant.clip.pro.lifetime",
+      "referenceName": "Clip Pro Lifetime Test",
+      "type": "NonConsumable"
+    }
+  ],
+  "settings": {
+    "_applicationInternalID": "",
+    "_developerTeamID": "",
+    "_failTransactionsEnabled": false,
+    "_locale": "en_US",
+    "_storefront": "USA",
+    "_storeKitErrors": []
+  },
+  "subscriptionGroups": [],
+  "version": {
+    "major": 3,
+    "minor": 0
+  }
+}
