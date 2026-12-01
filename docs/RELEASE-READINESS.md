@@ -81,7 +81,7 @@ Free and unverified configured purchases allow 15 local SQLite clip rows, regard
 
 The second local harness attempt read the product configuration without the previous missing Info.plist assertions, but failed with SKServiceErrorDomain / SKInternalErrorDomain code 2 in the Xcode testing environment. Next diagnostic uses the current async SKTestSession purchase API, explicit scheme reference, reset of the isolated test session and per-stage error evidence. This is not evidence of a production purchase or a verified fix. No portal, certificate, daily user store or cloud changes.
 
-### iOS isolated cross-check
+### iOS isolated cross-check — historical failed attempt
 
 Mac diagnostic on Xcode 27.2 / macOS 27.0.1 proved local session and product loading succeeded, but simulated off-device purchase failed with StoreKitError.unknown (underlying SKServiceErrorDomain code 2). No restore or refund test was reached. A separate iOS harness now tests the production controller's in-app purchase method, validates fixture metadata and Xcode transaction environment, checks Free/Pro policy from signed evidence, then tests restore and refund. The script creates a dedicated simulator and cleans up only that simulator; daily devices are not targets. No release price, real payments or production activation. Actual outcomes require the run receipt.
 
@@ -92,3 +92,14 @@ Initial iOS cross-check stopped before test launch: newest installed runtime `iO
 ### Bounded staged StoreKit test recovery
 
 Prior run `clip_storekit_compatible_sim_verify_20261202` created and booted a compatible isolated simulator, but timed out after 900s with no final transaction evidence. Its original receipt remains inconclusive; audit reconciliation released only its lock. Do not replay. Build-for-testing now runs before simulator creation; simulator boot and readiness are bounded independently; test-without-building runs with XCTest execution allowances and an independent 200s command bound. Stream stage markers and relevant errors, preserve tail on failure, require all five purchase/restore/refund proof markers. Three subprocess fixtures validate success/error/timeout. Cleanup is still scoped to the exact newly created simulator. A command timeout is not transaction success or evidence of an application defect; residual services require normal MCP review. No daily app, data or production store configuration change.
+
+## 2026-12-02 StoreKit verification update
+
+**iOS Simulator: passed.** On Xcode 27.2 / macOS 27.0.1, the isolated iPhone 18 Pro / iOS 27.2 harness completed both test targets:
+- Unit transaction test passed: signed non-consumable purchase, currentEntitlements recovery with a fresh controller, explicit `AppStore.sync`, refund revocation and empty restore.
+- UI test passed: launched the harness app, tapped its actual Pro purchase button and observed the app transition to Pro.
+- `build-for-testing` passed; the dedicated simulator was verified and cleaned up by the harness. No daily simulator or installed Clip client was used.
+
+**macOS: compile passed; purchase UI remains unverified.** The isolated macOS harness `build-for-testing` passed. Direct `SKTestSession.buyProduct` returned `SKServiceErrorDomain Code=2` / “Off-device purchase ... Unable to Complete Request”. A follow-up macOS UI test could not start because XCTest timed out while enabling automation mode (`XCTFuture Code=1000`). This is a test-host limitation, not evidence that the production purchase flow failed; macOS purchase acceptance remains open until UI automation is authorized or a signed development Mac test is completed.
+
+The StoreKit fixture's $9.99 price is test data only. The proposed product ID `com.ioant.clip.pro.lifetime` is still not an App Store Connect product record. Production and ILS build lanes continue to omit `ClipStoreProductID`, so there are no real purchase prompts, payments or Pro locks. Do not activate the key until the owner creates and verifies the matching App Store Connect non-consumable product and approves Sandbox/TestFlight acceptance.
