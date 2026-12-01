@@ -6,6 +6,9 @@ struct ClipSheet<Content: View>: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     @EnvironmentObject private var language: LanguagePreferences
+    #if os(iOS)
+    @EnvironmentObject private var themePreferences: ThemePreferences
+    #endif
     let title: String
     var size: PresentationMetrics.SheetSize = .regular
     let parentSize: CGSize
@@ -59,6 +62,12 @@ struct ClipSheet<Content: View>: View {
         navigation
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
+            // A sheet is its own presentation boundary. Observe the live model
+            // here rather than inheriting the presenting window's old preference.
+            // nil removes the override so System follows the current device style.
+            .preferredColorScheme(themePreferences.appearance.preferredScheme)
+            .environment(\.clipTheme, ClipTheme(accent: themePreferences.accent))
+            .tint(themePreferences.accent.color)
         #endif
     }
 }

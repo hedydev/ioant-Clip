@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "title": "Validate live sheet appearance binding, incrementally compile iOS and refresh the two designated simulators",
+  "steps": [
+    {
+      "name": "sheet_theme_contract",
+      "runtime": "python",
+      "script": "scripts/test_sheet_theme_contract.py",
+      "timeoutSeconds": 30
+    },
+    {
+      "name": "theme_preferences",
+      "runtime": "bash",
+      "script": "scripts/test_theme_preferences.sh",
+      "timeoutSeconds": 60
+    },
+    {
+      "name": "build_ios",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/build_capture_extensions_simulator.sh",
+      "timeoutSeconds": 900
+    },
+    {
+      "name": "activate_iphone_ipad",
+      "runtime": "python",
+      "script": "scripts/relaunch_daily_simulators.py",
+      "timeoutSeconds": 720
+    }
+  ],
+  "artifacts": []
+}

@@ -43,6 +43,25 @@ def container(udid, kind):
 def running(udid):
     return any(BUNDLE in line and line.split()[0].isdigit() for line in sim("spawn", udid, "launchctl", "list").stdout.splitlines())
 
+def library_fingerprints(data):
+    support = data / "Library/Application Support"
+    result = {}
+    for name in ("ioant-Note", "ioant-Clip-V2", "ioant-Clip-CloudKit-UI-Review"):
+        directory = support / name
+        if not directory.is_dir():
+            continue
+        for path in sorted(directory.rglob("*")):
+            if path.is_symlink():
+                raise RuntimeError("Unexpected symlink in simulator library")
+            if not path.is_file():
+                continue
+            digest = hashlib.sha256()
+            with path.open("rb") as handle:
+                for chunk in iter(lambda: handle.read(1024*1024), b""):
+                    digest.update(chunk)
+            result[str(path.relative_to(support))] = digest.hexdigest()
+    return result
+
 def refresh(label, udid, device):
     print(label, device["name"], device["state"], flush=True)
     if device["state"] == "Shutdown":
@@ -59,25 +78,24 @@ def refresh(label, udid, device):
         assert not running(udid), "Prior Clip process still running"
     # Preserve the existing container and verify fixed legacy/checkpoint files
     # byte-for-byte before launching. No uninstall or migration.
-    support = before / "Library/Application Support"
-    rels = [Path("ioant-Note") / name for name in (
-        "notes.json", "notes.sqlite3", "cloudkit-remote-checkpoint-v1.json")]
-    snapshots = {rel: hashlib.sha256((support/rel).read_bytes()).hexdigest()
-                 for rel in rels if (support/rel).is_file()}
+    snapshots = library_fingerprints(before)
     if digest(installed) != digest(app):
         sim("install", udid, str(app), timeout=90)
     installed = container(udid, "app")
     assert check_daily(installed) and digest(installed) == digest(app)
     assert (installed / "Assets.car").read_bytes() == (app / "Assets.car").read_bytes()
     assert len(list((installed / "PlugIns").glob("*.appex"))) == 2
-    assert container(udid, "data").resolve() == before, "Data container changed"
-    assert all((support/rel).is_file() and hashlib.sha256((support/rel).read_bytes()).hexdigest()==value
-               for rel,value in snapshots.items()), "Existing data changed during install"
+    after = container(udid, "data").resolve()
+    assert after.is_dir()
+    # CoreSimulator may relocate the data container during an in-place install.
+    # Compare relative library contents, not the OS-assigned container UUID.
+    assert library_fingerprints(after) == snapshots, "Existing library contents changed during install; no launch"
+    print(label, "library files preserved:", len(snapshots), "container relocated:", after != before, flush=True)
     result = sim("launch", udid, BUNDLE, timeout=45)
     print(label, result.stdout.strip(), flush=True)
     assert running(udid), "Clip process not running"
     show_device(udid)
-    print("PASS:", label, "latest executable, preserved container, launch verified", flush=True)
+    print("PASS:", label, "latest executable, preserved library contents, launch verified", flush=True)
 
 def main():
     meta = check_daily(app)
