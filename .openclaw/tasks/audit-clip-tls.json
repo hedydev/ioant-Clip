@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Read Clip-specific Caddy TLS diagnostics",
+  "steps": [
+    {
+      "name": "clip_tls_audit",
+      "runtime": "python",
+      "script": "scripts/audit-clip-tls.py",
+      "timeoutSeconds": 210
+    }
+  ],
+  "artifacts": []
+}
