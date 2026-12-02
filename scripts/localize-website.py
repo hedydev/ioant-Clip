@@ -114,8 +114,8 @@ for locale in languages:
         (target / "guide" / "index.html").write_text(guide, encoding="utf-8")
     print(f"GUIDE_WEB_SHELL_PASS {locale}")
 
-# Do not index draft terms; guide and marketing links are public.
-entries = [url(locale,page) for locale in languages for page in pages if page != "terms.html"]
+# Public agreement uses Apple Standard EULA; all public pages are indexable.
+entries = [url(locale,page) for locale in languages for page in pages]
 entries += [f"/guide/{locale}.html" for locale in languages]
 sitemap = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
 sitemap += "".join(f"  <url><loc>{base}{entry}</loc></url>\n" for entry in entries) + "</urlset>\n"

@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "title": "Validate legal pages, localized settings links and website package",
+  "steps": [
+    {
+      "name": "localization",
+      "runtime": "python",
+      "script": "scripts/test_localization.py",
+      "timeoutSeconds": 30
+    },
+    {
+      "name": "package_website",
+      "runtime": "bash",
+      "script": "scripts/package-website.sh",
+      "timeoutSeconds": 180
+    },
+    {
+      "name": "browser",
+      "runtime": "node",
+      "script": "scripts/test-website-browser.mjs",
+      "timeoutSeconds": 180
+    }
+  ],
+  "artifacts": []
+}

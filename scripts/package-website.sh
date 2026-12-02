@@ -118,10 +118,12 @@ for token in ("15 locally stored clips", "No local clip-count limit", "does not 
     if token not in plans:
         raise SystemExit(f"Plans page missing entitlement disclosure: {token}")
 for locale in ("", "zh-Hans", "zh-Hant", "ja", "ko"):
-    if "noindex,follow" not in (root / locale / "terms.html").read_text(encoding="utf-8"):
-        raise SystemExit("Draft terms must remain noindex: " + locale)
-if "terms.html" in (root / "sitemap.xml").read_text(encoding="utf-8"):
-    raise SystemExit("Draft terms must not be indexed")
+    for page in ("privacy.html", "terms.html", "support.html"):
+        html = (root / locale / page).read_text(encoding="utf-8")
+        assert 'href="mailto:hedydev@gmail.com"' in html, (locale, page)
+    terms = (root / locale / "terms.html").read_text(encoding="utf-8")
+    assert 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/' in terms and 'noindex' not in terms
+print("LEGAL_CONTACT_CONTRACT_PASS")
 json.loads((root / "updates.json").read_text(encoding="utf-8"))
 print("CONTENT_CONTRACT_PASS")
 PY
