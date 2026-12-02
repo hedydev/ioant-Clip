@@ -13,6 +13,7 @@ trap 'rm -rf -- "$STAGE"' EXIT
 SITE="$STAGE/clip-website"
 mkdir -p "$SITE"
 cp -R Website/index.html Website/privacy.html Website/downloads.html Website/pricing.html Website/support.html Website/terms.html Website/changelog.html Website/assets Website/guide Website/updates.json "$SITE/"
+python3 scripts/localize-website.py "$ROOT/Website" "$SITE"
 python3 - "$SITE" <<'PY'
 from html.parser import HTMLParser
 from pathlib import Path
@@ -25,6 +26,9 @@ pages = sorted(root.rglob("*.html"))
 required = {"index.html", "privacy.html", "downloads.html", "pricing.html", "support.html", "terms.html", "changelog.html", "guide/index.html",
             "guide/en.html", "guide/zh-Hans.html", "guide/zh-Hant.html",
             "guide/ja.html", "guide/ko.html"}
+
+for locale in ("zh-Hans", "zh-Hant", "ja", "ko"):
+    required.update(f"{locale}/{page}" for page in ("index.html", "pricing.html", "downloads.html"))
 
 class Page(HTMLParser):
     def __init__(self):
