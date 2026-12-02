@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Read-only Clip website deployment target preflight",
+  "steps": [
+    {
+      "name": "dev_website_target_audit",
+      "runtime": "python",
+      "script": "scripts/audit-website-target.py",
+      "timeoutSeconds": 160
+    }
+  ],
+  "artifacts": []
+}
