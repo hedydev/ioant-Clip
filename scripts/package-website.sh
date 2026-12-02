@@ -32,7 +32,7 @@ for page in pages:
     if "<!doctype html>" not in html.lower(): raise SystemExit(f"missing doctype: {page}")
     for href in parser.links:
         if href.startswith(("https://","http://","mailto:","#","tel:")): continue
-        target=(page.parent / href.split("#",1)[0]).resolve()
+        local_href=href.split("#",1)[0]\n        target=((root / local_href.lstrip("/")) if local_href.startswith("/") else (page.parent / local_href)).resolve()
         if not target.exists(): raise SystemExit(f"broken local link in {page}: {href}")
     print(f"HTML_PASS {page}")
 home=(root/"index.html").read_text(encoding="utf-8")
