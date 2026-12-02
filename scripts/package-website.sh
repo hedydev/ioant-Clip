@@ -13,6 +13,7 @@ trap 'rm -rf -- "$STAGE"' EXIT
 SITE="$STAGE/clip-website"
 mkdir -p "$SITE"
 cp -R Website/index.html Website/privacy.html Website/downloads.html Website/pricing.html Website/support.html Website/terms.html Website/changelog.html Website/assets Website/guide Website/updates.json "$SITE/"
+python3 scripts/test_usage_guide.py
 python3 scripts/localize-website.py "$ROOT/Website" "$SITE"
 python3 - "$SITE" <<'PY'
 from html.parser import HTMLParser
@@ -98,7 +99,7 @@ for page, document in documents.items():
 
 home = (root / "index.html").read_text(encoding="utf-8")
 for token in ("High-fidelity content clipping.", "High-fidelity copy &amp; paste", "Browser capture", "Screen capture", "Organize &amp; merge", "Media library", "Across devices, with iCloud", "Export &amp; share",
-              "/privacy.html", "/guide/", "/downloads.html", "id=\"s1\"",
+              "/privacy.html", "/guide/en.html", "/downloads.html", "id=\"s1\"",
               "id=\"s2\"", "id=\"s3\"", "Illustrative copy-and-paste example, not an app screenshot."):
     if token not in home:
         raise SystemExit(f"Homepage missing required content: {token}")

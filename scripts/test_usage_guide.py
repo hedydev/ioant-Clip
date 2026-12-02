@@ -17,10 +17,18 @@ class Guide(HTMLParser):
         if tag=="section": self.sections[attrs["id"]]=attrs["data-for"]
         if tag=="li": self.steps+=1
         if "data-mode" in attrs: self.modes.append(attrs["data-mode"])
+shared_style=None
 for lang in locales:
     s=(guide/(lang+".html")).read_text()
     assert f'<html lang="{lang}" data-platform="all" data-theme="auto">' in s
     assert "default-src 'none'" in s
+    assert '<body class="guide-page"><main class="guide-content">' in s
+    style=re.search(r"<style>(.*?)</style>",s,re.S).group(1)
+    if shared_style is None: shared_style=style
+    assert style==shared_style,lang
+    assert "--guide-bg:#f8faf9" in style and "--guide-accent:#34684f" in style
+    assert ':root[data-theme="dark"]' in style
+    assert "url(" not in style
     assert "Chrome / Edge" not in s and "edge://extensions" not in s
     assert '[data-platform="mac"] [data-for="ios"]' in s
     assert '[data-platform="ios"] [data-for="mac"]' in s

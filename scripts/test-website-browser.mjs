@@ -66,7 +66,7 @@ try {
   const screenshots=join(dist,"website-preview");
   await mkdir(screenshots,{recursive:true});
   const locales=["en","zh-Hans","zh-Hant","ja","ko"];
-  const pages=["","pricing.html","downloads.html","support.html","privacy.html","terms.html","changelog.html"];
+  const pages=["","pricing.html","downloads.html","support.html","privacy.html","terms.html","changelog.html","guide"];
   let checked=0, demos=0;
   for(const width of [375,768,1440]){
     const height=width===1440?1000:900;
@@ -74,7 +74,7 @@ try {
     for(const locale of locales){
       const prefix=locale==="en"?"/":"/"+locale+"/";
       for(const path of pages){
-        const url=origin+prefix+path;
+        const url=origin+(path==="guide"?"/guide/"+locale+".html":prefix+path);
         const nav=await cdp("Page.navigate",{url});
         assert(!nav.errorText,"Navigation failure "+url);
         let ready=false;
@@ -88,6 +88,10 @@ try {
         const label=locale+"/"+(path||"index.html")+" @ "+width;
         assert(info.lang===locale && info.current===locale && info.nav===5 && info.images && info.title && info.viewport===width && info.width<=width && info.width>=width-24,"Page metadata/assets failure "+label+" "+JSON.stringify(info));
         assert(info.scroll<=info.width+1,"Horizontal overflow "+label+" "+JSON.stringify(info));
+        if(path==="guide"){
+          const guideOK=await evaluate("(()=>{const g=document.querySelector('main.guide-content');const nav=document.querySelector('body>header nav');const a=nav?.querySelector('[aria-current=page]');return !!g&&g.querySelectorAll('section[data-for]').length===9&&[...g.querySelectorAll('section[data-for]')].every(s=>getComputedStyle(s).display!=='none')&&!!a&&a.getAttribute('href')==='/guide/'+document.documentElement.lang+'.html'&&!!document.querySelector('body>footer .brand')&&getComputedStyle(document.body).backgroundColor==='rgb(248, 250, 249)'})()");
+          assert(guideOK,"Guide website shell failure "+label);
+        }
         if(path==="support.html"){
           const ok=await evaluate("(()=>{const list=[...document.querySelectorAll(\'details\')]; if(list.length!==9)return false;list[0].querySelector(\'summary\').click();return list[0].open && document.documentElement.scrollWidth<=document.documentElement.clientWidth+1})()");
           assert(ok,"FAQ interaction failed "+label);
