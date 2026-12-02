@@ -4,6 +4,10 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 DIST="$ROOT/Website/dist"
 mkdir -p "$DIST"
+if [[ -f "$DIST/clip-website.zip" ]]; then
+  printf 'PREVIOUS_PACKAGE_SHA256='
+  shasum -a 256 "$DIST/clip-website.zip"
+fi
 STAGE="$(mktemp -d "$DIST/.clip-package.XXXXXXXX")"
 trap 'rm -rf -- "$STAGE"' EXIT
 SITE="$STAGE/clip-website"
