@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Read-only inspect Dev SSH route and egress",
+  "steps": [
+    {
+      "name": "dev_ssh_route",
+      "runtime": "python",
+      "script": "scripts/diagnose-website-route.py",
+      "timeoutSeconds": 60
+    }
+  ],
+  "artifacts": []
+}
