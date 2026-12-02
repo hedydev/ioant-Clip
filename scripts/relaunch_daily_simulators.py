@@ -38,6 +38,10 @@ def check_daily(path):
 def digest(path):
     return hashlib.sha256((path / info(path)["CFBundleExecutable"]).read_bytes()).hexdigest()
 
+def guide_fingerprints(path):
+    return {locale: hashlib.sha256((path / "guide" / (locale+".html")).read_bytes()).hexdigest()
+            for locale in ("en","zh-Hans","zh-Hant","ja","ko")}
+
 def container(udid, kind):
     return Path(sim("get_app_container", udid, BUNDLE, kind).stdout.strip())
 
@@ -88,10 +92,11 @@ def refresh(label, udid, device):
     # Preserve the existing container and verify fixed legacy/checkpoint files
     # byte-for-byte before launching. No uninstall or migration.
     snapshots = library_fingerprints(before)
-    if digest(installed) != digest(app):
+    if digest(installed) != digest(app) or guide_fingerprints(installed) != guide_fingerprints(app):
         sim("install", udid, str(app), timeout=90)
     installed = container(udid, "app")
     assert check_daily(installed) and digest(installed) == digest(app)
+    assert guide_fingerprints(installed) == guide_fingerprints(app), "Installed guide resources are stale"
     assert (installed / "Assets.car").read_bytes() == (app / "Assets.car").read_bytes()
     assert len(list((installed / "PlugIns").glob("*.appex"))) == 2
     after = container(udid, "data").resolve()
@@ -104,7 +109,7 @@ def refresh(label, udid, device):
     print(label, result.stdout.strip(), flush=True)
     assert running(udid), "Clip process not running"
     show_device(udid)
-    print("PASS:", label, "latest executable, preserved library contents, launch verified", flush=True)
+    print("PASS:", label, "latest executable and guide resources, preserved library contents, launch verified", flush=True)
 
 def main():
     parser = argparse.ArgumentParser()
