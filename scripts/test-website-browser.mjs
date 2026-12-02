@@ -84,14 +84,14 @@ try {
           await pause(50);
         }
         assert(ready,"Page did not load: "+url);
-        const info=await evaluate("(async()=>{await document.fonts.ready;return {lang:document.documentElement.lang,width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,images:[...document.images].every(i=>i.complete&&i.naturalWidth>0),nav:document.querySelectorAll('.locale-nav a').length,current:document.querySelector('.locale-nav [aria-current=page]')?.getAttribute('lang'),title:document.title}})()");
+        const info=await evaluate("(async()=>{await document.fonts.ready;return {lang:document.documentElement.lang,viewport:innerWidth,width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,images:[...document.images].every(i=>i.complete&&i.naturalWidth>0),nav:document.querySelectorAll('.locale-nav a').length,current:document.querySelector('.locale-nav [aria-current=page]')?.getAttribute('lang'),title:document.title}})()");
         const label=locale+"/"+(path||"index.html")+" @ "+width;
-        assert(info.lang===locale && info.current===locale && info.nav===5 && info.images && info.title && info.width===width,"Page metadata/assets failure "+label+" "+JSON.stringify(info));
-        assert(info.scroll<=width+1,"Horizontal overflow "+label+" "+JSON.stringify(info));
+        assert(info.lang===locale && info.current===locale && info.nav===5 && info.images && info.title && info.viewport===width && info.width<=width && info.width>=width-24,"Page metadata/assets failure "+label+" "+JSON.stringify(info));
+        assert(info.scroll<=info.width+1,"Horizontal overflow "+label+" "+JSON.stringify(info));
         checked++;
         if(!path){
           for(const [step,panel] of [["s1","source"],["s2","saved"],["s3","library"],["s1","source"]]){
-            const ok=await evaluate("(()=>{const l=document.querySelector('label[for="+step+"]');l.click();return document.getElementById('"+step+"').checked && getComputedStyle(document.querySelector('.panels ."+panel+"')).display!=='none' && [...document.querySelectorAll('.panels>div')].filter(x=>getComputedStyle(x).display!=='none').length===1 && document.documentElement.scrollWidth<=innerWidth+1})()");
+            const ok=await evaluate("(()=>{const l=document.querySelector('label[for="+step+"]');l.click();return document.getElementById('"+step+"').checked && getComputedStyle(document.querySelector('.panels ."+panel+"')).display!=='none' && [...document.querySelectorAll('.panels>div')].filter(x=>getComputedStyle(x).display!=='none').length===1 && document.documentElement.scrollWidth<=document.documentElement.clientWidth+1})()");
             assert(ok,"Demo control or panel overflow: "+label+" "+step);
           }
           demos++;
