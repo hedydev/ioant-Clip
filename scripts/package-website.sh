@@ -13,6 +13,7 @@ trap 'rm -rf -- "$STAGE"' EXIT
 SITE="$STAGE/clip-website"
 mkdir -p "$SITE"
 cp -R Website/index.html Website/privacy.html Website/downloads.html Website/pricing.html Website/support.html Website/terms.html Website/changelog.html Website/assets Website/guide Website/updates.json "$SITE/"
+python3 scripts/validate-update-feed.py "$SITE/updates.json"
 python3 scripts/test_usage_guide.py
 python3 scripts/localize-website.py "$ROOT/Website" "$SITE"
 python3 - "$SITE" <<'PY'

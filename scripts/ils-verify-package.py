@@ -88,7 +88,7 @@ def check_store_info(info, mac):
             "Store candidate has mixed runtime environment flags")
     require(info.get("ClipUpdateChannel") == ("mac-app-store" if mac else "ios-app-store"),
             "Store candidate must use the platform App Store update channel")
-    require(not info.get("ClipUpdateFeedURL"), "Store candidate must not use an ILS update feed")
+    require(info.get("ClipUpdateFeedURL") == "https://clip.ioant.com/updates.json", "Store candidate must use only the official public Clip feed")
     require(not info.get("ClipStoreProductID"), "Paid product activation requires separate reviewed release gate")
 
 

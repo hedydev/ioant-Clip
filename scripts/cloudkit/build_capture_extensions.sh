@@ -35,9 +35,18 @@ else
   python3 scripts/cloudkit/check_development_identity.py --team 64RS366WKG | grep '^PASS: Apple Development private-key signing'
   signing=(-allowProvisioningUpdates CODE_SIGN_STYLE=Automatic CODE_SIGN_IDENTITY="Apple Development" CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=YES)
 fi
+# Daily builds are explicitly internal. Public releases never match these channels.
+case "$platform" in
+  macOS) update_channel=macos-test;;
+  iOS) update_channel=ios-adhoc;;
+  simulator) update_channel=ios-simulator;;
+esac
+update_endpoint="https://clip.ioant.com/updates.json"
+build_number="$(git rev-list --count HEAD)"
+[[ "$build_number" =~ ^[1-9][0-9]*$ ]]
 log="$derived/$lane.log"
 echo "BUILD_START platform=$platform scheme=$scheme"
-if ! xcodebuild -project ioant-Clip.xcodeproj -scheme "$scheme" -configuration Debug -destination "$dest" -derivedDataPath "$derived/$lane" "${signing[@]}" build >"$log" 2>&1; then
+if ! xcodebuild -project ioant-Clip.xcodeproj -scheme "$scheme" -configuration Debug -destination "$dest" -derivedDataPath "$derived/$lane" "${signing[@]}" "CLIP_UPDATE_CHANNEL=$update_channel" "CLIP_UPDATE_FEED_URL=$update_endpoint" "CURRENT_PROJECT_VERSION=$build_number" build >"$log" 2>&1; then
   echo "BUILD_FAILED platform=$platform"
   grep -E 'error:|warning:|BUILD FAILED' "$log" | tail -n 35 || true
   exit 1
@@ -50,3 +59,18 @@ else
 fi
 PYTHONDONTWRITEBYTECODE=1 python3 scripts/cloudkit/verify_capture_extensions.py "$platform" "$app"
 python3 scripts/test_app_icons.py "$app"
+python3 - "$app" "$platform" "$update_channel" "$update_endpoint" "$build_number" <<'PY'
+import pathlib, plistlib, sys
+app, platform, channel, endpoint, build = sys.argv[1:]
+base = pathlib.Path(app) / "Contents" if platform == "macOS" else pathlib.Path(app)
+info = plistlib.loads((base / "Info.plist").read_bytes())
+assert info["ClipUpdateChannel"] == channel
+assert info["ClipUpdateFeedURL"] == endpoint
+assert str(info["CFBundleVersion"]) == build
+for extension in (base / "PlugIns").glob("*.appex"):
+    extbase = extension / "Contents" if platform == "macOS" else extension
+    ext = plistlib.loads((extbase / "Info.plist").read_bytes())
+    assert str(ext["CFBundleVersion"]) == build
+    assert ext["CFBundleShortVersionString"] == info["CFBundleShortVersionString"]
+print("UPDATE_BUNDLE_PASS", channel, info["CFBundleShortVersionString"], build, endpoint)
+PY

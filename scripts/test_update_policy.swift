@@ -22,6 +22,23 @@ import Foundation
             do { _ = try policy.candidate(feed([invalid])); preconditionFailure("unsafe URL accepted") } catch {}
         }
         do { _ = try policy.candidate(feed([newer,newer])); preconditionFailure("duplicate channel accepted") } catch {}
+        let productionEndpoint = URL(string: "https://clip.ioant.com/updates.json")!
+        let store = UpdatePolicy(channel: .macStore, version: "0.1.0", build: 1, os: "14.5", endpoint: productionEndpoint)
+        let internalBuild = UpdatePolicy(channel: .macTest, version: "0.1.0", build: 1, os: "14.5", endpoint: productionEndpoint)
+        let publicRelease = release(.macStore, "0.2.0", 2, "14", "https://apps.apple.com/app/id123")
+        let privateRelease = release(.macTest, "0.1.0", 2, "14", "https://clip.ioant.com/downloads.html")
+        let publicCandidate = try store.candidate(feed([publicRelease, privateRelease]))
+        let privateCandidate = try internalBuild.candidate(feed([publicRelease, privateRelease]))
+        let empty = try store.candidate(feed([]))
+        let crossChannel = try internalBuild.candidate(feed([publicRelease]))
+        precondition(publicCandidate == publicRelease && privateCandidate == privateRelease)
+        precondition(empty == nil && crossChannel == nil)
+        for badURL in ["https://apps.apple.com/", "https://apps.apple.com/app/idabc", "https://clip.ioant.com/downloads.html"] {
+            do {
+                _ = try store.candidate(feed([release(.macStore,"0.2.0",2,"14",badURL)]))
+                preconditionFailure("Invalid App Store destination accepted")
+            } catch {}
+        }
         let now = Date()
         precondition(UpdatePolicy.shouldCheck(last:nil,now:now,force:false))
         precondition(!UpdatePolicy.shouldCheck(last:now,now:now,force:false))

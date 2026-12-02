@@ -1,10 +1,18 @@
 """Generate separate extension build spec and Safari resources. No portal or user-data access."""
-import argparse, json, pathlib, shutil
+import argparse, json, pathlib, re, shutil
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--environment', choices=('Development', 'Production'), default='Development')
 args = parser.parse_args()
 production = args.environment == 'Production'
 root = pathlib.Path(__file__).resolve().parents[1]
+# One source of marketing version and default build number for base and generated specs.
+project_text = (root / "project.yml").read_text()
+def version_setting(name, pattern):
+    matches = re.findall(r"^\s*" + name + r":\s*['\"]?(" + pattern + r")['\"]?\s*$", project_text, re.M)
+    assert len(matches) == 1, "Expected one " + name
+    return matches[0]
+marketing_version = version_setting("MARKETING_VERSION", r"[0-9]+\.[0-9]+\.[0-9]+")
+default_build = version_setting("CURRENT_PROJECT_VERSION", r"[1-9][0-9]*")
 generated = root / "GeneratedExtensions"
 generated.mkdir(exist_ok=True)
 source = root / "BrowserExtension"
@@ -72,12 +80,13 @@ for platform, suffix in (("macOS","macos"), ("iOS","ios")):
             "CLIP_CLOUDKIT_DEVELOPMENT": "NO",
             "SWIFT_ACTIVE_COMPILATION_CONDITIONS": "$(inherited) CLIP_CLOUDKIT_REVIEW CLIP_CLOUDKIT_PRODUCTION CLIP_CAPTURE_EXTENSIONS",
             "CLIP_UPDATE_CHANNEL": "mac-app-store" if platform == "macOS" else "ios-app-store",
+            "CLIP_UPDATE_FEED_URL": "https://clip.ioant.com/updates.json",
         })
     if platform=="macOS": settings["ENABLE_HARDENED_RUNTIME"]="YES"
     else: settings.update({"TARGETED_DEVICE_FAMILY":"1,2","INFOPLIST_KEY_UILaunchScreen_Generation":"YES","INFOPLIST_KEY_UIApplicationSceneManifest_Generation":"YES"})
     settings["ASSETCATALOG_COMPILER_APPICON_NAME"] = "AppIcon"
     sources = ["App", "Sources/ClipCore", f"Resources/AppIcons/{platform}.xcassets", {"path":"Website/guide","type":"folder","buildPhase":"resources"}]
     targets[target]={"type":"application","platform":platform,"sources":sources,"dependencies":deps,"settings":{"base":settings}}
-spec={"name":"ioant-Clip","options":{"bundleIdPrefix":"com.ioant","deploymentTarget":{"macOS":"14.0","iOS":"17.0"}},"settings":{"base":{"SWIFT_VERSION":"5.0","GENERATE_INFOPLIST_FILE":"YES","MARKETING_VERSION":"0.1.0","CURRENT_PROJECT_VERSION":"1","INFOPLIST_KEY_CFBundleDisplayName":"ioant-Clip","CODE_SIGN_STYLE":"Automatic","CLIP_UPDATE_CHANNEL":"","CLIP_UPDATE_FEED_URL":"","REGISTER_APP_GROUPS":"YES","DEVELOPMENT_TEAM":"64RS366WKG"}},"targets":targets}
+spec={"name":"ioant-Clip","options":{"bundleIdPrefix":"com.ioant","deploymentTarget":{"macOS":"14.0","iOS":"17.0"}},"settings":{"base":{"SWIFT_VERSION":"5.0","GENERATE_INFOPLIST_FILE":"YES","MARKETING_VERSION":marketing_version,"CURRENT_PROJECT_VERSION":default_build,"INFOPLIST_KEY_CFBundleDisplayName":"ioant-Clip","CODE_SIGN_STYLE":"Automatic","CLIP_UPDATE_CHANNEL":"","CLIP_UPDATE_FEED_URL":"","REGISTER_APP_GROUPS":"YES","DEVELOPMENT_TEAM":"64RS366WKG"}},"targets":targets}
 # JSON is valid YAML; place spec at root so paths are relative to the project.
 (root/"GeneratedExtensions"/"project.yml").write_text(json.dumps(spec,indent=2)+"\n")

@@ -15,7 +15,7 @@ class StoreVerificationTests(unittest.TestCase):
         for mac in (True, False):
             info = {"ClipCloudKitEnvironment":"Production", "ClipCloudKitProduction":"YES",
                     "ClipCloudKitDevelopment":"NO", "ClipUpdateChannel":"mac-app-store" if mac else "ios-app-store",
-                    "ClipUpdateFeedURL":""}
+                    "ClipUpdateFeedURL":"https://clip.ioant.com/updates.json"}
             verify.check_store_info(info, mac)
             for key,value in (("ClipCloudKitEnvironment","Development"),("ClipCloudKitProduction","NO"),
                               ("ClipCloudKitDevelopment","YES"),("ClipUpdateChannel","macos-test"),

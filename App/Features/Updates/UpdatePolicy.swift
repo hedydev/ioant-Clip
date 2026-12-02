@@ -53,7 +53,9 @@ struct UpdatePolicy {
         guard release.channel == channel, let url = Self.secureURL(release.url) else { return nil }
         switch channel {
         case .macStore, .iosStore:
-            return url.host == "apps.apple.com" ? url : nil
+            return url.host == "apps.apple.com" && url.path.split(separator: "/").contains(where: { segment in
+                segment.hasPrefix("id") && segment.count > 2 && segment.dropFirst(2).allSatisfy { $0.isASCII && $0.isNumber }
+            }) ? url : nil
         case .testFlight:
             return url.host == "testflight.apple.com" ? url : nil
         case .macDirect, .macTest, .iosAdHoc, .simulator:
