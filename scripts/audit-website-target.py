@@ -8,6 +8,9 @@ import socket
 import subprocess
 import sys
 
+AWS = next((p for p in (shutil.which("aws"), "/opt/homebrew/bin/aws", "/usr/local/bin/aws", str(Path.home() / ".local/bin/aws")) if p and os.access(p, os.X_OK)), None)
+if not AWS:
+    sys.exit("BLOCKED: AWS CLI not available in standard installation paths")
 PROFILE = "hedydev-sg"
 REGION = "ap-southeast-1"
 INSTANCE = "ioant-ls-dev-20261026"
@@ -24,7 +27,7 @@ def run(args, timeout=20):
         return 1, "", str(error)
 
 def aws(*args):
-    rc, out, err = run(["aws", "--profile", PROFILE, "--region", REGION, "--no-cli-pager", *args, "--output", "json"], 25)
+    rc, out, err = run([AWS, "--profile", PROFILE, "--region", REGION, "--no-cli-pager", *args, "--output", "json"], 25)
     if rc:
         print("AWS_READ_FAILED", args[0], args[1], err.strip()[:350])
         return None
