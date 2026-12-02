@@ -97,9 +97,9 @@ for page, document in documents.items():
     print(f"HTML_PASS {page.relative_to(root)}")
 
 home = (root / "index.html").read_text(encoding="utf-8")
-for token in ("For designers", "For learners", "Local first", "iCloud",
+for token in ("Save web content, not just links.", "Web clipping", "Organize &amp; export", "Local &amp; iCloud",
               "/privacy.html", "/guide/", "/downloads.html", "id=\"s1\"",
-              "id=\"s2\"", "id=\"s3\"", "not a live app or a screenshot"):
+              "id=\"s2\"", "id=\"s3\"", "Example interface, not an app screenshot."):
     if token not in home:
         raise SystemExit(f"Homepage missing required content: {token}")
 privacy = (root / "privacy.html").read_text(encoding="utf-8")
