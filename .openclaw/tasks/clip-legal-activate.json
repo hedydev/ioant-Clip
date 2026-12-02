@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "title": "Publish approved website legal and support pages, rebuild and relaunch native clients",
+  "steps": [
+    {
+      "name": "publish_website",
+      "runtime": "python",
+      "script": "scripts/update-clip-website.py",
+      "timeoutSeconds": 270
+    },
+    {
+      "name": "build_mac",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/build_capture_extensions_mac.sh",
+      "timeoutSeconds": 900
+    },
+    {
+      "name": "activate_mac",
+      "runtime": "bash",
+      "script": "scripts/relaunch_v2_mac.sh",
+      "timeoutSeconds": 120
+    },
+    {
+      "name": "build_ios",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/build_capture_extensions_simulator.sh",
+      "timeoutSeconds": 900
+    },
+    {
+      "name": "verify_locales",
+      "runtime": "bash",
+      "script": "scripts/verify_guide_development_bundles.sh",
+      "timeoutSeconds": 60
+    },
+    {
+      "name": "activate_iphone_ipad",
+      "runtime": "python",
+      "script": "scripts/relaunch_daily_simulators.py",
+      "timeoutSeconds": 720
+    }
+  ],
+  "artifacts": []
+}
