@@ -20,6 +20,23 @@ import SwiftUI
                 precondition(restored.appearance == appearance && restored.accent == accent)
             }
         }
+        var worst = Double.infinity
+        for accent in AppAccent.allCases {
+            for dark in [false, true] {
+                let p = accent.palette.resolved(dark: dark)
+                let surfaces = [p.sidebar, p.chrome, p.reader, p.panel, p.selected, p.filter]
+                for surface in surfaces {
+                    let ratio = p.action.contrast(with: surface)
+                    worst = min(worst, ratio)
+                    precondition(ratio >= 4.5, "Action contrast failed: \(accent.rawValue), dark=\(dark), ratio=\(ratio)")
+                    let text = ThemeRGB(dark ? 0xF3F3F4 : 0x212126)
+                    precondition(text.contrast(with: surface) >= 4.5)
+                }
+                precondition(p.sidebar != p.chrome && p.selected != p.sidebar && p.filter != p.sidebar)
+                precondition(p.divider.contrast(with: p.sidebar) >= 1.2)
+            }
+        }
+        print("PASS: 14 adaptive palettes, 84 action/background contrasts; minimum=\(worst)")
         model.reset()
         precondition(ThemePreferences(defaults: defaults).appearance == .system)
         precondition(ThemePreferences(defaults: defaults).accent == .blue)

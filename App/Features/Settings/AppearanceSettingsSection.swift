@@ -30,6 +30,7 @@ struct AppearanceSettingsSection: View {
                 }
             }
             .padding(.vertical, LayoutMetrics.small)
+            ThemePreview()
         }
     }
 }
@@ -41,8 +42,8 @@ private struct AccentSwatch: View {
     var body: some View {
         VStack(spacing: LayoutMetrics.xSmall) {
             ZStack {
-                Circle().fill(accent.color).frame(width: 30, height: 30)
-                Circle().strokeBorder(selected ? Color.primary : Color.clear, lineWidth: 2).frame(width: 40, height: 40)
+                Circle().fill(accent.swatchColor).frame(width: 30, height: 30)
+                Circle().strokeBorder(selected ? accent.color : Color.clear, lineWidth: 2).frame(width: 40, height: 40)
                 if selected {
                     Image(systemName: "checkmark.circle.fill")
                         .symbolRenderingMode(.palette)

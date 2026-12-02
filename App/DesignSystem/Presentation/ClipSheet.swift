@@ -75,6 +75,7 @@ struct ClipSheet<Content: View>: View {
 /// Shared page body. Content scrolls independently of native navigation and
 /// toolbar actions; no double scroll containers or two-column Form layout.
 struct ModalScrollPage<Content: View>: View {
+    @Environment(\.clipTheme) private var theme
     @ViewBuilder let content: () -> Content
     var body: some View {
         ScrollView {
@@ -89,6 +90,7 @@ struct ModalScrollPage<Content: View>: View {
             #endif
         }
         .scrollBounceBehavior(.basedOnSize, axes: .vertical)
+        .background(theme.readerSurface)
     }
 }
 

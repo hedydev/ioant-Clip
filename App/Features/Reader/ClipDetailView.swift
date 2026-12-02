@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ClipDetailView: View {
     @EnvironmentObject var store: LocalLibraryStore
+    @Environment(\.clipTheme) private var theme
     let current: Note?
     let loadingNote: Bool
     let sheetParentSize: CGSize
@@ -25,6 +26,7 @@ struct ClipDetailView: View {
     }
 
     var body: some View {
+        Group {
             if let note = current {
                 VStack(alignment: .leading, spacing: 0) {
                     VStack(alignment: .leading, spacing: 6) {
@@ -50,6 +52,9 @@ struct ClipDetailView: View {
                         }
                         if let source = note.parts.first?.sourceURL { Text(verbatim: source).font(.caption).foregroundStyle(.secondary).lineLimit(1).textSelection(.enabled) }
                     }.padding(LayoutMetrics.large)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(theme.chromeSurface)
+                    ClipThemeDivider()
                     Picker("reader.original", selection: $tab) {
                         Text("reader.original").tag(ReaderTab.original)
                         Text("reader.media").tag(ReaderTab.media)
@@ -58,11 +63,16 @@ struct ClipDetailView: View {
                     .pickerStyle(.segmented)
                     .labelsHidden()
                     .padding(.horizontal, LayoutMetrics.large)
-                    .padding(.bottom, 8)
+                    .padding(.vertical, LayoutMetrics.small)
+                    .background(theme.chromeSurface)
+                    ClipThemeDivider()
                     ClipReaderContent(note: note, mode: mode,
                                       sheetParentSize: sheetParentSize)
                         .id(note.id)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        #if os(macOS)
+                        .padding(LayoutMetrics.small)
+                        #endif
                 }.toolbar {
                     ToolbarItemGroup {
                         ClipExportMenu(note: note)
@@ -94,6 +104,8 @@ struct ClipDetailView: View {
                 .padding(LayoutMetrics.xLarge)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+        }
+        .background(theme.readerSurface)
     }
 }
 

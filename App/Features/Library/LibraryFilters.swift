@@ -43,7 +43,7 @@ struct LibraryFilters: View {
                                     .frame(minHeight: ClipControlMetrics.actionTarget)
                                     .frame(maxWidth: 160)
                                     .contentShape(Rectangle())
-                                    .background(isSelected(filter) ? theme.selectedFilter : Color.secondary.opacity(0.10), in: Capsule())
+                                    .background(isSelected(filter) ? theme.selectedFilter : theme.panelSurface, in: Capsule())
                                 }
                                 .buttonStyle(.plain)
                                 .accessibilityAddTraits(isSelected(filter) ? [.isSelected] : [])
@@ -165,8 +165,9 @@ struct LibraryFilters: View {
 
     private func row(_ filter: TagFilter) -> some View {
         HStack(spacing: LayoutMetrics.small) {
-            Image(systemName: icon(filter)).foregroundStyle(color(filter))
+            Image(systemName: icon(filter)).foregroundStyle(isSelected(filter) ? theme.action : color(filter))
             title(filter).lineLimit(1)
+                .foregroundStyle(isSelected(filter) ? theme.action : theme.primaryText)
             Spacer(minLength: LayoutMetrics.xSmall)
             Text(count(filter), format: .number)
                 .font(.caption).foregroundStyle(.secondary).monospacedDigit()

@@ -124,7 +124,7 @@ struct LibrarySidebar: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("clip-usage-guide")
             ExtensionStatusEntry(showingDetails: $extensionDetails)
-            Divider()
+            ClipThemeDivider()
             #endif
             if store.captureWaitingForSpace {
                 Button { appSettings = true } label: {
@@ -154,14 +154,12 @@ struct LibrarySidebar: View {
             }
             LibraryFilters(store: store, selection: tagFilter, visibleTags: visibleTags, compact: compact,
                            select: applyFilter, edit: editVisibleTags)
-            Divider()
+            ClipThemeDivider()
             collectionHeader
             List {
                 if rows.isEmpty && loadedRequest != request {
                     ProgressView().controlSize(.small)
-                        #if os(macOS)
                         .listRowBackground(Color.clear)
-                        #endif
                 } else if rows.isEmpty {
                     Label(query.isEmpty ? LocalizedStringKey("library.noClips") : LocalizedStringKey("library.noResults"), systemImage: query.isEmpty ? "tray" : "magnifyingglass")
                         .font(.subheadline).foregroundStyle(.secondary)
@@ -169,14 +167,18 @@ struct LibrarySidebar: View {
                         .padding(.horizontal, LayoutMetrics.large)
                         .listRowInsets(clipRowInsets)
                         .listRowSeparator(.hidden)
-                        #if os(macOS)
                         .listRowBackground(Color.clear)
-                        #endif
                 }
                 ForEach(rows) { note in
                     Button { open(note) } label: {
                         ClipListRow(note: note, selecting: selecting, checked: checked.contains(note.id), color: store.color(for:), cloudState:store.activeCloudAccount == nil ? nil : cloudStates[note.id],
                                     cloudActivity:store.cloudActivity?.clipID == note.id ? store.cloudActivity?.stage : nil)
+                            .overlay(alignment: .leading) {
+                                if (selecting ? checked.contains(note.id) : selected == note.id) {
+                                    Rectangle().fill(theme.action).frame(width: 2)
+                                        .allowsHitTesting(false).accessibilityHidden(true)
+                                }
+                            }
                     }
                     .buttonStyle(.plain)
                     .contextMenu {
@@ -193,16 +195,13 @@ struct LibrarySidebar: View {
                 }
             }
             .listStyle(.plain)
-            #if os(macOS)
-            // Keep the NavigationSplitView's native sidebar material visible
-            // through the list, including its empty scroll area.
+            // Keep the tinted sidebar visible even in the empty scroll area.
             .scrollContentBackground(.hidden)
-            #endif
             .contentMargins(.top, 0, for: .scrollContent)
             .accessibilityIdentifier("clip-list")
             #if os(macOS)
             if updates.showReminder, let release = updates.release {
-                Divider()
+                ClipThemeDivider()
                 Button { updateDetails = true } label: {
                     HStack(spacing: LayoutMetrics.small) {
                         Image(systemName: "arrow.up.circle").foregroundStyle(theme.action)
@@ -218,6 +217,7 @@ struct LibrarySidebar: View {
             }
             #endif
         }
+        .background(theme.sidebarSurface)
         .task(id: request) { [key = request] in await reload(key) }
         .onDisappear { cancelPagination() }
         .navigationTitle(ClipPreferencesScope.windowTitle)

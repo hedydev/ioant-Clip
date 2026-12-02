@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ClipListRow: View {
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.clipTheme) private var theme
     @EnvironmentObject private var language: LanguagePreferences
     let note: ClipLocalRepository.Row
     let selecting: Bool
@@ -72,7 +73,7 @@ struct ClipListRow: View {
             // Explicit horizontal hairline; Divider can choose a vertical axis
             // inside an HStack-backed overlay.
             Rectangle()
-                .fill(Color.secondary.opacity(0.25))
+                .fill(theme.divider)
                 .frame(height: 1 / max(displayScale, 1))
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, LayoutMetrics.xSmall)
