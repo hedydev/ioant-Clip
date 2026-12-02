@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Test the packaged marketing site in isolated headless Chrome",
+  "steps": [
+    {
+      "name": "browser_responsive_acceptance",
+      "runtime": "node",
+      "script": "scripts/test-website-browser.mjs",
+      "timeoutSeconds": 150
+    }
+  ],
+  "artifacts": []
+}
