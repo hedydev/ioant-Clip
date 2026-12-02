@@ -99,8 +99,8 @@ for page, document in documents.items():
 
 home = (root / "index.html").read_text(encoding="utf-8")
 for token in ("High-fidelity content clipping.", "High-fidelity copy &amp; paste", "Browser capture", "Screen capture", "Organize &amp; merge", "Media library", "Across devices, with iCloud", "Export &amp; share",
-              "/privacy.html", "/guide/en.html", "/downloads.html", "id=\"s1\"",
-              "id=\"s2\"", "id=\"s3\"", "Illustrative copy-and-paste example, not an app screenshot."):
+              "/privacy.html", "/guide/en.html", "/downloads.html", 'data-preview="clip-main"',
+              'data-format="rich"', 'data-format="table"', 'data-format="svg"', 'data-format="code"', "Product interface illustration, based on the Mac app layout. Sample content is schematic."):
     if token not in home:
         raise SystemExit(f"Homepage missing required content: {token}")
 for locale in ("", "zh-Hans", "zh-Hant", "ja", "ko"):

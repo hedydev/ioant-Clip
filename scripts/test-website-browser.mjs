@@ -100,10 +100,8 @@ try {
         if(!path){
           const featuresOK=await evaluate("(()=>{const names=['copy','browser','screenshot','organize','media','sync','export'];return names.every(n=>{const e=document.getElementById('feature-'+n);return e&&e.getBoundingClientRect().width>0&&e.querySelector('h3')?.textContent.trim()&&e.querySelector('p')?.textContent.trim()})&&document.querySelectorAll('.feature-grid .feature').length===7})()");
           assert(featuresOK,"Core feature coverage failure "+label);
-          for(const [step,panel] of [["s1","source"],["s2","saved"],["s3","library"],["s1","source"]]){
-            const ok=await evaluate("(()=>{const l=document.querySelector('label[for="+step+"]');l.click();return document.getElementById('"+step+"').checked && getComputedStyle(document.querySelector('.panels ."+panel+"')).display!=='none' && [...document.querySelectorAll('.panels>div')].filter(x=>getComputedStyle(x).display!=='none').length===1 && document.documentElement.scrollWidth<=document.documentElement.clientWidth+1})()");
-            assert(ok,"Demo control or panel overflow: "+label+" "+step);
-          }
+          const previewOK=await evaluate("(()=>{const w=document.querySelector('[data-preview=clip-main]');const cols=w?.querySelector('.app-columns');const r=w?.getBoundingClientRect();const art=['rich','table','svg','code'].every(k=>{const e=w?.querySelector('[data-format='+k+']');return e&&e.getBoundingClientRect().width>0&&e.getBoundingClientRect().height>0});return !!w&&!!cols&&r.width>0&&r.right<=document.documentElement.clientWidth+1&&cols.scrollWidth<=cols.clientWidth+1&&!!w.querySelector('.clip-row.selected')&&w.querySelectorAll('.clip-row').length===5&&w.querySelectorAll('.reader-tabs span').length===3&&getComputedStyle(w).getPropertyValue('--violet').trim()==='#8059c5'&&art&&!w.querySelector('input,button,a')})()");
+          assert(previewOK,"Static purple app preview failure "+label);
           demos++;
           if((locale==="en"||locale==="zh-Hans")&&(width===375||width===1440)){
             const image=await cdp("Page.captureScreenshot",{format:"png",captureBeyondViewport:false});
@@ -114,7 +112,7 @@ try {
     }
     console.log("BROWSER_WIDTH_PASS",width,"pages="+(locales.length*pages.length));
   }
-  console.log("BROWSER_ACCEPTANCE_PASS pages="+checked+" demo_sequences="+demos);
+  console.log("BROWSER_ACCEPTANCE_PASS pages="+checked+" product_previews="+demos);
   console.log("SCREENSHOTS="+screenshots);
 } finally {
   if(socket)socket.close();
