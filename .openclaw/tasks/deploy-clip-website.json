@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Deploy accepted static Clip website and create its DNS record",
+  "steps": [
+    {
+      "name": "clip_first_website_deployment",
+      "runtime": "python",
+      "script": "scripts/deploy-clip-website.py",
+      "timeoutSeconds": 300
+    }
+  ],
+  "artifacts": []
+}
