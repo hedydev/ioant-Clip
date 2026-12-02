@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Capture genuine product screenshots in a fresh disposable iPhone simulator using only original fixtures",
+  "steps": [
+    {
+      "name": "capture_marketing_iphone",
+      "runtime": "python",
+      "script": "scripts/capture-marketing-iphone.py",
+      "timeoutSeconds": 540
+    }
+  ],
+  "artifacts": []
+}
