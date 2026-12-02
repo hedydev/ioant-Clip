@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Temporarily allow verified single SSH source, audit Dev and restore rules",
+  "steps": [
+    {
+      "name": "dev_ssh_temporary_allowlist_audit",
+      "runtime": "python",
+      "script": "scripts/audit-dev-ssh-temporary.py",
+      "timeoutSeconds": 180
+    }
+  ],
+  "artifacts": []
+}
