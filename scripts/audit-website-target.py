@@ -39,7 +39,7 @@ emit("INSTANCE", instance)
 if not instance or instance.get("name") != INSTANCE or instance.get("publicIp") != EXPECTED_IP or instance.get("state") != "running":
     sys.exit("BLOCKED: Dev instance identity/state not verified")
 ports = aws("lightsail", "get-instance-port-states", "--instance-name", INSTANCE,
-            "--query", "portStates[?fromPort<=\`443\` && toPort>=\`22\`].{from:fromPort,to:toPort,protocol:protocol,state:state,cidrs:cidrs,ipv6:ipv6Cidrs}")
+            "--query", "portStates[].{from:fromPort,to:toPort,protocol:protocol,state:state,cidrs:cidrs,ipv6:ipv6Cidrs}")
 emit("LIGHTSAIL_PORT_STATES", ports)
 zone = aws("route53", "get-hosted-zone", "--id", ZONE, "--query", "HostedZone.{name:Name,private:Config.PrivateZone}")
 emit("ZONE", zone)
