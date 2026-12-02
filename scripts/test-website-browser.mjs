@@ -94,6 +94,8 @@ try {
         }
         checked++;
         if(!path){
+          const featuresOK=await evaluate("(()=>{const names=['copy','browser','screenshot','organize','media','sync','export'];return names.every(n=>{const e=document.getElementById('feature-'+n);return e&&e.getBoundingClientRect().width>0&&e.querySelector('h3')?.textContent.trim()&&e.querySelector('p')?.textContent.trim()})&&document.querySelectorAll('.feature-grid .feature').length===7})()");
+          assert(featuresOK,"Core feature coverage failure "+label);
           for(const [step,panel] of [["s1","source"],["s2","saved"],["s3","library"],["s1","source"]]){
             const ok=await evaluate("(()=>{const l=document.querySelector('label[for="+step+"]');l.click();return document.getElementById('"+step+"').checked && getComputedStyle(document.querySelector('.panels ."+panel+"')).display!=='none' && [...document.querySelectorAll('.panels>div')].filter(x=>getComputedStyle(x).display!=='none').length===1 && document.documentElement.scrollWidth<=document.documentElement.clientWidth+1})()");
             assert(ok,"Demo control or panel overflow: "+label+" "+step);

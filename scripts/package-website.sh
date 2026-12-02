@@ -97,11 +97,16 @@ for page, document in documents.items():
     print(f"HTML_PASS {page.relative_to(root)}")
 
 home = (root / "index.html").read_text(encoding="utf-8")
-for token in ("Save web content, not just links.", "Web clipping", "Organize &amp; export", "Local &amp; iCloud",
+for token in ("High-fidelity content clipping.", "High-fidelity copy &amp; paste", "Browser capture", "Screen capture", "Organize &amp; merge", "Media library", "Across devices, with iCloud", "Export &amp; share",
               "/privacy.html", "/guide/", "/downloads.html", "id=\"s1\"",
-              "id=\"s2\"", "id=\"s3\"", "Example interface, not an app screenshot."):
+              "id=\"s2\"", "id=\"s3\"", "Illustrative copy-and-paste example, not an app screenshot."):
     if token not in home:
         raise SystemExit(f"Homepage missing required content: {token}")
+for locale in ("", "zh-Hans", "zh-Hant", "ja", "ko"):
+    doc = documents[root / locale / "index.html"]
+    for feature in ("copy", "browser", "screenshot", "organize", "media", "sync", "export"):
+        if "feature-" + feature not in doc.ids:
+            raise SystemExit("Missing core feature: " + locale + "/" + feature)
 privacy = (root / "privacy.html").read_text(encoding="utf-8")
 for token in ("clipboard", "iCloud", "local", "Contact"):
     if token.lower() not in privacy.lower():
