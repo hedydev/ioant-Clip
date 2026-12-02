@@ -8,7 +8,7 @@ STAGE="$(mktemp -d "$DIST/.clip-package.XXXXXXXX")"
 trap 'rm -rf -- "$STAGE"' EXIT
 SITE="$STAGE/clip-website"
 mkdir -p "$SITE"
-cp -R Website/index.html Website/privacy.html Website/downloads.html Website/guide Website/updates.json "$SITE/"
+cp -R Website/index.html Website/privacy.html Website/downloads.html Website/pricing.html Website/support.html Website/terms.html Website/changelog.html Website/assets Website/guide Website/updates.json "$SITE/"
 python3 - "$SITE" <<'PY'
 from html.parser import HTMLParser
 from pathlib import Path
@@ -18,7 +18,7 @@ import sys
 
 root = Path(sys.argv[1]).resolve()
 pages = sorted(root.rglob("*.html"))
-required = {"index.html", "privacy.html", "downloads.html", "guide/index.html",
+required = {"index.html", "privacy.html", "downloads.html", "pricing.html", "support.html", "terms.html", "changelog.html", "guide/index.html",
             "guide/en.html", "guide/zh-Hans.html", "guide/zh-Hant.html",
             "guide/ja.html", "guide/ko.html"}
 
@@ -98,6 +98,12 @@ privacy = (root / "privacy.html").read_text(encoding="utf-8")
 for token in ("clipboard", "iCloud", "local", "Contact"):
     if token.lower() not in privacy.lower():
         raise SystemExit(f"Privacy page missing: {token}")
+plans = (root / "pricing.html").read_text(encoding="utf-8")
+for token in ("15 locally stored clips", "No local clip-count limit", "does not automatically upload", "Purchases are not available yet"):
+    if token not in plans:
+        raise SystemExit(f"Plans page missing entitlement disclosure: {token}")
+if "noindex,follow" not in (root / "terms.html").read_text(encoding="utf-8"):
+    raise SystemExit("Draft terms must remain noindex")
 json.loads((root / "updates.json").read_text(encoding="utf-8"))
 print("CONTENT_CONTRACT_PASS")
 PY

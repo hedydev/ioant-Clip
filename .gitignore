@@ -8,3 +8,6 @@ GeneratedExtensions/
 .clip-extension-build.yml
 .clip-extension-build.*.yml
 .clip-extension-build.*
+
+# Generated public website packages
+/Website/dist/
