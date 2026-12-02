@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Verify deployed Clip HTTPS and exact package content",
+  "steps": [
+    {
+      "name": "public_website_acceptance",
+      "runtime": "python",
+      "script": "scripts/verify-clip-website.py",
+      "timeoutSeconds": 120
+    }
+  ],
+  "artifacts": []
+}
