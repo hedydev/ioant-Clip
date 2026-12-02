@@ -66,7 +66,7 @@ try {
   const screenshots=join(dist,"website-preview");
   await mkdir(screenshots,{recursive:true});
   const locales=["en","zh-Hans","zh-Hant","ja","ko"];
-  const pages=["","pricing.html","downloads.html"];
+  const pages=["","pricing.html","downloads.html","support.html","privacy.html","terms.html","changelog.html"];
   let checked=0, demos=0;
   for(const width of [375,768,1440]){
     const height=width===1440?1000:900;
@@ -88,6 +88,10 @@ try {
         const label=locale+"/"+(path||"index.html")+" @ "+width;
         assert(info.lang===locale && info.current===locale && info.nav===5 && info.images && info.title && info.viewport===width && info.width<=width && info.width>=width-24,"Page metadata/assets failure "+label+" "+JSON.stringify(info));
         assert(info.scroll<=info.width+1,"Horizontal overflow "+label+" "+JSON.stringify(info));
+        if(path==="support.html"){
+          const ok=await evaluate("(()=>{const list=[...document.querySelectorAll(\'details\')]; if(list.length!==9)return false;list[0].querySelector(\'summary\').click();return list[0].open && document.documentElement.scrollWidth<=document.documentElement.clientWidth+1})()");
+          assert(ok,"FAQ interaction failed "+label);
+        }
         checked++;
         if(!path){
           for(const [step,panel] of [["s1","source"],["s2","saved"],["s3","library"],["s1","source"]]){
@@ -102,7 +106,7 @@ try {
         }
       }
     }
-    console.log("BROWSER_WIDTH_PASS",width,"pages=15");
+    console.log("BROWSER_WIDTH_PASS",width,"pages="+(locales.length*pages.length));
   }
   console.log("BROWSER_ACCEPTANCE_PASS pages="+checked+" demo_sequences="+demos);
   console.log("SCREENSHOTS="+screenshots);

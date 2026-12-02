@@ -28,7 +28,7 @@ required = {"index.html", "privacy.html", "downloads.html", "pricing.html", "sup
             "guide/ja.html", "guide/ko.html"}
 
 for locale in ("zh-Hans", "zh-Hant", "ja", "ko"):
-    required.update(f"{locale}/{page}" for page in ("index.html", "pricing.html", "downloads.html"))
+    required.update(f"{locale}/{page}" for page in ("index.html", "pricing.html", "downloads.html", "privacy.html", "support.html", "terms.html", "changelog.html"))
 
 class Page(HTMLParser):
     def __init__(self):
@@ -110,8 +110,11 @@ plans = (root / "pricing.html").read_text(encoding="utf-8")
 for token in ("15 locally stored clips", "No local clip-count limit", "does not automatically upload", "Purchases are not available yet"):
     if token not in plans:
         raise SystemExit(f"Plans page missing entitlement disclosure: {token}")
-if "noindex,follow" not in (root / "terms.html").read_text(encoding="utf-8"):
-    raise SystemExit("Draft terms must remain noindex")
+for locale in ("", "zh-Hans", "zh-Hant", "ja", "ko"):
+    if "noindex,follow" not in (root / locale / "terms.html").read_text(encoding="utf-8"):
+        raise SystemExit("Draft terms must remain noindex: " + locale)
+if "terms.html" in (root / "sitemap.xml").read_text(encoding="utf-8"):
+    raise SystemExit("Draft terms must not be indexed")
 json.loads((root / "updates.json").read_text(encoding="utf-8"))
 print("CONTENT_CONTRACT_PASS")
 PY
