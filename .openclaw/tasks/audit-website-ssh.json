@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Audit existing Dev SSH path without AWS CLI",
+  "steps": [
+    {
+      "name": "dev_ssh_readonly",
+      "runtime": "python",
+      "script": "scripts/audit-website-ssh.py",
+      "timeoutSeconds": 65
+    }
+  ],
+  "artifacts": []
+}
