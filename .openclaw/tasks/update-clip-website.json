@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Publish verified full-locale website without changing Caddy or DNS",
+  "steps": [
+    {
+      "name": "clip_atomic_website_update",
+      "runtime": "python",
+      "script": "scripts/update-clip-website.py",
+      "timeoutSeconds": 270
+    }
+  ],
+  "artifacts": []
+}
