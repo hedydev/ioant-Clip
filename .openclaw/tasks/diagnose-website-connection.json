@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Diagnose AWS profile authentication and existing Dev private route",
+  "steps": [
+    {
+      "name": "dev_connection_diagnosis",
+      "runtime": "python",
+      "script": "scripts/diagnose-website-connection.py",
+      "timeoutSeconds": 120
+    }
+  ],
+  "artifacts": []
+}
