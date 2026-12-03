@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Build and verify latest Clip registered-device IPA through ILS OTA",
+  "steps": [
+    {
+      "name": "ils_ios_adhoc_ota",
+      "runtime": "python",
+      "script": "scripts/ils-ios-adhoc-acceptance.py",
+      "timeoutSeconds": 1350
+    }
+  ],
+  "artifacts": []
+}
