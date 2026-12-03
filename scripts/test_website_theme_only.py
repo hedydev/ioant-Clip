@@ -13,5 +13,9 @@ for path in sorted((root/"Website").rglob("*")):
         addition="<li>Clip markers (Favorites, Important, and custom colors)</li>"
         assert actual.count(addition)==1
         actual=actual.replace(addition,"",1)
+        free="<li>Up to 3 custom tags, search and organization</li>"
+        pro="<li>Unlimited custom tags</li>"
+        assert actual.count(free)==1 and actual.count(pro)==1
+        actual=actual.replace(free,"<li>Tags, search and organization</li>",1).replace(pro,"",1)
     assert actual==expected,rel
 print("PASS: website changes limited to approved CSS/metadata color values; text, links and layout unchanged except approved Pro marker entitlement")

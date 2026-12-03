@@ -9,6 +9,24 @@
       "timeoutSeconds": 600
     },
     {
+      "name": "pricing_locales",
+      "runtime": "python",
+      "script": "scripts/test_website_pro_markers.py",
+      "timeoutSeconds": 60
+    },
+    {
+      "name": "pricing_boundary",
+      "runtime": "python",
+      "script": "scripts/test_website_theme_only.py",
+      "timeoutSeconds": 60
+    },
+    {
+      "name": "deploy_pricing_only",
+      "runtime": "python",
+      "script": "scripts/deploy-clip-tag-limit.py",
+      "timeoutSeconds": 240
+    },
+    {
       "name": "build_mac",
       "runtime": "bash",
       "script": "scripts/cloudkit/build_capture_extensions_mac.sh",

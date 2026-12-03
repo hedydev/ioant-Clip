@@ -14,4 +14,11 @@ with tempfile.TemporaryDirectory(prefix="clip-pricing-") as d:
   addition="<li>"+(key if locale=="en" else catalog[locale][key])+"</li>"
   assert source.count(addition)==1
   assert addition in source.split('<article class="card pro">',1)[1].split("</article>",1)[0]
-  print("PRO_MARKERS_LOCALE_PASS",locale)
+  free="Up to 3 custom tags, search and organization"
+  unlimited="Unlimited custom tags"
+  free_text="<li>"+(free if locale=="en" else catalog[locale][free])+"</li>"
+  pro_text="<li>"+(unlimited if locale=="en" else catalog[locale][unlimited])+"</li>"
+  assert free_text in source.split('<article class="card">',1)[1].split("</article>",1)[0]
+  assert pro_text in source.split('<article class="card pro">',1)[1].split("</article>",1)[0]
+  assert source.count(free_text)==1 and source.count(pro_text)==1
+  print("PRO_MARKERS_AND_TAG_LIMIT_LOCALE_PASS",locale)
