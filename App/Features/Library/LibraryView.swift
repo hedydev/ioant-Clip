@@ -12,7 +12,14 @@ struct LibraryView: View {
     #if os(macOS)
     @ObservedObject private var screenCapture = ScreenCaptureController.shared
     #endif
-    @State private var selected: UUID?
+    @State private var selected: UUID? = {
+        #if DEBUG && os(iOS) && targetEnvironment(simulator)
+        let args = ProcessInfo.processInfo.arguments
+        if let index = args.firstIndex(of:"--clip-reader-geometry-probe"),
+           args.indices.contains(index+1) { return UUID(uuidString:args[index+1]) }
+        #endif
+        return nil
+    }()
     @State private var loaded: (id: UUID, note: Note?)?
     @State private var copiedID: UUID?
     @AppStorage("ioant.clip.library.plainPreview.v1") private var plainPreview = false

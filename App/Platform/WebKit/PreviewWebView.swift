@@ -1,5 +1,8 @@
 import Foundation
 import WebKit
+#if os(iOS) && DEBUG
+import os
+#endif
 #if os(macOS)
 import AppKit
 #endif
@@ -82,7 +85,14 @@ final class PreviewCoordinator: NSObject, WKNavigationDelegate {
         Task { @MainActor [weak self, weak view] in
             guard let self, let view, self.loadedHTML == expected,
                   self.measureGeneration == generation else { return }
-            try? await PreviewGeometry.fitToViewport(of: view)
+            do {
+                try await PreviewGeometry.fitToViewport(of: view)
+            } catch {
+                guard self.loadedHTML == expected, self.measureGeneration == generation else { return }
+                // A failed first fit must not suppress another layout attempt.
+                self.measuredWidth = 0
+                return
+            }
             guard self.loadedHTML == expected, self.measureGeneration == generation,
                   let size = try? await PreviewGeometry.contentSize(of: view),
                   self.loadedHTML == expected, self.measureGeneration == generation else { return }
@@ -201,6 +211,7 @@ final class LayoutAwarePreviewWebView: WKWebView {
         body.style.removeProperty('zoom');
         body.style.removeProperty('width');
         const page = body.querySelector('[data-ioant-layout=page]');
+        if (page) page.style.removeProperty('zoom');
         // The desktop archive frame adds 50px even to a mobile capture.
         // Remove that cosmetic frame while preserving the captured stage.
         if (page && page.dataset.ioantLayoutVersion === '2' && page.firstElementChild &&
@@ -219,8 +230,12 @@ final class LayoutAwarePreviewWebView: WKWebView {
                 // capture opened on iPad. Never use the share sheet's width.
                 const naturalWidth = Math.max(1,Math.ceil(width));
                 const available = Math.max(1, viewport);
-                body.style.setProperty('width',Math.ceil(naturalWidth)+'px','important');
-                body.style.setProperty('zoom',String(available/Math.ceil(naturalWidth)),'important');
+                // Zoom the captured page, not the document body. A fixed
+                // width on body can expand the iOS layout viewport and cause
+                // WebKit to apply its own second, unwanted shrinking scale.
+                body.style.setProperty('width','auto','important');
+                page.style.setProperty('margin','0','important');
+                page.style.setProperty('zoom',String(available/Math.ceil(naturalWidth)),'important');
                 return true;
             }
         }
@@ -235,6 +250,48 @@ final class LayoutAwarePreviewWebView: WKWebView {
         }
         return true;
         """, arguments: ["viewport": Double(view.bounds.width)], in: nil, contentWorld: .defaultClient)
+        #if os(iOS)
+        // Let the native viewport settle after changing the archived page's
+        // zoom. Match the actual visual viewport if WebKit retained a scale
+        // from the initial wide-document layout. Do not fight an active pinch.
+        for _ in 0..<2 {
+            try await Task.sleep(for: .milliseconds(60))
+            guard !view.scrollView.isZooming, !view.scrollView.isDragging,
+                  !view.scrollView.isDecelerating, !Task.isCancelled else { break }
+            let correction = try await view.callAsyncJavaScript("""
+            const page = document.body?.querySelector('[data-ioant-layout=page][data-ioant-frame="1"]:not([data-ioant-conversation])');
+            const stage = page?.firstElementChild, visible = window.visualViewport;
+            if (!stage || !visible || visible.width <= 0) return false;
+            const width = stage.getBoundingClientRect().width;
+            const zoom = Number.parseFloat(getComputedStyle(page).zoom) || 1;
+            if (width <= 0 || Math.abs(width / visible.width - 1) <= 0.015) return false;
+            const next = zoom * visible.width / width;
+            if (!Number.isFinite(next) || next < 0.04 || next > 8) return false;
+            page.style.setProperty('zoom',String(next),'important');
+            return true;
+            """, arguments: [:], in: nil, contentWorld: .defaultClient) as? Bool
+            if correction != true { break }
+        }
+        #if DEBUG && targetEnvironment(simulator)
+        if ProcessInfo.processInfo.arguments.contains("--clip-reader-geometry-probe") {
+            let sample = try await view.callAsyncJavaScript("""
+            const stage = document.querySelector('[data-ioant-layout=page]')?.firstElementChild;
+            const rect = stage?.getBoundingClientRect(), visual = window.visualViewport;
+            if (!rect || !visual || visual.width <= 0) return null;
+            return [rect.width,visual.width,rect.left-visual.offsetLeft,visual.scale,document.documentElement.clientWidth];
+            """, arguments: [:], in: nil, contentWorld: .defaultClient) as? [NSNumber]
+            if let sample, sample.count == 5 {
+                let coverage = sample[0].doubleValue / sample[1].doubleValue
+                let left = sample[2].doubleValue
+                let width = Double(view.bounds.width)
+                let visual = sample[1].doubleValue
+                let scale = sample[3].doubleValue
+                let layout = sample[4].doubleValue
+                Logger(subsystem:"com.ioant.clip.reader.geometry",category:"viewport").notice("CLIP_GEOMETRY coverage=\(coverage,privacy:.public) left=\(left,privacy:.public) native=\(width,privacy:.public) visual=\(visual,privacy:.public) scale=\(scale,privacy:.public) layout=\(layout,privacy:.public)")
+            }
+        }
+        #endif
+        #endif
     }
 
     static func contentSize(of view: WKWebView) async throws -> CGSize {
