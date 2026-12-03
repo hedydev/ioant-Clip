@@ -22,7 +22,14 @@ struct LibraryFilters: View {
 
     private var filters: [TagFilter] { [.all, .untagged] + store.allTags.map(TagFilter.tag) }
     private var shortcuts: [TagFilter] { visibleTags.map(TagFilter.tag) }
-    private var desktopRows: [TagFilter] { [.all, .untagged] + shortcuts }
+    private var desktopRows: [TagFilter] {
+        #if os(macOS)
+        // All clips is always available in the header dropdown.
+        return [.untagged] + shortcuts
+        #else
+        return [.all, .untagged] + shortcuts
+        #endif
+    }
 
     var body: some View {
         if compact {
@@ -58,8 +65,8 @@ struct LibraryFilters: View {
                     .padding(.horizontal, LibraryLayoutMetrics.contentInset)
                     .padding(.vertical, LayoutMetrics.xSmall)
                 #endif
-                // Preserve the desktop vertical rows, counts, selected state
-                // and visibility shortcuts. Only the selector header changes.
+                // Keep the untagged and configured shortcut rows with their counts.
+                // On Mac the redundant All clips row lives only in the dropdown.
                 ForEach(desktopRows, id: \.self) { filter in
                     Button { select(filter) } label: {
                         row(filter)
@@ -200,12 +207,17 @@ struct LibraryFilters: View {
                                 .foregroundStyle(isSelected(filter) ? theme.action : color(filter))
                             title(filter).lineLimit(1)
                                 .foregroundStyle(isSelected(filter) ? theme.action : theme.primaryText)
-                            Spacer(minLength: 0)
-                            if isSelected(filter) {
-                                Image(systemName: "checkmark")
-                                    .font(.caption)
-                                    .foregroundStyle(theme.action)
-                            }
+                            Spacer(minLength: LayoutMetrics.xSmall)
+                            Text(count(filter), format: .number)
+                                .font(.caption)
+                                .foregroundStyle(theme.secondaryText)
+                                .monospacedDigit()
+                                .fixedSize()
+                            Image(systemName: "checkmark")
+                                .font(.caption)
+                                .foregroundStyle(theme.action)
+                                .opacity(isSelected(filter) ? 1 : 0)
+                                .accessibilityHidden(true)
                         }
                         .padding(.horizontal, LayoutMetrics.small)
                         .frame(height: rowHeight)

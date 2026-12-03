@@ -51,7 +51,10 @@ print("PASS: local-only clips have no storage icon; cloud progress and exception
 assert 'private var filterHeader: some View' in filters
 assert filters.count('                filterHeader') == 2
 assert 'Text("tags.title")' not in filters and 'ellipsis.circle' not in filters
-assert 'private var desktopRows: [TagFilter] { [.all, .untagged] + shortcuts }' in filters
+rows=filters.split("private var desktopRows: [TagFilter]",1)[1].split("var body: some View",1)[0]
+assert "return [.untagged] + shortcuts" in rows.split("#else",1)[0]
+assert "return [.all, .untagged] + shortcuts" in rows.split("#else",1)[1]
+assert 'private var filters: [TagFilter] { [.all, .untagged] + store.allTags.map(TagFilter.tag) }' in filters
 assert 'ForEach(desktopRows, id: \\.self)' in filters
 assert 'Text(count(filter), format: .number)' in filters
 assert 'ForEach(filters, id: \\.self)' in filters
@@ -65,6 +68,9 @@ inline=filters.split("private var desktopFilterHeader: some View",1)[1].split("p
 assert inline.index("filterHeader") < inline.index("if filterPresented") < inline.index("desktopFilterChoices")
 assert "MacFilterDismissMonitor(active: filterPresented)" in inline
 assert "theme.selectedFilter" in inline and "theme.panelSurface" in inline
+assert 'Text(count(filter), format: .number)' in inline
+assert '.monospacedDigit()' in inline and '.opacity(isSelected(filter) ? 1 : 0)' in inline
+assert 'count(' not in filters.split("private var filterLabel: some View",1)[1].split("private var editButton",1)[0]
 assert "NSEvent.addLocalMonitorForEvents" in filters and "NSEvent.removeMonitor" in filters
 assert "event.keyCode == 53" in filters and "return event" in filters
 assert 'Text(verbatim: language.localized("library.all"))' in filters
@@ -76,7 +82,7 @@ assert ".frame(maxWidth: .infinity, minHeight: ClipControlMetrics.actionTarget, 
 assert 'Image(systemName: "chevron.down")' in header
 assert "setFilterPresented(false)" in selector and "select(filter)" in selector
 assert "Menu {" in selector.split("#else",1)[1]
-print("PASS: shared iOS/macOS filter header, always available menu and unchanged desktop vertical rows")
+print("PASS: shared iOS/macOS filter header, all categories available with counts; Mac shortcuts omit redundant All clips row")
 
 brand=sidebar.split('Button(action: openGuideEntry) {',1)[1].split('ExtensionStatusEntry',1)[0]
 assert 'Text(verbatim: "ioant Clip")' in brand and 'chevron.right' not in brand
