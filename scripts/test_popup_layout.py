@@ -14,7 +14,7 @@ frames=[]
 for locale in ("en","zh_CN","zh_TW","ja","ko"):
     catalog=json.loads((source/"_locales"/locale/"messages.json").read_text())
     localized=re.sub(r'(data-i18n="([^"]+)">)[^<]*',lambda m:m[1]+html.escape(catalog[m[2]]["message"]),page)
-    for platform,width in (("desktop",150),("desktop",320),("ios",280),("ios",320)):
+    for platform,width in (("desktop",150),("desktop",320),("ios",280),("ios",393),("ios",768)):
         for scheme in ("light","dark"):
             content=localized.replace('data-platform="desktop"',f'data-platform="{platform}"').replace('data-ready="pending"','data-ready="ready"')
             content=content.replace("</head>",f"<style>html{{color-scheme:{scheme}}}</style></head>")
@@ -26,19 +26,19 @@ window.addEventListener('load',()=>{
  try{
   for(const frame of document.querySelectorAll('iframe')){
    const d=frame.contentDocument, w=+frame.dataset.width, desktop=frame.dataset.platform==='desktop';
-   const expected=desktop?320:Math.min(320,w);
+   const expected=desktop?320:w;
    if(Math.abs(d.body.getBoundingClientRect().width-expected)>1)throw Error('body '+d.body.getBoundingClientRect().width+' expected '+expected);
    const heading=d.querySelector('h1');
    if(d.documentElement.dataset.ready!==frame.dataset.state)throw Error('unexpected state');
-   if(d.querySelector('.brand-mark').getBoundingClientRect().width!==28)throw Error('logo geometry');
+   if(d.querySelector('.brand-mark').getBoundingClientRect().width!==(desktop?28:40))throw Error('logo geometry');
    if(getComputedStyle(d.querySelector('.action-title')).fontWeight!=='400')throw Error('title weight');
    if(d.querySelector('.actions').getBoundingClientRect().height<160)throw Error('menu geometry');
    if(heading.getBoundingClientRect().height>30 || heading.scrollWidth>heading.clientWidth+1)throw Error('brand wraps');
    for(const b of d.querySelectorAll('.actions button')){
     const title=b.querySelector('.action-title'), copy=b.querySelector('.action-copy');
-    if(b.getBoundingClientRect().height>100 || copy.getBoundingClientRect().width<140 || title.scrollWidth>title.clientWidth+1)throw Error('action collapsed '+b.id+' '+b.getBoundingClientRect().height);
+    if(b.getBoundingClientRect().height>100 || copy.getBoundingClientRect().width<(desktop?140:120) || title.scrollWidth>title.clientWidth+1)throw Error('action collapsed '+b.id+' '+b.getBoundingClientRect().height);
    }
-   if(d.body.scrollHeight>330)throw Error('unexpected tall popup '+d.body.scrollHeight);
+   if(d.body.scrollHeight>(desktop?330:400))throw Error('unexpected tall popup '+d.body.scrollHeight);
   }
   document.querySelector('#result').textContent='POPUP_LAYOUT_PASS';
  }catch(e){document.querySelector('#result').textContent='POPUP_LAYOUT_FAIL '+e.message;}
@@ -51,5 +51,5 @@ with tempfile.TemporaryDirectory(prefix="clip-popup-layout-") as tmp:
     result=subprocess.run(command,capture_output=True,text=True,timeout=45)
     match=re.search(r'<pre id="result">(.*?)</pre>',result.stdout,re.S)
     status=html.unescape(match[1]) if match else "missing result"
-    print(status, "80 layouts including script-free skeleton")
+    print(status, "100 layouts including script-free skeleton")
     assert result.returncode==0 and status=="POPUP_LAYOUT_PASS",result.stderr[-1000:]

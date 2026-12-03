@@ -15,12 +15,25 @@ public enum SharedCaptureInbox {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)?
             .appendingPathComponent(directoryName, isDirectory: true)
     }
+    private static func prepare(_ directory: URL) throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        let attrs = try directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+        guard attrs.isDirectory == true, attrs.isSymbolicLink != true else { throw CocoaError(.fileWriteInvalidFileName) }
+    }
+
+    /// Verify actual inbox write access using a zero-byte hidden probe.
+    /// Never enqueue a capture, launch the app, or read library content.
+    public static func verifyWritable(directory: URL) throws {
+        try prepare(directory)
+        let probe = directory.appendingPathComponent(".probe-" + UUID().uuidString)
+        try Data().write(to: probe, options: .withoutOverwriting)
+        try FileManager.default.removeItem(at: probe)
+    }
+
     public static func enqueue(_ data: Data, directory: URL) throws -> UUID {
         _ = try WebCapture.decode(data)
         let fm = FileManager.default
-        try fm.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        let attrs = try directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
-        guard attrs.isDirectory == true, attrs.isSymbolicLink != true else { throw CocoaError(.fileWriteInvalidFileName) }
+        try prepare(directory)
         let id = UUID()
         let temporary = directory.appendingPathComponent(".incoming-" + id.uuidString)
         let target = directory.appendingPathComponent(id.uuidString + ".json")

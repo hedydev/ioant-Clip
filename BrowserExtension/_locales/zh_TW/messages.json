@@ -103,5 +103,17 @@
   },
   "status_bridge_unavailable": {
     "message": "尚未確認連線"
+  },
+  "status_safari_ready": {
+    "message": "擷取服務就緒"
+  },
+  "status_safari_checking": {
+    "message": "正在檢查擷取服務…"
+  },
+  "status_safari_unverified": {
+    "message": "擷取服務尚未確認"
+  },
+  "status_safari_error": {
+    "message": "擷取服務異常"
   }
 }

@@ -103,5 +103,17 @@
   },
   "status_bridge_unavailable": {
     "message": "연결 미확인"
+  },
+  "status_safari_ready": {
+    "message": "캡처 서비스 준비 완료"
+  },
+  "status_safari_checking": {
+    "message": "캡처 서비스 확인 중…"
+  },
+  "status_safari_unverified": {
+    "message": "캡처 서비스 미확인"
+  },
+  "status_safari_error": {
+    "message": "캡처 서비스 사용 불가"
   }
 }

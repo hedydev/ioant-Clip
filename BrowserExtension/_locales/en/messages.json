@@ -103,5 +103,17 @@
   },
   "status_bridge_unavailable": {
     "message": "Connection not verified"
+  },
+  "status_safari_ready": {
+    "message": "Capture service ready"
+  },
+  "status_safari_checking": {
+    "message": "Checking capture service…"
+  },
+  "status_safari_unverified": {
+    "message": "Capture service not confirmed"
+  },
+  "status_safari_error": {
+    "message": "Capture service unavailable"
   }
 }

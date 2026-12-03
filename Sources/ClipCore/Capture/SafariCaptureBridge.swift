@@ -8,11 +8,13 @@ public enum SafariCaptureBridge {
             guard let request, request["version"] as? Int == 1, let action = request["action"] as? String else {
                 throw WebCapture.ImportError.unsupported
             }
-            guard let inbox, let evidenceDirectory else { throw CocoaError(.fileWriteNoPermission) }
+            guard let inbox else { throw CocoaError(.fileWriteNoPermission) }
             if action == "ping" {
                 guard Set(request.keys) == ["version", "action"] else { throw WebCapture.ImportError.unsupported }
-                try SharedExtensionEvidence.record(.safari, activity: .ping, directory: evidenceDirectory)
-                var response: [String: Any] = ["ok": true, "state": "reachable", "version": 1]
+                try SharedCaptureInbox.verifyWritable(directory: inbox)
+                // Diagnostic evidence is best-effort, not a capture readiness gate.
+                if let evidenceDirectory { try? SharedExtensionEvidence.record(.safari, activity: .ping, directory: evidenceDirectory) }
+                var response: [String: Any] = ["ok": true, "state": "reachable", "version": 1, "captureReady": true]
                 if let language, CaptureLanguage.codes.contains(language) { response["language"] = language }
                 return response
             }
@@ -21,7 +23,7 @@ public enum SafariCaptureBridge {
             let data = try JSONSerialization.data(withJSONObject: capture)
             let id = try SharedCaptureInbox.enqueue(data, directory: inbox)
             // A diagnostic failure must never cause retry of a queued capture.
-            try? SharedExtensionEvidence.record(.safari, activity: .queued, directory: evidenceDirectory)
+            if let evidenceDirectory { try? SharedExtensionEvidence.record(.safari, activity: .queued, directory: evidenceDirectory) }
             return ["ok": true, "state": "queued", "id": id.uuidString, "opened": false]
         } catch {
             let code: String

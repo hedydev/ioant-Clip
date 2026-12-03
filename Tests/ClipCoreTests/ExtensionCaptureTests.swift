@@ -9,11 +9,12 @@ final class ExtensionCaptureTests: XCTestCase {
         let ping = SafariCaptureBridge.respond(["version":1,"action":"ping"], inbox: inbox, evidenceDirectory: root, language: "zh-Hans")
         XCTAssertEqual(ping["state"] as? String, "reachable")
         XCTAssertEqual(ping["language"] as? String, "zh-Hans")
-        XCTAssertFalse(FileManager.default.fileExists(atPath: inbox.path))
+        XCTAssertEqual(ping["captureReady"] as? Bool,true)
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath:inbox.path).isEmpty)
         XCTAssertEqual(SharedExtensionEvidence.read(.safari, directory: root)?.activity, .ping)
         let bad = SafariCaptureBridge.respond(["version":1,"action":"capture","capture":["version":2]], inbox: inbox, evidenceDirectory: root, language: nil)
         XCTAssertEqual(bad["ok"] as? Bool, false)
-        XCTAssertFalse(FileManager.default.fileExists(atPath: inbox.path))
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath:inbox.path).isEmpty)
         let payload: [String: Any] = ["version":1,"title":"Synthetic Safari","sourceURL":"https://example.com/","mode":"selection","html":"<b>Example</b>","text":"Example"]
         let reply = SafariCaptureBridge.respond(["version":1,"action":"capture","capture":payload], inbox: inbox, evidenceDirectory: root, language: nil)
         XCTAssertEqual(reply["state"] as? String, "queued")
@@ -26,6 +27,21 @@ final class ExtensionCaptureTests: XCTestCase {
         XCTAssertEqual(library.notes.first?.parts.first?.html,"<b>Example</b>")
         XCTAssertNil(library.syncEnrollment)
     }
+    func testSafariReadinessRequiresActualInboxAccessNotAppLaunchOrEvidence() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at:root,withIntermediateDirectories:true)
+        let inbox = root.appendingPathComponent("CaptureInbox")
+        let request = ["version":1,"action":"ping"] as [String:Any]
+        XCTAssertEqual(SafariCaptureBridge.respond(request,inbox:nil,evidenceDirectory:root,language:nil)["ok"] as? Bool,false)
+        let blocked = root.appendingPathComponent("not-a-directory")
+        try Data().write(to:blocked)
+        XCTAssertEqual(SafariCaptureBridge.respond(request,inbox:blocked,evidenceDirectory:root,language:nil)["ok"] as? Bool,false)
+        let ready = SafariCaptureBridge.respond(request,inbox:inbox,evidenceDirectory:blocked,language:nil)
+        XCTAssertEqual(ready["captureReady"] as? Bool,true)
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath:inbox.path).isEmpty)
+    }
+
     func testSharedTextURLAndImage() throws {
         var composer = ShareCaptureComposer()
         try composer.addText("Example <script>")

@@ -103,5 +103,17 @@
   },
   "status_bridge_unavailable": {
     "message": "接続を確認できません"
+  },
+  "status_safari_ready": {
+    "message": "保存サービスは利用可能"
+  },
+  "status_safari_checking": {
+    "message": "保存サービスを確認中…"
+  },
+  "status_safari_unverified": {
+    "message": "保存サービスを未確認"
+  },
+  "status_safari_error": {
+    "message": "保存サービスを利用できません"
   }
 }

@@ -68,8 +68,15 @@ if (typeof document !== 'undefined') {
     connection.dataset.state = state;
     const text = message(key);
     if (text !== key) connection.textContent = text;
+    else if (safari) connection.textContent = ({status_safari_ready:'Capture service ready',status_safari_checking:'Checking capture service…',status_safari_unverified:'Capture service not confirmed',status_safari_error:'Capture service unavailable'})[key] || connection.textContent;
   }
   function applyConnection(reply) {
+    if (safari) {
+      if (reply?.ok && reply.state === 'reachable' && reply.captureReady === true)
+        return connectionStatus('status_safari_ready','success');
+      if (reply?.ok === false) return connectionStatus('status_safari_error','error');
+      return connectionStatus('status_safari_unverified','warning');
+    }
     if (!reply?.ok || reply.state !== 'reachable') return connectionStatus('status_bridge_unavailable', 'error');
     if (reply.appState === 'available') return connectionStatus('status_app_available', 'success');
     if (reply.appState === 'missing' || reply.appState === 'invalid') return connectionStatus('status_app_target_missing', 'error');
@@ -138,11 +145,11 @@ if (typeof document !== 'undefined') {
         if (!reply?.ok || reply.state !== 'queued') throw new Error(reply?.error || 'error_native');
         resultMessage = reply.opened ? message('status_sent') : message('status_queued');
         ++connectionRequest;
-        applyConnection({ok:true,state:'reachable',appState:reply.opened?'available':'unknown'});
+        applyConnection({ok:true,state:'reachable',captureReady:safari,appState:reply.opened?'available':'unknown'});
       } catch(error) {
         state = 'error';
         ++connectionRequest;
-        connectionStatus('status_bridge_unavailable','error');
+        connectionStatus(safari?'status_safari_unverified':'status_bridge_unavailable',safari?'warning':'error');
         resultMessage = [message('status_import_unconfirmed'), localizedError(error, 'error_native')].join('\n');
       }
       showStatus([resultMessage, data.truncated ? message('status_partial') : ''].filter(Boolean).join('\n'), state === 'success' && data.truncated ? '' : state);
@@ -177,19 +184,19 @@ if (typeof document !== 'undefined') {
     checking=true;
     const request=++connectionRequest;
     refresh.disabled=true;
-    connectionStatus('status_bridge_checking');
+    connectionStatus(safari?'status_safari_checking':'status_bridge_checking');
     let timeout;
     try {
       const reply=await Promise.race([
         Promise.resolve().then(()=>safari
           ?chrome.runtime.sendNativeMessage('com.ioant.clip.capture',{version:1,action:'ping'})
           :chrome.runtime.sendMessage({type:'clip-check-connection',version:1})),
-        new Promise(resolve=>{timeout=setTimeout(()=>resolve(null),3000);})
+        new Promise(resolve=>{timeout=setTimeout(()=>resolve(null),safari?8000:3000);})
       ]);
       if(request!==connectionRequest)return;
       applyConnection(reply);
       if(reply?.ok&&reply.language)await applyAppLanguage(reply.language,document);
-    } catch {if(request===connectionRequest)connectionStatus('status_bridge_unavailable','error');}
+    } catch {if(request===connectionRequest)connectionStatus(safari?'status_safari_unverified':'status_bridge_unavailable',safari?'warning':'error');}
     finally {clearTimeout(timeout);checking=false;refresh.disabled=false;}
   }
   refresh.addEventListener('click',()=>{void checkConnection();});
