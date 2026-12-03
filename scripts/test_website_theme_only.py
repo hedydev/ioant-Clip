@@ -1,0 +1,12 @@
+from pathlib import Path
+import subprocess
+from clip_theme_palette import recolor_css,recolor_html
+root=Path(__file__).resolve().parents[1]
+base="a4ace23b137834507d0c094e3603c3b4816daed2"
+for path in sorted((root/"Website").rglob("*")):
+    if path.suffix not in (".html",".css") or "dist" in path.parts: continue
+    rel=str(path.relative_to(root))
+    old=subprocess.run(["git","show",base+":"+rel],cwd=root,check=True,capture_output=True).stdout.decode()
+    expected=(recolor_css if path.suffix==".css" else recolor_html)(old)
+    assert path.read_text()==expected,rel
+print("PASS: website changes limited to approved CSS/metadata color values; text, links and layout unchanged")

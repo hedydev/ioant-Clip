@@ -26,7 +26,7 @@ for lang in locales:
     style=re.search(r"<style>(.*?)</style>",s,re.S).group(1)
     if shared_style is None: shared_style=style
     assert style==shared_style,lang
-    assert "--guide-bg:#f8faf9" in style and "--guide-accent:#34684f" in style
+    assert "--guide-bg:#faf8fd" in style and "--guide-accent:#6c4aa1" in style
     assert ':root[data-theme="dark"]' in style
     assert "url(" not in style
     assert "Chrome / Edge" not in s and "edge://extensions" not in s

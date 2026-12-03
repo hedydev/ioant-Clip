@@ -100,7 +100,7 @@ for locale in languages:
     # App CSP remains offline-only. Web shell allows only same-origin CSS/brand image.
     guide = guide.replace(marker, marker.replace('data-theme="auto"', 'data-theme="light"'), 1)
     guide = guide.replace("style-src 'unsafe-inline'; img-src data:", "style-src 'self' 'unsafe-inline'; img-src 'self' data:", 1)
-    metadata = f'<link rel="canonical" href="{base}{url(locale, "guide")}"><link rel="icon" href="/assets/clip.svg"><meta name="theme-color" content="#f8faf9">'
+    metadata = f'<link rel="canonical" href="{base}{url(locale, "guide")}"><link rel="icon" href="/assets/clip.svg"><meta name="theme-color" content="#faf8fd">'
     metadata += "".join(f'<link rel="alternate" hreflang="{code}" href="{base}{url(code, "guide")}">' for code in languages)
     metadata += f'<link rel="alternate" hreflang="x-default" href="{base}{url("en", "guide")}">'
     guide = guide.replace("<style>", metadata + '<link rel="stylesheet" href="/assets/site.css"><link rel="stylesheet" href="/assets/locale.css"><style>', 1)

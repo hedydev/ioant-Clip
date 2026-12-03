@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "title": "Verify website changes are palette-only and preserve all authored text",
+  "steps": [
+    {
+      "name": "website_theme_contract",
+      "runtime": "python",
+      "script": "scripts/test_website_theme_only.py",
+      "timeoutSeconds": 90
+    },
+    {
+      "name": "native_guide_contract",
+      "runtime": "bash",
+      "script": "scripts/test_guide_presentation.sh",
+      "timeoutSeconds": 120
+    }
+  ],
+  "artifacts": []
+}
