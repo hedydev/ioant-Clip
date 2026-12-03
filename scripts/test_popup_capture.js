@@ -50,11 +50,17 @@ const context = vm.createContext({
 vm.runInContext(fs.readFileSync(path.join(base,'Popup/popup.js'),'utf8'),context);
 async function check(){
   assert.equal(connection.textContent,undefined);
-  assert.equal(context.document.documentElement.dataset.ready,'pending');
+  assert.equal(context.document.documentElement.dataset.ready,'ready');
   assert.equal(localeCalls,0);
   assert.equal(pingCount,0);
   assert.deepEqual(engineLoads,[]);
   assert.ok(Object.values(buttons).every(button=>!button.disabled));
+  assert.ok(Object.values(buttons).every(button=>typeof button.click==='function'));
+  // Verify a real click is accepted BEFORE either frame or optional initialization.
+  injectedResult={error:'error_empty'};
+  await buttons.page.click();
+  assert.equal(status.textContent,'error_empty');
+  assert.equal(pingCount,0);
   frames.shift()(); // first frame: still no native work or localization
   assert.equal(pingCount,0);assert.equal(localeCalls,0);
   frames.shift()();

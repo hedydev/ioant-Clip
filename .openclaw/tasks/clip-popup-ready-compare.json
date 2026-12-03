@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "title": "Verify immediate action binding and compare old/new/static real popup startup",
+  "steps": [
+    {
+      "name": "popup_contract",
+      "runtime": "bash",
+      "script": "scripts/test_extension_popup.sh",
+      "timeoutSeconds": 120
+    },
+    {
+      "name": "real_popup_timing",
+      "runtime": "node",
+      "script": "scripts/measure-action-popup.mjs",
+      "timeoutSeconds": 120
+    }
+  ],
+  "artifacts": []
+}

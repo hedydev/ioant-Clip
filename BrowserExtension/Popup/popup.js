@@ -89,20 +89,20 @@ if (typeof document !== 'undefined') {
   document.querySelector('#page').addEventListener('click', () => save('page'));
   document.querySelector('#selection').addEventListener('click', () => save('selection'));
   // The static HTML already has complete labels and all three actions.
-  // Do not contact i18n, native messaging, tabs or storage during first paint.
-  // Double RAF allows a visible frame before optional work. A bounded fallback
-  // also handles a browser that suspends RAF until its action popup is shown.
-  updateCapabilities(false);
-  const revealMenu = () => {
-    document.documentElement.dataset.ready = 'ready';
-  };
+  // Reveal immediately after binding; reserve RAF and timers only for optional work.
+  // Actions are bound and usable now. No synchronous extension API calls,
+  // locale lookup, animation frame or timer gates menu readiness.
+  document.documentElement.dataset.ready = 'ready';
+  if (typeof performance !== 'undefined') performance.mark('clip-menu-ready');
   let initialized = false;
   const initialize = () => {
     if (initialized) return;
     initialized = true;
     clearTimeout(fallback);
+    // Optional enhancement only. The menu is already ready even if a
+    // browser API initializes slowly or a local language catalog fails.
+    if (typeof performance !== 'undefined') performance.mark('clip-optional-init');
     try { localizePopup(document); } catch {}
-    revealMenu();
     connectionStatus('status_bridge_checking');
     updateCapabilities();
     // Do not start a native process directly in a Chromium popup. Reuse the

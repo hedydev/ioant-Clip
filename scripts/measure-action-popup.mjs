@@ -1,4 +1,4 @@
-import {spawn} from "node:child_process";
+import {spawn,execFileSync} from "node:child_process";
 import {mkdtemp, cp, readFile, writeFile, rm} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join, resolve, dirname} from "node:path";
@@ -20,6 +20,12 @@ try{
   m.permissions=m.permissions.filter(p=>p!=="nativeMessaging");
   // Simulate worker connection delay; run the genuine popup document and JS.
   await writeFile(join(ext,"manifest.json"),JSON.stringify(m));
+  const baseline=execFileSync("git",["show","9429007b41bf16f7da86d28897902285b0b2536f:BrowserExtension/Popup/popup.js"],{cwd:root,encoding:"utf8"});
+  const html=await readFile(join(ext,"Popup/popup.html"),"utf8");
+  // Three matched popup documents: old startup, new startup, static control.
+  await writeFile(join(ext,"Popup/baseline.js"),baseline);
+  await writeFile(join(ext,"Popup/baseline.html"),html.replace('src="popup.js"','src="baseline.js"'));
+  await writeFile(join(ext,"Popup/static.html"),html.replace(/<script\b[^>]*><\/script>/g,"").replace('data-ready="pending"','data-ready="ready"'));
   await writeFile(join(ext,"Background/connection.js"),'chrome.runtime.onMessage.addListener((m,s,reply)=>{if(m.type!=="clip-connection-status")return false;setTimeout(()=>reply({ok:true,state:"reachable",appState:"available",language:"zh-Hans"}),2500);return true;});\n');
   child=spawn(chrome,["--headless","--no-first-run","--no-default-browser-check","--disable-background-networking","--disable-sync","--disable-component-update","--enable-unsafe-extension-debugging","--remote-debugging-pipe","--user-data-dir="+profile,"about:blank"],{stdio:["ignore","ignore","ignore","pipe","pipe"]});
   child.on("exit",()=>{dead=true;for(const p of pending.values()){clearTimeout(p.timer);p.reject(Error("Chrome exited"));}pending.clear()});
@@ -56,8 +62,11 @@ try{
   assert(worker,"Fixture extension worker not running");
   workerSession=(await send("Target.attachToTarget",{targetId:worker.targetId,flatten:true})).sessionId;
   const samples=[];
-  for(let i=0;i<3;i++){
-    const start=performance.now();
+  const order=["baseline","popup","static","popup","baseline","static","baseline","popup"];
+  for(let i=0;i<order.length;i++){
+    const mode=order[i], popupPath="/Popup/"+mode+".html";
+    await evaluate(workerSession,"chrome.action.setPopup({popup:"+JSON.stringify(popupPath.slice(1))+"}).then(()=>true)");
+    const start=performance.now(), openedAt=Date.now();
     // Runtime command stays pending until Chromium has opened the action popup.
     // Observe its real extension view independently of command completion.
     let openError;
@@ -66,7 +75,7 @@ try{
     for(let k=0;k<100;k++){
       if(openError)throw openError;
       const r=await send("Target.getTargets");
-      popup=r.targetInfos.find(x=>x.url.startsWith(origin+"/Popup/popup.html"));
+      popup=r.targetInfos.find(x=>x.url===origin+popupPath);
       if(popup)break;
       await pause(25);
     }
@@ -75,18 +84,25 @@ try{
     const ps=(await send("Target.attachToTarget",{targetId:popup.targetId,flatten:true})).sessionId;
     let state;
     for(let k=0;k<80;k++){
-      state=await evaluate(ps,"({ready:document.documentElement.dataset.ready, buttons:document.querySelectorAll('button').length, paint:performance.getEntriesByType('paint').map(x=>({name:x.name,ms:Math.round(x.startTime)})), nav:performance.getEntriesByType('navigation').map(x=>({dom:Math.round(x.domContentLoadedEventEnd),response:Math.round(x.responseStart)})), connection:document.querySelector('#connection')?.dataset.i18n})");
+      try {
+        state=await evaluate(ps,"({ready:document.documentElement?.dataset.ready, buttons:document.querySelectorAll('button').length, origin:Math.round(performance.timeOrigin), marks:performance.getEntriesByType('mark').map(x=>({name:x.name,ms:Math.round(x.startTime)})), paint:performance.getEntriesByType('paint').map(x=>({name:x.name,ms:Math.round(x.startTime)})), nav:performance.getEntriesByType('navigation').map(x=>({dom:Math.round(x.domContentLoadedEventEnd),response:Math.round(x.responseStart),load:Math.round(x.loadEventEnd)})), connection:document.querySelector('#connection')?.dataset.i18n})");
+      } catch {await pause(20);continue;}
       if(state.ready==="ready"&&state.buttons===3)break;await pause(20);
     }
     const elapsed=Math.round(performance.now()-start);
     assert(state.ready==="ready"&&state.buttons===3,"Menu failed to initialize");
     assert(await opening,"Chrome did not complete openPopup");
-    samples.push({targetMs,menuMs:elapsed,...state});
+    const mark=state.marks?.find(x=>x.name==="clip-menu-ready");
+    samples.push({mode,targetMs,menuMs:elapsed,navigationStartFromOpen:state.origin-openedAt,readyMarkFromOpen:mark?state.origin-openedAt+mark.ms:null,...state});
     console.log("ACTION_POPUP_SAMPLE",i+1,JSON.stringify(samples.at(-1)));
     await evaluate(ps,"window.close(); true").catch(()=>{});
     await pause(150);
   }
   console.log("ACTION_POPUP_TIMING",JSON.stringify(samples));
+  for(const mode of ["baseline","popup","static"]){
+    const items=samples.filter(x=>x.mode===mode);
+    console.log("POPUP_COMPARE",mode,JSON.stringify({menuMs:items.map(x=>x.menuMs),targetMs:items.map(x=>x.targetMs),readyMarkFromOpen:items.map(x=>x.readyMarkFromOpen)}));
+  }
   // A cold start exceeding the threshold is an observed performance issue, not a claim
   // that the page itself is responsible. Report it without aborting other diagnostics.
   console.log("ACTION_POPUP_MEASUREMENT_COMPLETE");
