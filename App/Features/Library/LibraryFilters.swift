@@ -70,7 +70,7 @@ struct LibraryFilters: View {
                 ForEach(desktopRows, id: \.self) { filter in
                     Button { select(filter) } label: {
                         row(filter)
-                            .padding(.horizontal, LayoutMetrics.medium)
+                            .padding(.horizontal, LibraryLayoutMetrics.contentInset)
                             .padding(.vertical, LayoutMetrics.xSmall)
                             .background(isSelected(filter) ? theme.selectedFilter : Color.clear)
                     }
@@ -123,13 +123,22 @@ struct LibraryFilters: View {
             #endif
             edit()
         } label: {
+            #if os(macOS)
+            Image(systemName: "tag")
+                .font(.system(size: ClipControlMetrics.actionSymbol, weight: .medium))
+                .foregroundStyle(theme.action)
+                .frame(width: ClipControlMetrics.actionTarget, height: ClipControlMetrics.actionTarget, alignment: .trailing)
+                .contentShape(Rectangle())
+            #else
             Label { Text(verbatim: language.localized("tags.manage")) } icon: { Image(systemName: "tag") }
                 .labelStyle(.iconOnly)
                 .foregroundStyle(theme.action)
                 .clipActionLabel()
+            #endif
         }
         .buttonStyle(.plain)
         .help(Text(verbatim: language.localized("tags.manage")))
+        .accessibilityLabel(Text(verbatim: language.localized("tags.manage")))
         .accessibilityIdentifier("clip-edit-visible-tags")
     }
 
@@ -137,9 +146,11 @@ struct LibraryFilters: View {
         #if os(macOS)
         Button { setFilterPresented(!filterPresented) } label: {
             filterLabel
-                .padding(.horizontal, LayoutMetrics.small)
-                .background(filterPresented ? theme.selectedFilter : theme.panelSurface,
-                            in: RoundedRectangle(cornerRadius: 7))
+                .background {
+                    RoundedRectangle(cornerRadius: 7)
+                        .fill(filterPresented ? theme.selectedFilter : theme.panelSurface)
+                        .padding(.horizontal, -LayoutMetrics.xSmall)
+                }
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(verbatim: language.localized("library.filter")))
@@ -303,6 +314,7 @@ struct LibraryFilters: View {
             Spacer(minLength: LayoutMetrics.xSmall)
             Text(count(filter), format: .number)
                 .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                .fixedSize()
             if isSelected(filter) {
                 Image(systemName: "checkmark").font(.subheadline.weight(.semibold)).foregroundStyle(theme.action)
             }

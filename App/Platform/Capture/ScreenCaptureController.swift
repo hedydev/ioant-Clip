@@ -12,7 +12,7 @@ import ImageIO
     @Published private(set) var isBusy = false
     @Published private(set) var isSaving = false
 
-    func start(mode: ScreenScreenshot.Mode, completion: @escaping (Result<NotePart, Error>?) -> Void) {
+    func start(mode: ScreenScreenshot.Mode, language: LanguagePreferences, completion: @escaping (Result<NotePart, Error>?) -> Void) {
         guard !isBusy else { return }
         isBusy = true
         // Request only after the user explicitly chooses a screenshot action.
@@ -22,29 +22,85 @@ import ImageIO
             return
         }
         let wasHidden = NSApp.isHidden
-        if !wasHidden { NSApp.hide(nil) }
         Task {
-            // Allow the window server to finish hiding Clip before capture.
-            try? await Task.sleep(for: .milliseconds(350))
-            let result = await Task.detached(priority: .userInitiated) {
-                Result { try Self.capture(mode) }
-            }.value
-            if !wasHidden {
+            var outcome: Result<NotePart, Error>?
+            repeat {
+                if !NSApp.isHidden { NSApp.hide(nil) }
+                // Allow the window server to finish hiding Clip before capture.
+                try? await Task.sleep(for: .milliseconds(350))
+                let result = await Task.detached(priority: .userInitiated) {
+                    Result { try Self.capture(mode) }
+                }.value
+                switch result {
+                case .failure(let error):
+                    outcome = .failure(error)
+                case .success(nil):
+                    outcome = nil
+                case .success(let part?):
+                    // All three modes share this gate. The PNG is temporary
+                    // memory only; nothing reaches the library before consent.
+                    NSApp.unhide(nil)
+                    NSApp.activate(ignoringOtherApps: true)
+                    switch confirm(part, language: language) {
+                    case .save: outcome = .success(part)
+                    case .cancel: outcome = nil
+                    case .retake: continue
+                    case .invalid: outcome = .failure(ScreenScreenshot.Failure.invalidImage)
+                    }
+                }
+                break
+            } while true
+            if wasHidden {
+                if !NSApp.isHidden { NSApp.hide(nil) }
+            } else {
                 NSApp.unhide(nil)
                 NSApp.activate(ignoringOtherApps: true)
             }
             isBusy = false
-            switch result {
-            case .success(let part): completion(part.map { .success($0) })
-            case .failure(let error): completion(.failure(error))
-            }
+            completion(outcome)
+        }
+    }
+
+    private enum Confirmation { case save, cancel, retake, invalid }
+
+    /// Native selection remains Apple's trusted screenshot UI. Afterwards
+    /// show the exact captured pixels with explicit save/cancel/retake actions.
+    /// The confirmation is shared by every entry point and never writes data.
+    private func confirm(_ part: NotePart, language: LanguagePreferences) -> Confirmation {
+        guard let bytes = part.image, let image = NSImage(data: bytes),
+              image.size.width > 0, image.size.height > 0 else { return .invalid }
+        let screen = NSScreen.main?.visibleFrame.size ?? NSSize(width: 800, height: 600)
+        let maxWidth = min(560, max(160, screen.width - 100))
+        let maxHeight = min(360, max(100, screen.height - 240))
+        let scale = min(1, min(maxWidth / image.size.width, maxHeight / image.size.height))
+        let preview = NSImageView(frame: NSRect(x: 0, y: 0,
+            width: max(160, image.size.width * scale),
+            height: max(80, image.size.height * scale)))
+        preview.image = image
+        preview.imageScaling = .scaleProportionallyDown
+        preview.imageAlignment = .alignCenter
+        let alert = NSAlert()
+        alert.messageText = language.localized("library.screenshot.confirmTitle")
+        alert.informativeText = language.localized("library.screenshot.confirmHint")
+        alert.alertStyle = .informational
+        alert.accessoryView = preview
+        let save = alert.addButton(withTitle: language.localized("library.screenshot.confirmSave"))
+        save.keyEquivalent = "\r"
+        let cancel = alert.addButton(withTitle: language.localized("common.cancel"))
+        cancel.keyEquivalent = "\u{1b}"
+        let retake = alert.addButton(withTitle: language.localized("library.screenshot.retake"))
+        retake.keyEquivalent = ""
+        switch alert.runModal() {
+        case .alertFirstButtonReturn: return .save
+        case .alertThirdButtonReturn: return .retake
+        default: return .cancel
         }
     }
 
     /// Single capture and persistence path for the toolbar, menu bar and registered hotkeys.
     func capture(mode: ScreenScreenshot.Mode, store: LocalLibraryStore, language: LanguagePreferences) {
         guard !isBusy, !isSaving else { return }
-        start(mode: mode) { result in
+        start(mode: mode, language: language) { result in
             guard let result else { return }
             switch result {
             case .success(let part):

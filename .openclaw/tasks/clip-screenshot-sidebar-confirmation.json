@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "title": "Validate screenshot confirmation and aligned sidebar, rebuild and refresh all daily clients",
+  "steps": [
+    {
+      "name": "screenshot_sidebar_contract",
+      "runtime": "bash",
+      "script": "scripts/test_screenshot_and_sidebar.sh",
+      "timeoutSeconds": 300
+    },
+    {
+      "name": "build_mac",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/build_capture_extensions_mac.sh",
+      "timeoutSeconds": 900
+    },
+    {
+      "name": "activate_mac",
+      "runtime": "bash",
+      "script": "scripts/relaunch_v2_mac.sh",
+      "timeoutSeconds": 120
+    },
+    {
+      "name": "build_ios",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/build_capture_extensions_simulator.sh",
+      "timeoutSeconds": 900
+    },
+    {
+      "name": "activate_simulators",
+      "runtime": "python",
+      "script": "scripts/relaunch_daily_simulators.py",
+      "timeoutSeconds": 720
+    }
+  ],
+  "artifacts": []
+}

@@ -82,7 +82,12 @@ assert ".frame(maxWidth: .infinity, minHeight: ClipControlMetrics.actionTarget, 
 assert 'Image(systemName: "chevron.down")' in header
 assert "setFilterPresented(false)" in selector and "select(filter)" in selector
 assert "Menu {" in selector.split("#else",1)[1]
-print("PASS: shared iOS/macOS filter header, all categories available with counts; Mac shortcuts omit redundant All clips row")
+desktop=filters.split("ForEach(desktopRows",1)[1].split("private var filterHeader",1)[0]
+assert ".padding(.horizontal, LibraryLayoutMetrics.contentInset)" in desktop
+assert ".padding(.horizontal, LibraryLayoutMetrics.contentInset)" in inline
+assert ".frame(width: ClipControlMetrics.actionTarget, height: ClipControlMetrics.actionTarget, alignment: .trailing)" in filters
+assert ".padding(.horizontal, LayoutMetrics.small)" not in mac
+print("PASS: shared filter layout, matching Mac header and tag row insets, trailing tag management icon")
 
 brand=sidebar.split('Button(action: openGuideEntry) {',1)[1].split('ExtensionStatusEntry',1)[0]
 assert 'Text(verbatim: "ioant Clip")' in brand and 'chevron.right' not in brand
