@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Verify and replace only public Clip logo using canonical native artwork",
+  "steps": [
+    {
+      "name": "website_logo_only",
+      "runtime": "python",
+      "script": "scripts/deploy-clip-logo-only.py",
+      "timeoutSeconds": 240
+    }
+  ],
+  "artifacts": []
+}
