@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "title": "Verify all lavender logo assets and prepare the website package",
+  "steps": [
+    {
+      "name": "brand_assets",
+      "runtime": "python",
+      "script": "scripts/test_brand_assets.py",
+      "timeoutSeconds": 60
+    },
+    {
+      "name": "popup_contract",
+      "runtime": "bash",
+      "script": "scripts/test_extension_popup.sh",
+      "timeoutSeconds": 120
+    },
+    {
+      "name": "website_package",
+      "runtime": "bash",
+      "script": "scripts/package-website.sh",
+      "timeoutSeconds": 180
+    },
+    {
+      "name": "website_browser",
+      "runtime": "node",
+      "script": "scripts/test-website-browser.mjs",
+      "timeoutSeconds": 180
+    }
+  ],
+  "artifacts": []
+}
