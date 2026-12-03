@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Measure Clip extension registration and popup performance without touching user browser data",
+  "steps": [
+    {
+      "name": "registration",
+      "runtime": "python",
+      "script": "scripts/diagnose-popup-startup.py",
+      "timeoutSeconds": 45
+    }
+  ],
+  "artifacts": []
+}
