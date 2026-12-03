@@ -54,8 +54,7 @@ struct ClipListRow: View {
             if let cloudActivity {
                 CloudActivityIcon(stage:cloudActivity)
                     .frame(width: 16)
-            } else if let cloudState {
-                let style = cloudPresentation(cloudState)
+            } else if let cloudState, let style = cloudPresentation(cloudState) {
                 Image(systemName:style.symbol)
                     .font(.caption)
                     .foregroundStyle(style.key == "sync.v2.reconcileNeeded" ? Color.orange : .secondary)
@@ -83,9 +82,9 @@ struct ClipListRow: View {
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
-    private func cloudPresentation(_ state: ClipCloudLocalState) -> (symbol:String,key:String) {
+    private func cloudPresentation(_ state: ClipCloudLocalState) -> (symbol:String,key:String)? {
         switch state {
-        case .localOnly,.withdrawn,.deleted: return ("internaldrive","sync.local")
+        case .localOnly,.withdrawn,.deleted: return nil
         case .synchronized: return ("icloud","sync.v2.synced")
         case .localChanges: return ("icloud.and.arrow.up","sync.v2.localChanges")
         case .pending: return ("clock","sync.v2.pendingClip")

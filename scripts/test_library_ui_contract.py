@@ -39,3 +39,11 @@ assert "LibraryLayoutMetrics.contentInset" in sidebar and "LibraryLayoutMetrics.
 assert 'contentMargins(.horizontal, 0, for: .scrollContent)' in sidebar
 assert 'Image(systemName: "chevron.down")' in filters and "row(selection)" not in filters
 print("PASS: unified library content inset and simplified compact filter")
+
+assert 'case .localOnly,.withdrawn,.deleted: return nil' in row
+assert '"internaldrive"' not in row
+assert 'case .synchronized: return ("icloud","sync.v2.synced")' in row
+assert 'case .localChanges: return ("icloud.and.arrow.up","sync.v2.localChanges")' in row
+assert 'CloudActivityIcon(stage:cloudActivity)' in row
+assert 'case .stalePending,.reconciliationRequired: return ("exclamationmark.icloud","sync.v2.reconcileNeeded")' in row
+print("PASS: local-only clips have no storage icon; cloud progress and exceptional states remain")
