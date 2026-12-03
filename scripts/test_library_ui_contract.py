@@ -62,8 +62,10 @@ print("PASS: shared iOS/macOS filter header, always available menu and unchanged
 brand=sidebar.split('Button(action: openGuideEntry) {',1)[1].split('ExtensionStatusEntry',1)[0]
 assert 'Text(verbatim: "ioant Clip")' in brand and 'chevron.right' not in brand
 assert 'guideEntryIcon' in brand and 'guideEntryTitle' in brand
-assert '.frame(width: 36, height: 36)' in sidebar
-assert '.resizable().interpolation(.high).antialiased(true)' in sidebar
+assert 'MacBrandLogo(side:36,displayScale:brandDisplayScale)' in sidebar
+logo=(root/"App/DesignSystem/Theme/MacBrandLogo.swift").read_text()
+assert 'context.interpolationQuality = .high' in logo and 'setShouldAntialias(true)' in logo
+assert 'side*max(1,displayScale)' in logo and 'NSImage(cgImage:image,size:NSSize(width:side,height:side))' in logo
 assert '.frame(width: 23, height: 23)' in sidebar
 assert '.navigationTitle("")' in sidebar and '.navigationTitle(ClipPreferencesScope.windowTitle)' in sidebar
 window=(root/"App/Platform/Window/MainWindowSizing.swift").read_text()

@@ -23,11 +23,10 @@ import AppKit
     @Published private(set) var safariIdentifier: String?
     @Published private(set) var safariEvidence: SharedExtensionEvidence?
     @Published private(set) var shareEvidence: SharedExtensionEvidence?
+    @Published private(set) var shareEmbedded = false
     #if os(macOS)
     @Published private(set) var chrome = ChromeExtensionEvidence(registration: .unknown, lastContact: nil)
     @Published private(set) var chromeInstalled = false
-    #else
-    @Published private(set) var shareEmbedded = false
     #endif
 
     func refresh() async {
@@ -46,10 +45,9 @@ import AppKit
         }
         let safariBundle = embedded.first { extensionPoint($0) == "com.apple.Safari.web-extension" }
         safariIdentifier = safariBundle?.bundleIdentifier
+        shareEmbedded = embedded.contains { extensionPoint($0) == "com.apple.share-services" }
         #if os(macOS)
         refreshChrome()
-        #else
-        shareEmbedded = embedded.contains { extensionPoint($0) == "com.apple.share-services" }
         #endif
         guard let id = safariIdentifier else { safari = .notEmbedded; return }
         safari = .checking

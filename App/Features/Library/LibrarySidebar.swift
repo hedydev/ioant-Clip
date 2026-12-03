@@ -7,6 +7,7 @@ struct LibrarySidebar: View {
     @EnvironmentObject private var updates: UpdateController
     #if os(macOS)
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.displayScale) private var brandDisplayScale
     #endif
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -116,12 +117,7 @@ struct LibrarySidebar: View {
     @ViewBuilder private var guideEntryIcon: some View {
         if guideViewed {
             #if os(macOS)
-            Image("ClipBrandLogo")
-                .renderingMode(.original)
-                .resizable().interpolation(.high).antialiased(true)
-                .scaledToFit()
-                .frame(width: 36, height: 36)
-                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+            MacBrandLogo(side:36,displayScale:brandDisplayScale)
             #else
             Image("ClipBrandLogo")
                 .renderingMode(.original).resizable().scaledToFit()

@@ -36,7 +36,7 @@ struct ClipThemeDivider: View {
 }
 
 private struct ClipThemeKey: EnvironmentKey {
-    static let defaultValue = ClipTheme(accent: .blue)
+    static let defaultValue = ClipTheme(accent: .purple)
 }
 extension EnvironmentValues {
     var clipTheme: ClipTheme {

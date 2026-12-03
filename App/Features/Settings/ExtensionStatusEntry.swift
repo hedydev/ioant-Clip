@@ -28,6 +28,10 @@ struct ExtensionStatusEntry: View {
                         Circle().fill(model.chromeRecentlyConnected ? Color.green : Color.secondary).frame(width: 6, height: 6)
                         Text(verbatim: "Chrome · " + language.localized(model.chromeSummary))
                     }
+                    HStack(alignment:.firstTextBaseline,spacing:4) {
+                        Circle().fill(model.shareEvidence != nil && model.shareEmbedded ? Color.green : Color.secondary).frame(width:6,height:6)
+                        Text(verbatim:"Share · " + language.localized(model.shareEmbedded ? "settings.extensions.shareAvailable" : "settings.extensions.notEmbedded"))
+                    }
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)

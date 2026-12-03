@@ -7,7 +7,7 @@ import SwiftUI
         let defaults = UserDefaults(suiteName: name)!
         defer { defaults.removePersistentDomain(forName: name) }
         let model = ThemePreferences(defaults: defaults)
-        precondition(model.appearance == .system && model.accent == .blue)
+        precondition(model.appearance == .system && model.accent == .purple)
         precondition(AppAppearance.system.preferredScheme == nil)
         precondition(AppAppearance.light.preferredScheme == .light)
         precondition(AppAppearance.dark.preferredScheme == .dark)
@@ -39,11 +39,11 @@ import SwiftUI
         print("PASS: 14 adaptive palettes, 84 action/background contrasts; minimum=\(worst)")
         model.reset()
         precondition(ThemePreferences(defaults: defaults).appearance == .system)
-        precondition(ThemePreferences(defaults: defaults).accent == .blue)
+        precondition(ThemePreferences(defaults: defaults).accent == .purple)
         defaults.set("invalid", forKey: ThemePreferences.appearanceKey)
         defaults.set("invalid", forKey: ThemePreferences.accentKey)
         precondition(ThemePreferences(defaults: defaults).appearance == .system)
-        precondition(ThemePreferences(defaults: defaults).accent == .blue)
+        precondition(ThemePreferences(defaults: defaults).accent == .purple)
         print("Theme preference: 21 mode/accent combinations, reset and fallback passed")
     }
 }

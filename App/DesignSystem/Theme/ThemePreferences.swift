@@ -165,10 +165,10 @@ struct AccentPalette {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         appearance = AppAppearance(rawValue: defaults.string(forKey: Self.appearanceKey) ?? "") ?? .system
-        accent = AppAccent(rawValue: defaults.string(forKey: Self.accentKey) ?? "") ?? .blue
+        accent = AppAccent(rawValue: defaults.string(forKey: Self.accentKey) ?? "") ?? .purple
     }
     func reset() {
         appearance = .system
-        accent = .blue
+        accent = .purple
     }
 }

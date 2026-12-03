@@ -8,10 +8,29 @@ struct ExtensionSettingsSection: View {
     @Environment(\.scenePhase) private var phase
     @EnvironmentObject private var language: LanguagePreferences
     @StateObject private var model = ExtensionStatusModel()
+    #if os(macOS)
+    @State private var openingSafari = false
+    @State private var safariNotice: String?
+    #endif
 
     var body: some View {
         VStack(alignment: .leading, spacing: LayoutMetrics.large) {
         ModalSection(title: "settings.extensions") {
+            details("Safari", icon: "safari", status: model.safari.label,
+                    description: "settings.extensions.safari.description")
+            if model.safariIdentifier != nil { evidenceRow(model.safariEvidence) }
+            #if os(macOS)
+            Button {
+                Task { await openSafariPreferences() }
+            } label: { Text(verbatim: language.localized("settings.extensions.openSafari")) }
+                .buttonStyle(.bordered).disabled(openingSafari)
+                .accessibilityIdentifier("clip-open-safari-settings")
+            if let safariNotice {
+                Text(verbatim:language.localized(safariNotice)).font(.callout)
+                    .foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+            }
+            #endif
+            Divider()
             #if os(macOS)
             details("Chrome", icon: "globe", status: model.chromeSummary,
                     description: "settings.extensions.chrome.description")
@@ -33,23 +52,13 @@ struct ExtensionSettingsSection: View {
             #else
             details("Chrome", icon: "globe", status: model.shareEmbedded ? "settings.extensions.shareAvailable" : "settings.extensions.notEmbedded",
                     description: "settings.extensions.mobileChrome.description")
+            #endif
             Divider()
-            details("settings.extensions.share", icon: "square.and.arrow.up",
+            details("Share", icon: "square.and.arrow.up",
                     status: model.shareEmbedded ? "settings.extensions.shareAvailable" : "settings.extensions.notEmbedded",
                     description: "settings.extensions.share.description")
             if model.shareEmbedded { evidenceRow(model.shareEvidence) }
-            #endif
             Divider()
-            details("Safari", icon: "safari", status: model.safari.label,
-                    description: "settings.extensions.safari.description")
-            if model.safariIdentifier != nil { evidenceRow(model.safariEvidence) }
-            #if os(macOS)
-            if let safariIdentifier = model.safariIdentifier {
-                Button {
-                    SFSafariApplication.showPreferencesForExtension(withIdentifier: safariIdentifier) { _ in }
-                } label: { Text(verbatim: language.localized("settings.extensions.openSafari")) }.buttonStyle(.bordered)
-            }
-            #endif
             Button {
                 Task { await model.refresh() }
             } label: {
@@ -66,10 +75,35 @@ struct ExtensionSettingsSection: View {
         }
     }
 
+    #if os(macOS)
+    @MainActor private func openSafariPreferences() async {
+        guard !openingSafari else { return }
+        openingSafari = true
+        defer { openingSafari = false }
+        safariNotice = "settings.extensions.safariManualPath"
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Safari") else {
+            safariNotice = "settings.extensions.safariNotFound"
+            return
+        }
+        do {
+            let configuration = NSWorkspace.OpenConfiguration()
+            configuration.activates = true
+            _ = try await NSWorkspace.shared.openApplication(at:url,configuration:configuration)
+            guard let identifier = model.safariIdentifier else { return }
+            try await SFSafariApplication.showPreferencesForExtension(withIdentifier:identifier)
+            safariNotice = nil
+        } catch {
+            let e = error as NSError
+            NSLog("Clip Safari settings failed: %@ (%ld)",e.domain,e.code)
+            safariNotice = "settings.extensions.safariManualPath"
+        }
+    }
+    #endif
+
     private func details(_ name: String, icon: String, status: String, description: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Label { Text(verbatim: name == "Chrome" || name == "Safari" ? name : language.localized(name)) } icon: { Image(systemName: icon) }.font(.headline)
+                Label { Text(verbatim: ["Chrome","Safari","Share"].contains(name) ? name : language.localized(name)) } icon: { Image(systemName: icon) }.font(.headline)
                 Spacer(minLength: LayoutMetrics.small)
                 Text(verbatim: language.localized(status)).font(.caption).foregroundStyle(.secondary)
             }

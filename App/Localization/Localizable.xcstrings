@@ -5566,6 +5566,111 @@
         }
       }
     },
+    "settings.extensions.safariManualPath": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In Safari, choose Safari → Settings → Extensions to enable ioant Clip."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在 Safari 中选择 Safari → 设置 → 扩展，启用 ioant Clip。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請在 Safari 中選擇 Safari → 設定 → 擴充功能，啟用 ioant Clip。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Safari → 設定 → 機能拡張で ioant Clip を有効にしてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Safari → 설정 → 확장 프로그램에서 ioant Clip을 활성화하세요."
+          }
+        }
+      }
+    },
+    "settings.extensions.safariNotFound": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Safari could not be opened."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法打开 Safari。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法開啟 Safari。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Safari を開けませんでした。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Safari를 열 수 없습니다."
+          }
+        }
+      }
+    },
+    "share.macSupportedItems": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save shared text, images and web links. When Safari supplies page content, its layout is retained where possible."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支持分享的文字、图片及网页链接。Safari 提供网页内容时，尽量保留原有排版。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支援分享的文字、圖片及網頁連結。Safari 提供網頁內容時，盡量保留原有版面。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共有されたテキスト、画像、Webリンクを保存します。Safari がページ内容を提供する場合はレイアウトをできる限り維持します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "공유된 텍스트, 이미지 및 웹 링크를 저장합니다. Safari가 페이지 콘텐츠를 제공하면 레이아웃을 최대한 유지합니다."
+          }
+        }
+      }
+    },
     "settings.extensions.safari.description": {
       "extractionState": "manual",
       "localizations": {
