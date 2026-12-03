@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Build latest Clip using real ILS macOS Internal Test and registered-device iOS Ad Hoc profiles",
+  "steps": [
+    {
+      "name": "ils_mac_ios",
+      "runtime": "python",
+      "script": "scripts/ils-build-current-mac-ios.py",
+      "timeoutSeconds": 3500
+    }
+  ],
+  "artifacts": []
+}
