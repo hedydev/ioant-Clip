@@ -34,18 +34,14 @@ struct LibraryFilters: View {
                 }
                 if !shortcuts.isEmpty {
                     ScrollView(.horizontal) {
-                        HStack(spacing: LayoutMetrics.small) {
-                            ForEach(shortcuts, id: \.self) { filter in
+                        HStack(spacing: LayoutMetrics.chipSpacing) {
+                            ForEach(visibleTags, id: \.self) { tag in
+                                let filter = TagFilter.tag(tag)
                                 Button { select(filter) } label: {
-                                    Label { title(filter).lineLimit(1) } icon: {
-                                        Image(systemName: icon(filter)).foregroundStyle(color(filter))
-                                    }
-                                    .font(.caption)
-                                    .padding(.horizontal, LayoutMetrics.small)
-                                    .frame(minHeight: ClipControlMetrics.actionTarget)
-                                    .frame(maxWidth: 160)
-                                    .contentShape(Rectangle())
-                                    .background(isSelected(filter) ? theme.selectedFilter : theme.panelSurface, in: Capsule())
+                                    TagChip(tag: tag, color: store.color(for: tag), selected: isSelected(filter))
+                                        .frame(maxWidth: 160)
+                                        .frame(minHeight: ClipControlMetrics.actionTarget)
+                                        .contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
                                 .accessibilityAddTraits(isSelected(filter) ? [.isSelected] : [])
@@ -167,9 +163,13 @@ struct LibraryFilters: View {
 
     private func row(_ filter: TagFilter) -> some View {
         HStack(spacing: LayoutMetrics.small) {
-            Image(systemName: icon(filter)).foregroundStyle(isSelected(filter) ? theme.action : color(filter))
-            title(filter).lineLimit(1)
-                .foregroundStyle(isSelected(filter) ? theme.action : theme.primaryText)
+            if case .tag(let name) = filter {
+                TagChip(tag: name, color: store.color(for: name), selected: isSelected(filter))
+            } else {
+                Image(systemName: icon(filter)).foregroundStyle(isSelected(filter) ? theme.action : color(filter))
+                title(filter).lineLimit(1)
+                    .foregroundStyle(isSelected(filter) ? theme.action : theme.primaryText)
+            }
             Spacer(minLength: LayoutMetrics.xSmall)
             Text(count(filter), format: .number)
                 .font(.caption).foregroundStyle(.secondary).monospacedDigit()

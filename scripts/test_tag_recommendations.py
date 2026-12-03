@@ -20,8 +20,27 @@ header=(root/"App/Features/Reader/ClipReaderHeader.swift").read_text()
 chips=(root/"App/Features/Tags/TagChips.swift").read_text()
 assert 'ClipReaderHeader(note: note)' in reader
 assert 'reader.plain' not in header and 'reader.copy' not in header and 'Button' not in header
-assert 'TagChipSurface(color: color)' in row and 'TagChipSurface(color: color)' in chips
+assert 'TagChipSurface(color: color)' in row and 'TagChipSurface(color: color, selected: selected)' in chips
 assert 'TagChipLabel(tag: tag, color: color)' in row and 'TagChipLabel(tag: tag, color: color)' in chips
 assert 'ClipControlMetrics.actionTarget' not in row
-assert '.padding(.horizontal, LayoutMetrics.chipHorizontal)' in chips and '.padding(.vertical, LayoutMetrics.xSmall)' in chips
+assert '.padding(.horizontal, LayoutMetrics.chipHorizontal)' in chips and '.padding(.vertical, LayoutMetrics.chipVertical)' in chips
 print("PASS: compact shared tag surface and uncluttered reader header")
+
+filters=(root/"App/Features/Library/LibraryFilters.swift").read_text()
+management=(root/"App/Features/Tags/TagManagementView.swift").read_text()
+visible=(root/"App/Features/Library/LibraryVisibleTagsEditor.swift").read_text()
+editor=(root/"App/Features/Tags/EditClipView.swift").read_text()
+list_row=(root/"App/Features/Library/ClipListRow.swift").read_text()
+metrics=(root/"App/DesignSystem/LayoutMetrics.swift").read_text()
+assert 'TagChip(tag: tag, color: store.color(for: tag), selected: isSelected(filter))' in filters
+assert 'TagChip(tag: name, color: store.color(for: name), selected: isSelected(filter))' in filters
+assert 'TagChip(tag: tag.name, color: tag.color)' in management
+assert 'TagChip(tag: tag, color: store.color(for: tag))' in visible and 'TagChip(tag: tag, color: store.color(for: tag))' in editor
+assert 'TagChipRow(tags: note.tags, color: color)' in list_row
+assert 'static let chipHorizontal: CGFloat = 10' in metrics
+assert 'static let chipVertical: CGFloat = 6' in metrics
+assert 'static let chipIcon: CGFloat = 8' in metrics
+assert '@ScaledMetric(relativeTo: .caption)' in chips
+assert 'private var minimumHeight: CGFloat = 26' in chips
+assert 'in: Capsule()' in chips and 'in: Capsule()' not in filters and 'in: Capsule()' not in row
+print("PASS: one shared tag surface in compact/desktop filters, clip list, reader, recommendations and tag editors; separate native hit targets")

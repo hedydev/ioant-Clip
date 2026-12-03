@@ -43,7 +43,7 @@ struct RecommendedTagRow: View {
                             let color = existingTags.contains { TagColor.key($0) == TagColor.key(tag) }
                                 ? store.color(for:tag) : TagSuggestions.color(for:tag)
                             TagChipSurface(color: color) {
-                                HStack(spacing: LayoutMetrics.small) {
+                                HStack(spacing: LayoutMetrics.chipContentSpacing) {
                                     Button {
                                         Task {
                                             if await store.acceptTagSuggestion(tag,for:note.id) {
@@ -51,8 +51,9 @@ struct RecommendedTagRow: View {
                                             }
                                         }
                                     } label: {
-                                        HStack(spacing:4) {
-                                            Image(systemName:"plus").font(.caption2)
+                                        HStack(spacing: LayoutMetrics.chipContentSpacing) {
+                                            Image(systemName:"plus")
+                                                .font(.system(size: LayoutMetrics.chipIcon, weight: .medium))
                                             TagChipLabel(tag: tag, color: color)
                                         }
                                         .contentShape(Rectangle())
@@ -68,9 +69,9 @@ struct RecommendedTagRow: View {
                                         }
                                     } label: {
                                         Image(systemName:"xmark")
-                                            .font(.caption2)
+                                            .font(.system(size: LayoutMetrics.chipIcon, weight: .medium))
                                             .foregroundStyle(.secondary)
-                                            .frame(minWidth:14)
+                                            .frame(minWidth: LayoutMetrics.chipIcon + LayoutMetrics.chipContentSpacing)
                                             .contentShape(Rectangle())
                                     }
                                     .buttonStyle(.plain)

@@ -51,8 +51,7 @@ struct TagManagementView: View {
                         .navigationTitle(Text("tags.edit"))
                 } label: {
                     HStack(spacing:LayoutMetrics.medium) {
-                        Circle().fill(tag.color.swiftUIColor).frame(width:12,height:12)
-                        Text(verbatim:tag.name).foregroundStyle(.primary)
+                        TagChip(tag: tag.name, color: tag.color)
                         Spacer(minLength:0)
                         if visible.contains(where:{ TagColor.key($0) == TagColor.key(tag.name) }) {
                             Image(systemName:"pin").font(.caption).foregroundStyle(.secondary)

@@ -30,11 +30,7 @@ struct LibraryVisibleTagsEditor: View {
                                 else if selected.count < VisibleLibraryTags.limit { selected.insert(key) }
                             }
                         )) {
-                            Label {
-                                Text(verbatim: tag)
-                            } icon: {
-                                Image(systemName: "tag.fill").foregroundStyle(store.color(for: tag).swiftUIColor)
-                            }
+                            TagChip(tag: tag, color: store.color(for: tag))
                         }
                         .disabled(!selected.contains(key) && selected.count >= VisibleLibraryTags.limit)
                     }

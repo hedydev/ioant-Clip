@@ -8,8 +8,11 @@ enum LayoutMetrics {
     static let large: CGFloat = 16
     static let xLarge: CGFloat = 24
     static let panel: CGFloat = 20
-    static let chipHorizontal: CGFloat = 7
+    static let chipHorizontal: CGFloat = 10
+    static let chipVertical: CGFloat = 6
     static let chipSpacing: CGFloat = 5
+    static let chipIcon: CGFloat = 8
+    static let chipContentSpacing: CGFloat = 4
 }
 
 /// Consistent content edges for the library, independent of system toolbar chrome.
