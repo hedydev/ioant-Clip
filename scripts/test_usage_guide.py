@@ -51,3 +51,18 @@ assert 'palette.action.cssHex' in view and 'palette.divider.cssHex' in view
 assert 'clipTheme.accent.rawValue + ":" + theme' in view
 assert 'colors: colors' in view and '^#[0-9A-Fa-f]{6}$' in document
 print("PASS: runtime theme tokens injected into all offline guide locales; website originals unchanged")
+
+native=(root/"App/Features/Settings/UsageGuideNativePage.swift").read_text()
+sidebar=(root/"App/Features/Library/LibrarySidebar.swift").read_text()
+library=(root/"App/Features/Library/LibraryView.swift").read_text()
+assert 'Image(systemName: "lightbulb")' in sidebar and 'Image("ClipBrandLogo")' in sidebar
+assert 'if guideViewed { appSettings = true }' in sidebar and 'else { usageGuide = true }' in sidebar
+assert 'ioant.clip.guide.viewed.v1' in view and 'ioant.clip.guide.viewed.v1' in library
+assert 'guideViewed = true' in view and '.onAppear(perform:onViewed)' in native
+assert 'UsageGuideNativePage(code:' in view and 'import WebKit' not in native
+assert '.toolbarBackground(clipTheme.readerSurface, for: .navigationBar)' in view
+assert '.toolbarBackground(.visible, for: .navigationBar)' in view
+assert '.presentationBackground(theme.readerSurface)' in library
+assert 'theme.readerSurface.ignoresSafeArea()' in native
+assert 'guide/native-content.json' in native
+print("PASS: first-view lightbulb -> brand settings, native iOS guide and matching presentation/nav/body surfaces")

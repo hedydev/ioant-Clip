@@ -17,7 +17,7 @@ struct AboutSupportSection: View {
                     UsageGuideView()
                         .navigationTitle(Text(verbatim: language.localized("settings.guide.title")))
                 } label: {
-                    AboutSupportRow(title: language.localized("settings.guide.title"), icon: "book", indicator: "chevron.right")
+                    AboutSupportRow(title: language.localized("settings.guide.title"), icon: "lightbulb", indicator: "chevron.right")
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("clip-support-guide")

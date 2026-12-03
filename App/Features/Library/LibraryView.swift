@@ -30,6 +30,7 @@ struct LibraryView: View {
     @State private var importing = false
     @State private var savingCapture = false
     @State private var usageGuide = false
+    @AppStorage("ioant.clip.guide.viewed.v1") private var guideViewed = false
     @State private var extensionDetails = false
     @State private var appSettings = false
     @State private var updateDetails = false
@@ -142,7 +143,7 @@ struct LibraryView: View {
 
     var body: some View {
         NavigationSplitView(preferredCompactColumn: $compactColumn) {
-            LibrarySidebar(selected: $selected, compactColumn: $compactColumn, checked: $checked, selecting: $selecting, query: $query, appSettings: $appSettings, updateDetails: $updateDetails, storageSettings: $storageSettings, usageGuide: $usageGuide, extensionDetails: $extensionDetails, requestConfirmation: { confirmation = $0 }, requestCloud: requestClipCloud, tagFilter: filterBinding, visibleTags: visibleTags, editVisibleTags: {
+            LibrarySidebar(selected: $selected, compactColumn: $compactColumn, checked: $checked, selecting: $selecting, query: $query, appSettings: $appSettings, updateDetails: $updateDetails, storageSettings: $storageSettings, usageGuide: $usageGuide, guideViewed: guideViewed, extensionDetails: $extensionDetails, requestConfirmation: { confirmation = $0 }, requestCloud: requestClipCloud, tagFilter: filterBinding, visibleTags: visibleTags, editVisibleTags: {
                 editingVisibleTags = true
             }, addCapture: showCaptureActions, upgradeForLimit: requestLimitPaywall, screenshot: screenshotAction, screenshotBusy: screenshotBusy)
         } detail: {
@@ -206,7 +207,18 @@ struct LibraryView: View {
             ClipSheet(title: "settings.guide.title", size: .large, parentSize: sheetParentSize) {
                 UsageGuideView()
             }
+            #if os(iOS)
+            .presentationBackground(theme.readerSurface)
+            #endif
         }
+        #if DEBUG && os(iOS) && targetEnvironment(simulator)
+        .task {
+            if GuidePresentationProbe.enabled && !GuidePresentationProbe.started {
+                GuidePresentationProbe.begin()
+                usageGuide = true
+            }
+        }
+        #endif
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
             updates.refreshReminder()

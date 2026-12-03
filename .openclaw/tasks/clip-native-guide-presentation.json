@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "title": "Verify instant themed iOS guide and first-view brand transition, reinstall and measure native appearance",
+  "steps": [
+    {
+      "name": "guide_contract",
+      "runtime": "bash",
+      "script": "scripts/test_guide_presentation.sh",
+      "timeoutSeconds": 120
+    },
+    {
+      "name": "build_mac",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/build_capture_extensions_mac.sh",
+      "timeoutSeconds": 900
+    },
+    {
+      "name": "build_ios",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/build_capture_extensions_simulator.sh",
+      "timeoutSeconds": 900
+    },
+    {
+      "name": "bundle_resources",
+      "runtime": "bash",
+      "script": "scripts/verify_guide_development_bundles.sh",
+      "timeoutSeconds": 120
+    },
+    {
+      "name": "activate_mac",
+      "runtime": "bash",
+      "script": "scripts/relaunch_v2_mac.sh",
+      "timeoutSeconds": 120
+    },
+    {
+      "name": "activate_iphone_ipad",
+      "runtime": "python",
+      "script": "scripts/relaunch_daily_simulators.py",
+      "timeoutSeconds": 720
+    },
+    {
+      "name": "guide_presentation_metrics",
+      "runtime": "python",
+      "script": "scripts/verify_ios_guide_presentation.py",
+      "timeoutSeconds": 180
+    }
+  ],
+  "artifacts": []
+}

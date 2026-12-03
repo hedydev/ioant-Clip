@@ -20,6 +20,7 @@ struct LibrarySidebar: View {
     @Binding var updateDetails: Bool
     @Binding var storageSettings: Bool
     @Binding var usageGuide: Bool
+    let guideViewed: Bool
     @Binding var extensionDetails: Bool
     let requestConfirmation: (LibraryView.Confirmation) -> Void
     let requestCloud: (LocalLibraryStore.CloudClipAction?,Set<UUID>) -> Void
@@ -108,13 +109,35 @@ struct LibrarySidebar: View {
     // row. ClipListRow owns content padding independently of the separator.
     private let clipRowInsets = EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0)
 
+    private var guideEntryTitle: String {
+        language.localized(guideViewed ? "settings.title" : "settings.guide.title")
+    }
+
+    @ViewBuilder private var guideEntryIcon: some View {
+        if guideViewed {
+            Image("ClipBrandLogo")
+                .renderingMode(.original).resizable().scaledToFit()
+                .frame(width: 23, height: 23)
+                .clipShape(RoundedRectangle(cornerRadius: 5))
+        } else {
+            Image(systemName: "lightbulb")
+                .font(.system(size: ClipControlMetrics.actionSymbol, weight: .regular))
+                .foregroundStyle(theme.action)
+        }
+    }
+
+    private func openGuideEntry() {
+        if guideViewed { appSettings = true }
+        else { usageGuide = true }
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             #if os(macOS)
-            Button { usageGuide = true } label: {
+            Button(action: openGuideEntry) {
                 HStack(spacing: LayoutMetrics.small) {
-                    Label { Text(verbatim: language.localized("settings.guide.title")) } icon: { Image(systemName: "book.closed") }
-                        .font(.subheadline.weight(.semibold))
+                    Label { Text(verbatim: guideEntryTitle) } icon: { guideEntryIcon }
+                        .font(.subheadline.weight(.medium))
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
                 }
@@ -124,7 +147,7 @@ struct LibrarySidebar: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityIdentifier("clip-usage-guide")
+            .accessibilityIdentifier(guideViewed ? "clip-brand-settings" : "clip-usage-guide")
             ExtensionStatusEntry(showingDetails: $extensionDetails)
             ClipThemeDivider()
             #endif
@@ -235,13 +258,11 @@ struct LibrarySidebar: View {
         .toolbar {
             #if os(iOS)
             ToolbarItem(placement: .topBarLeading) {
-                Button { usageGuide = true } label: {
-                    Label { Text(verbatim: language.localized("settings.guide.title")) } icon: { Image(systemName: "book.closed") }
-                        .labelStyle(.iconOnly)
-                        .foregroundStyle(theme.action)
+                Button(action: openGuideEntry) {
+                    guideEntryIcon
                 }
-                .accessibilityIdentifier("clip-usage-guide")
-                .accessibilityLabel(Text(verbatim: language.localized("settings.guide.title")))
+                .accessibilityIdentifier(guideViewed ? "clip-brand-settings" : "clip-usage-guide")
+                .accessibilityLabel(Text(verbatim: guideEntryTitle))
             }
             #endif
             ToolbarItemGroup {

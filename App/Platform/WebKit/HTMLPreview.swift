@@ -50,6 +50,7 @@ struct ReaderHTMLPreview: View {
     @State private var pendingLink: URL?
     var onSize: ((CGFloat) -> Void)? = nil
     var forwardVerticalWheel = false
+    var onReady: (() -> Void)? = nil
     @State private var loadedHTML: String?
     @State private var succeeded = false
 
@@ -58,6 +59,7 @@ struct ReaderHTMLPreview: View {
         HTMLPreview(html: html, onLoad: { success in
             loadedHTML = html
             succeeded = success
+            if success { onReady?() }
         }, onLink: { pendingLink = $0 }, onSize: onSize, forwardVerticalWheel: forwardVerticalWheel, onScroll: readerScroll)
         .opacity(finished && succeeded ? 1 : 0)
         .accessibilityHidden(!finished || !succeeded)
