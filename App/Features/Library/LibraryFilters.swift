@@ -5,6 +5,9 @@ import UIKit
 
 struct LibraryFilters: View {
     @Environment(\.clipTheme) private var theme
+    #if os(macOS)
+    @State private var filterPresented = false
+    #endif
     let store: LocalLibraryStore
     let selection: TagFilter
     let visibleTags: [String]
@@ -62,22 +65,33 @@ struct LibraryFilters: View {
         }
     }
 
-    /// Both platforms use the current filter and an explicit down arrow,
-    /// with the same dedicated tag-management entry at the trailing edge.
+    /// The header has identical leading/trailing roles on both platforms.
+    /// A macOS native Menu re-lays out its label as a centered popup cell;
+    /// use a plain SwiftUI button there so the full custom label is retained.
     private var filterHeader: some View {
         HStack(spacing: LayoutMetrics.medium) {
-            filterMenu {
-                HStack(spacing: LayoutMetrics.small) {
-                    Image(systemName: icon(selection))
-                        .foregroundStyle(theme.action)
-                    title(selection).font(.body).lineLimit(1)
-                    Image(systemName: "chevron.down").font(.system(size: 10, weight: .medium)).fixedSize()
-                }
-                .foregroundStyle(theme.action)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
+            filterSelector
+                .layoutPriority(1)
+            Spacer(minLength: 0)
             editButton
+                .fixedSize()
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var filterLabel: some View {
+        HStack(spacing: LayoutMetrics.small) {
+            Image(systemName: icon(selection))
+                .fixedSize()
+            title(selection).font(.body).lineLimit(1)
+            Image(systemName: "chevron.down")
+                .font(.system(size: 10, weight: .medium))
+                .fixedSize()
+                .accessibilityHidden(true)
+        }
+        .foregroundStyle(theme.action)
+        .frame(maxWidth: .infinity, minHeight: ClipControlMetrics.actionTarget, alignment: .leading)
+        .contentShape(Rectangle())
     }
 
     private var editButton: some View {
@@ -91,7 +105,19 @@ struct LibraryFilters: View {
         .accessibilityIdentifier("clip-edit-visible-tags")
     }
 
-    private func filterMenu<LabelContent: View>(@ViewBuilder label: () -> LabelContent) -> some View {
+    private var filterSelector: some View {
+        #if os(macOS)
+        Button { filterPresented.toggle() } label: {
+            filterLabel
+        }
+        .buttonStyle(.plain)
+        .popover(isPresented: $filterPresented, arrowEdge: .top) {
+            desktopFilterChoices
+        }
+        .accessibilityLabel(Text("library.filter"))
+        .accessibilityValue(title(selection))
+        .accessibilityIdentifier("clip-filter")
+        #else
         Menu {
             ForEach(filters, id: \.self) { filter in
                 Button { select(filter) } label: {
@@ -99,19 +125,48 @@ struct LibraryFilters: View {
                 }
             }
         } label: {
-            label()
-                .frame(minHeight: ClipControlMetrics.actionTarget)
-                .contentShape(Rectangle())
+            filterLabel
         }
-        #if os(macOS)
-        .menuStyle(.borderlessButton)
-        .fixedSize(horizontal: false, vertical: true)
-        #endif
         .menuIndicator(.hidden)
         .accessibilityLabel(Text("library.filter"))
         .accessibilityValue(title(selection))
         .accessibilityIdentifier("clip-filter")
+        #endif
     }
+
+    #if os(macOS)
+    private var desktopFilterChoices: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: LayoutMetrics.xSmall) {
+                ForEach(filters, id: \.self) { filter in
+                    Button {
+                        filterPresented = false
+                        select(filter)
+                    } label: {
+                        HStack(spacing: LayoutMetrics.small) {
+                            Image(systemName: icon(filter))
+                                .foregroundStyle(isSelected(filter) ? theme.action : color(filter))
+                            title(filter).lineLimit(1)
+                                .foregroundStyle(theme.primaryText)
+                            Spacer(minLength: 0)
+                            if isSelected(filter) {
+                                Image(systemName: "checkmark")
+                                    .foregroundStyle(theme.action)
+                            }
+                        }
+                        .padding(.horizontal, LayoutMetrics.small)
+                        .frame(minHeight: ClipControlMetrics.actionTarget)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(isSelected(filter) ? [.isSelected] : [])
+                }
+            }
+            .padding(LayoutMetrics.small)
+        }
+        .frame(width: 224, height: min(320, CGFloat(filters.count) * (ClipControlMetrics.actionTarget + LayoutMetrics.xSmall) + LayoutMetrics.small * 2))
+    }
+    #endif
 
     private func isSelected(_ filter: TagFilter) -> Bool {
         if case .tag(let selected) = selection, case .tag(let name) = filter {
