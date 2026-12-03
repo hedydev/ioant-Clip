@@ -67,7 +67,7 @@ struct ClipListRow: View {
             }
         }
         .padding(.vertical, LayoutMetrics.small)
-        .padding(.horizontal, LayoutMetrics.large)
+        .padding(.horizontal, LibraryLayoutMetrics.contentInset)
         .frame(maxWidth: .infinity, alignment: .leading)
         .overlay(alignment: .bottom) {
             // Explicit horizontal hairline; Divider can choose a vertical axis

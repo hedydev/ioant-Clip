@@ -164,7 +164,8 @@ struct LibrarySidebar: View {
                     Label(query.isEmpty ? LocalizedStringKey("library.noClips") : LocalizedStringKey("library.noResults"), systemImage: query.isEmpty ? "tray" : "magnifyingglass")
                         .font(.subheadline).foregroundStyle(.secondary)
                         .padding(.vertical, LayoutMetrics.small)
-                        .padding(.horizontal, LayoutMetrics.large)
+                        .padding(.horizontal, LibraryLayoutMetrics.contentInset)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .listRowInsets(clipRowInsets)
                         .listRowSeparator(.hidden)
                         .listRowBackground(Color.clear)
@@ -198,6 +199,9 @@ struct LibrarySidebar: View {
             // Keep the tinted sidebar visible even in the empty scroll area.
             .scrollContentBackground(.hidden)
             .contentMargins(.top, 0, for: .scrollContent)
+            #if os(iOS)
+            .contentMargins(.horizontal, 0, for: .scrollContent)
+            #endif
             .accessibilityIdentifier("clip-list")
             #if os(macOS)
             if updates.showReminder, let release = updates.release {
@@ -352,7 +356,7 @@ struct LibrarySidebar: View {
         }
         .font(.subheadline.weight(.medium))
         .foregroundStyle(.secondary)
-        .padding(.horizontal, LayoutMetrics.medium)
+        .padding(.horizontal, LibraryLayoutMetrics.contentInset)
         .padding(.vertical, LayoutMetrics.xSmall)
     }
 

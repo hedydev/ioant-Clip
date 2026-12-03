@@ -34,3 +34,8 @@ assert selection.count(".clipActionLabel()") == 3
 assert "ThemePreview()" not in appearance and "settings.appearance.description" not in appearance and "settings.appearance.reset" not in appearance
 assert "Picker(selection: $theme.appearance)" in appearance and "theme.accent = accent" in appearance
 print("PASS: platform action sizing and simplified appearance settings contract")
+
+assert "LibraryLayoutMetrics.contentInset" in sidebar and "LibraryLayoutMetrics.contentInset" in row and "LibraryLayoutMetrics.contentInset" in filters
+assert 'contentMargins(.horizontal, 0, for: .scrollContent)' in sidebar
+assert 'Image(systemName: "chevron.down")' in filters and "row(selection)" not in filters
+print("PASS: unified library content inset and simplified compact filter")

@@ -12,6 +12,11 @@ enum LayoutMetrics {
     static let chipSpacing: CGFloat = 5
 }
 
+/// Consistent content edges for the library, independent of system toolbar chrome.
+enum LibraryLayoutMetrics {
+    static let contentInset: CGFloat = LayoutMetrics.large
+}
+
 /// In-content actions (not native navigation/toolbar items). HIG recommended
 /// hit regions: 44pt on iPhone/iPad, 28pt on Mac. Symbol size is a separate role.
 enum ClipControlMetrics {

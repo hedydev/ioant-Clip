@@ -22,11 +22,13 @@ struct LibraryFilters: View {
                 HStack(spacing: LayoutMetrics.medium) {
                     filterMenu {
                         HStack(spacing: LayoutMetrics.small) {
-                            row(selection)
-                                .font(.body)
-                            Image(systemName: "chevron.up.chevron.down").font(.subheadline.weight(.medium))
+                            Image(systemName: icon(selection))
                                 .foregroundStyle(theme.action)
+                            title(selection).font(.body).lineLimit(1)
+                            Image(systemName: "chevron.down").font(.caption.weight(.medium))
                         }
+                        .foregroundStyle(theme.action)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     editButton
                 }
@@ -53,7 +55,7 @@ struct LibraryFilters: View {
                     .scrollIndicators(.hidden)
                 }
             }
-            .padding(.horizontal, LayoutMetrics.medium)
+            .padding(.horizontal, LibraryLayoutMetrics.contentInset)
             .padding(.vertical, LayoutMetrics.xSmall)
         } else {
             VStack(spacing: 0) {

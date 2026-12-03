@@ -44,25 +44,36 @@ struct StorageUsageRow<Revision: Equatable>: View {
     @State private var loading = true
     let label: String
     let revision: Revision
+    var prominent = false
     let read: @Sendable () throws -> Int64?
 
     var body: some View {
-        LabeledContent {
-            if loading {
-                ProgressView().controlSize(.small)
-            } else if let bytes {
-                Text(bytes, format: .byteCount(style: .file)).monospacedDigit()
+        Group {
+            if prominent {
+                VStack(alignment: .leading, spacing: LayoutMetrics.xSmall) {
+                    value.font(.title2.weight(.medium))
+                    Text(verbatim: language.localized(label)).font(.caption).foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             } else {
-                Text(verbatim: language.localized("sync.usage.unavailable")).foregroundStyle(.secondary)
+                LabeledContent { value } label: { Text(verbatim: language.localized(label)) }
             }
-        } label: {
-            Text(verbatim: language.localized(label))
         }
         .task(id: revision) {
             let result = await storageRead(read) ?? nil
             guard !Task.isCancelled else { return }
             bytes = result
             loading = false
+        }
+    }
+
+    @ViewBuilder private var value: some View {
+        if loading {
+            ProgressView().controlSize(.small)
+        } else if let bytes {
+            Text(bytes, format: .byteCount(style: .file)).monospacedDigit()
+        } else {
+            Text(verbatim: language.localized("sync.usage.unavailable")).foregroundStyle(.secondary)
         }
     }
 }
