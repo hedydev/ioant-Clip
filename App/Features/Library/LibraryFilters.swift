@@ -19,19 +19,7 @@ struct LibraryFilters: View {
     var body: some View {
         if compact {
             VStack(alignment: .leading, spacing: LayoutMetrics.small) {
-                HStack(spacing: LayoutMetrics.medium) {
-                    filterMenu {
-                        HStack(spacing: LayoutMetrics.small) {
-                            Image(systemName: icon(selection))
-                                .foregroundStyle(theme.action)
-                            title(selection).font(.body).lineLimit(1)
-                            Image(systemName: "chevron.down").font(.caption.weight(.medium))
-                        }
-                        .foregroundStyle(theme.action)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    editButton
-                }
+                filterHeader
                 if !shortcuts.isEmpty {
                     ScrollView(.horizontal) {
                         HStack(spacing: LayoutMetrics.chipSpacing) {
@@ -55,22 +43,11 @@ struct LibraryFilters: View {
             .padding(.vertical, LayoutMetrics.xSmall)
         } else {
             VStack(spacing: 0) {
-                HStack(spacing: LayoutMetrics.small) {
-                    Text("tags.title").accessibilityAddTraits(.isHeader)
-                    Spacer(minLength: 0)
-                    if store.allTags.count > visibleTags.count {
-                        filterMenu {
-                            Label("library.filter", systemImage: "ellipsis.circle")
-                                .labelStyle(.iconOnly)
-                                .clipActionLabel()
-                        }
-                    }
-                    editButton
-                }
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, LayoutMetrics.medium)
-                .padding(.vertical, LayoutMetrics.xSmall)
+                filterHeader
+                    .padding(.horizontal, LibraryLayoutMetrics.contentInset)
+                    .padding(.vertical, LayoutMetrics.xSmall)
+                // Preserve the desktop vertical rows, counts, selected state
+                // and visibility shortcuts. Only the selector header changes.
                 ForEach(desktopRows, id: \.self) { filter in
                     Button { select(filter) } label: {
                         row(filter)
@@ -82,6 +59,24 @@ struct LibraryFilters: View {
                     .accessibilityAddTraits(isSelected(filter) ? [.isSelected] : [])
                 }
             }
+        }
+    }
+
+    /// Both platforms use the current filter and an explicit down arrow,
+    /// with the same dedicated tag-management entry at the trailing edge.
+    private var filterHeader: some View {
+        HStack(spacing: LayoutMetrics.medium) {
+            filterMenu {
+                HStack(spacing: LayoutMetrics.small) {
+                    Image(systemName: icon(selection))
+                        .foregroundStyle(theme.action)
+                    title(selection).font(.body).lineLimit(1)
+                    Image(systemName: "chevron.down").font(.caption.weight(.medium))
+                }
+                .foregroundStyle(theme.action)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            editButton
         }
     }
 
@@ -108,6 +103,9 @@ struct LibraryFilters: View {
                 .frame(minHeight: ClipControlMetrics.actionTarget)
                 .contentShape(Rectangle())
         }
+        #if os(macOS)
+        .menuStyle(.borderlessButton)
+        #endif
         .menuIndicator(.hidden)
         .accessibilityLabel(Text("library.filter"))
         .accessibilityValue(title(selection))

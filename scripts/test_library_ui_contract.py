@@ -47,3 +47,14 @@ assert 'case .localChanges: return ("icloud.and.arrow.up","sync.v2.localChanges"
 assert 'CloudActivityIcon(stage:cloudActivity)' in row
 assert 'case .stalePending,.reconciliationRequired: return ("exclamationmark.icloud","sync.v2.reconcileNeeded")' in row
 print("PASS: local-only clips have no storage icon; cloud progress and exceptional states remain")
+
+assert 'private var filterHeader: some View' in filters
+assert filters.count('                filterHeader') == 2
+assert 'Text("tags.title")' not in filters and 'ellipsis.circle' not in filters
+assert 'private var desktopRows: [TagFilter] { [.all, .untagged] + shortcuts }' in filters
+assert 'ForEach(desktopRows, id: \\.self)' in filters
+assert 'Text(count(filter), format: .number)' in filters
+assert 'ForEach(filters, id: \\.self)' in filters
+assert 'title(selection).font(.body).lineLimit(1)' in filters
+assert '.menuStyle(.borderlessButton)' in filters
+print("PASS: shared iOS/macOS filter header, always available menu and unchanged desktop vertical rows")
