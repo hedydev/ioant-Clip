@@ -42,6 +42,21 @@ final class TagTests: XCTestCase {
         XCTAssertEqual(TagSuggestions.forNote(Note(title:"hello",parts:[.init(text:"hello",sourceURL:"https://amazon.com.example.org")])),[])
     }
 
+    func testSearchAndUnclassifiedWebCapture() {
+        let bing=Note(title:"Search - Microsoft Bing",parts:[.init(text:"Images Videos Maps News",sourceURL:"https://www.bing.com/",captureMode:"page")])
+        XCTAssertTrue(TagSuggestions.forNote(bing).contains("Search"))
+        XCTAssertTrue(TagSuggestions.forNote(bing,dismissed:["search"]).isEmpty)
+        let google=Note(title:"Search",parts:[.init(text:"Results",sourceURL:"https://www.google.com.sg/search?q=test",captureMode:"page")])
+        XCTAssertTrue(TagSuggestions.forNote(google).contains("Search"))
+        let docs=Note(title:"Document",parts:[.init(text:"A document",sourceURL:"https://docs.google.com/document/d/example",captureMode:"page")])
+        XCTAssertEqual(TagSuggestions.forNote(docs),["Documents"])
+        let unknown=Note(title:"Example",parts:[.init(text:"Unclassified content",sourceURL:"https://example.org/",captureMode:"page")])
+        XCTAssertEqual(TagSuggestions.forNote(unknown),["Web"])
+        XCTAssertTrue(TagSuggestions.forNote(unknown,dismissed:["web"]).isEmpty)
+        let tagged=Note(title:"Example",tags:["Custom"],parts:unknown.parts)
+        XCTAssertTrue(TagSuggestions.forNote(tagged).isEmpty)
+    }
+
     func testDismissalsSurviveReopenAndUnassignWithoutChangingOtherClips() throws {
         let root=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at:root) }

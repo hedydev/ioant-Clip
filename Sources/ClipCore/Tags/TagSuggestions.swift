@@ -33,6 +33,10 @@ public enum TagSuggestions {
         Rule(name: "Science", hex: "#468F79", domains: ["nasa.gov","esa.int","scientificamerican.com","space.com"], terms: ["astronomy","scientific discovery","天文学","科学发现","科学","과학"]),
         Rule(name: "Sports", hex: "#A2A846", domains: ["espn.com","fifa.com","nba.com","olympics.com"], terms: ["match result","league standings","比赛结果","体育赛事","スポーツ","스포츠"]),
         Rule(name: "Technology", hex: "#397E88", domains: ["techcrunch.com","theverge.com","arstechnica.com","wired.com"], terms: ["product launch","technology review","科技新闻","科技产品","技術ニュース","기술"]),
+        Rule(name: "Search", hex: "#3B91C1", domains: ["bing.com","duckduckgo.com","search.yahoo.com","baidu.com","sogou.com","search.naver.com","search.brave.com"], terms: []),
+        Rule(name: "Support", hex: "#628C63", domains: ["support.apple.com","support.google.com","support.microsoft.com","help.openai.com","support.mozilla.org"], terms: ["troubleshooting guide","technical support","故障排除","技术支持","サポート情報","문제 해결"]),
+        Rule(name: "Law", hex: "#866A9B", domains: ["law.justia.com","nysenate.gov","law.cornell.edu","nypublic.law","newyork.public.law","legislation.gov.uk","sso.agc.gov.sg"], terms: ["vehicle and traffic law","legal statute","court judgment","法律条文","司法判决","法令","법률"]),
+        Rule(name: "Web", hex: "#7893A5", domains: [], terms: []),
         Rule(name: "Image", hex: "#B980A2", domains: [], terms: []),
         Rule(name: "Local Project", hex: "#8A909B", domains: [], terms: [])
     ]
@@ -65,12 +69,31 @@ public enum TagSuggestions {
             let score = (domain ? 100 : 0) + min(titleHits,3)*20 + min(bodyHits,3)*8
             if score > 0 { scores[rule.name] = score }
         }
+        // Google has many distinct products. Recognize the search surface,
+        // without labeling Docs, Drive or other services as Search.
+        if parts.contains(where: { part in
+            guard let raw = part.sourceURL, let url = URL(string:raw),
+                  let host = url.host?.lowercased() else { return false }
+            let google = ["google.com","google.com.sg","google.co.jp","google.co.uk","google.com.hk","google.com.tw","google.de","google.fr","google.ca","google.com.au","google.co.kr"].contains { host == $0 || host == "www." + $0 }
+            return google && (url.path.isEmpty || url.path == "/" || url.path == "/search")
+        }) { scores["Search"] = 100 }
         if hosts.contains(where: { $0 == "localhost" || $0 == "127.0.0.1" || $0 == "::1" || $0 == "[::1]" }) {
             scores["Local Project"] = 100
         }
         if parts.contains(where: { $0.image != nil || $0.captureMode == "viewport" }) { scores["Image"] = 60 }
         for name in existingTags where name.count >= 3 && containsTerm(title,name.lowercased()) {
             scores[name] = max(scores[name] ?? 0, 6)
+        }
+        // A real browser capture with no stronger evidence can be labeled
+        // Web. Never manufacture another recommendation after a user has
+        // rejected every meaningful candidate or already applied a label.
+        if scores.isEmpty && note.tags.isEmpty && dismissed.isEmpty &&
+            parts.contains(where: { part in
+                guard let mode = part.captureMode, ["page","selection","answer"].contains(mode),
+                      let raw = part.sourceURL, let url = URL(string:raw) else { return false }
+                return ["http","https"].contains(url.scheme?.lowercased() ?? "") && url.host != nil
+            }) {
+            scores["Web"] = 1
         }
         let existing = Dictionary(existingTags.map { (TagColor.key($0),$0) },uniquingKeysWith:{ first,_ in first })
         var seen = excluded

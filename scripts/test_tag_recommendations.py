@@ -8,3 +8,10 @@ assert 'Image(systemName:"xmark")' in row and 'store.dismissTagSuggestion' in ro
 assert 'store.acceptTagSuggestion' in row and 'store.dismissedSuggestions' in row
 assert 'tag_suggestion_dismissals' in repo and 'let removed = Set(old.tags.map(TagColor.key))' in repo
 print("PASS: recommendation acceptance, per-clip persistent dismissal and unassign suppression")
+
+assert 'VStack(alignment:.leading,spacing:0)' in row
+assert 'ProgressView().controlSize(.small)' in row
+assert 'Color.clear.frame(height:0)' in row
+assert 'tags.suggestionRetry' in row
+assert '.task(id:request)' in row
+print("PASS: recommendation loader is mounted independently of its candidate list")
