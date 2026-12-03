@@ -59,7 +59,7 @@ struct ClipOriginalBlocks: View {
     }
 
     private var mergedContent: some View {
-        ScrollView {
+        ReaderScrollView {
             LazyVStack(spacing: LayoutMetrics.small) {
                 if busy { ProgressView().controlSize(.small) }
                 insertion(at: 0)
@@ -164,6 +164,7 @@ private struct ClipOriginalBlock: View {
             let bounded = min(100000, value)
             if abs(height - bounded) > 0.5 { height = bounded }
         }, forwardVerticalWheel: fitsContent)
+            .environment(\.readerScrollHandler, nil)
             .frame(height: height)
     }
 }

@@ -27,7 +27,7 @@ struct ClipMediaView: View {
         if sections.isEmpty {
             ContentUnavailableView("reader.media.empty", systemImage: "photo.on.rectangle.angled")
         } else {
-            ScrollView {
+            ReaderScrollView {
                 LazyVStack(alignment: .leading, spacing: LayoutMetrics.large) {
                     ForEach(sections) { section in
                         Text(label(section.id)).font(.headline)

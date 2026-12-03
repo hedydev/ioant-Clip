@@ -8,6 +8,7 @@ struct HTMLPreview: NSViewRepresentable {
     var onLink: ((URL) -> Void)? = nil
     var onSize: ((CGFloat) -> Void)? = nil
     var forwardVerticalWheel = false
+    var onScroll: ((CGFloat) -> Void)? = nil
     func makeCoordinator() -> PreviewCoordinator { PreviewCoordinator() }
     func makeNSView(context: Context) -> WKWebView { previewWebView(context.coordinator) }
     func updateNSView(_ view: WKWebView, context: Context) {
@@ -25,9 +26,15 @@ struct HTMLPreview: UIViewRepresentable {
     var onLink: ((URL) -> Void)? = nil
     var onSize: ((CGFloat) -> Void)? = nil
     var forwardVerticalWheel = false
+    var onScroll: ((CGFloat) -> Void)? = nil
     func makeCoordinator() -> PreviewCoordinator { PreviewCoordinator() }
-    func makeUIView(context: Context) -> WKWebView { previewWebView(context.coordinator) }
+    func makeUIView(context: Context) -> WKWebView {
+        let view = previewWebView(context.coordinator)
+        context.coordinator.observeReaderScroll(view)
+        return view
+    }
     func updateUIView(_ view: WKWebView, context: Context) {
+        context.coordinator.onReaderScroll = onScroll
         context.coordinator.onLoad = onLoad
         context.coordinator.onLink = onLink
         context.coordinator.onSize = onSize
@@ -39,6 +46,7 @@ struct HTMLPreview: UIViewRepresentable {
 struct ReaderHTMLPreview: View {
     let html: String
     @Environment(\.openURL) private var openURL
+    @Environment(\.readerScrollHandler) private var readerScroll
     @State private var pendingLink: URL?
     var onSize: ((CGFloat) -> Void)? = nil
     var forwardVerticalWheel = false
@@ -50,7 +58,7 @@ struct ReaderHTMLPreview: View {
         HTMLPreview(html: html, onLoad: { success in
             loadedHTML = html
             succeeded = success
-        }, onLink: { pendingLink = $0 }, onSize: onSize, forwardVerticalWheel: forwardVerticalWheel)
+        }, onLink: { pendingLink = $0 }, onSize: onSize, forwardVerticalWheel: forwardVerticalWheel, onScroll: readerScroll)
         .opacity(finished && succeeded ? 1 : 0)
         .accessibilityHidden(!finished || !succeeded)
         .alert("reader.links.confirm", isPresented: Binding(get: { pendingLink != nil }, set: { if !$0 { pendingLink = nil } }), presenting: pendingLink) { url in

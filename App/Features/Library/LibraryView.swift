@@ -29,6 +29,8 @@ struct LibraryView: View {
     @State private var storageSettings = false
     @State private var limitPaywallRequested = false
     @State private var limitPaywall = false
+    @State private var cloudPaywall = false
+    @State private var routingCloud = false
     @State private var editingVisibleTags = false
     @AppStorage("ioant.clip.library.visibleTags.v1") private var savedVisibleTags = ""
     @State private var sheetParentSize = PresentationMetrics.mainDefault
@@ -80,7 +82,7 @@ struct LibraryView: View {
     var tags: [String] { store.allTags }
     private var visibleTags: [String] { VisibleLibraryTags.resolve(savedVisibleTags, available: tags) }
     private var canPresentLimitPaywall: Bool {
-        !appSettings && !storageSettings && !usageGuide && !extensionDetails &&
+        !appSettings && !storageSettings && !cloudPaywall && !usageGuide && !extensionDetails &&
         !updateDetails && !editingVisibleTags && editing == nil && !importing && confirmation == nil
     }
 
@@ -95,13 +97,49 @@ struct LibraryView: View {
         if store.localClipLimitReached { limitPaywall = true }
     }
 
+    /// All clip cloud entry points share one preflight. Purchasing or opening
+    /// storage settings never enrolls a clip or bypasses its exact confirmation.
+    private func requestClipCloud(_ requested: LocalLibraryStore.CloudClipAction?, _ ids: Set<UUID>) {
+        guard !ids.isEmpty, ids.count <= 40, !routingCloud, !store.cloudBusy else { return }
+        if requested != .withdraw && !store.permitsCloudActivation { cloudPaywall = true; return }
+        guard store.cloudAvailable, let account = store.activeCloudAccount else { storageSettings = true; return }
+        routingCloud = true
+        Task {
+            defer { routingCloud = false }
+            if store.verifiedCloudAccount != account {
+                let verification = await store.verifyV2CloudAccount(account)
+                guard verification == "sync.v2.accountVerified" else { storageSettings = true; return }
+            }
+            guard store.activeCloudAccount == account, store.verifiedCloudAccount == account, !store.cloudBusy else { storageSettings = true; return }
+            let action: LocalLibraryStore.CloudClipAction
+            if let requested { action = requested }
+            else if ids.count == 1, let id = ids.first {
+                do {
+                    guard let state = try await store.loadCloudStates([id],account:account)[id],
+                          store.activeCloudAccount == account, store.verifiedCloudAccount == account else { storageSettings = true; return }
+                    switch state {
+                    case .synchronized: action = .withdraw
+                    case .localOnly,.localChanges,.withdrawn,.deleted: action = .publish
+                    case .pending,.stalePending,.reconciliationRequired: storageSettings = true; return
+                    }
+                } catch { store.error = LibraryIssue("sync.v2.cloudError"); return }
+            } else { action = .publish }
+            if action == .publish && !store.permitsCloudActivation { cloudPaywall = true; return }
+            guard store.activeCloudAccount == account, store.verifiedCloudAccount == account else { storageSettings = true; return }
+            if let exact = await store.prepareCloudConfirmation(action,ids:ids),
+               exact.account == account, store.activeCloudAccount == account, store.verifiedCloudAccount == account {
+                confirmation = .cloud(exact)
+            } else { storageSettings = true }
+        }
+    }
+
     var body: some View {
         NavigationSplitView(preferredCompactColumn: $compactColumn) {
-            LibrarySidebar(selected: $selected, compactColumn: $compactColumn, checked: $checked, selecting: $selecting, query: $query, appSettings: $appSettings, updateDetails: $updateDetails, storageSettings: $storageSettings, usageGuide: $usageGuide, extensionDetails: $extensionDetails, requestConfirmation: { confirmation = $0 }, tagFilter: filterBinding, visibleTags: visibleTags, editVisibleTags: {
+            LibrarySidebar(selected: $selected, compactColumn: $compactColumn, checked: $checked, selecting: $selecting, query: $query, appSettings: $appSettings, updateDetails: $updateDetails, storageSettings: $storageSettings, usageGuide: $usageGuide, extensionDetails: $extensionDetails, requestConfirmation: { confirmation = $0 }, requestCloud: requestClipCloud, tagFilter: filterBinding, visibleTags: visibleTags, editVisibleTags: {
                 editingVisibleTags = true
             }, addCapture: showCaptureActions, upgradeForLimit: requestLimitPaywall, screenshot: screenshotAction, screenshotBusy: screenshotBusy)
         } detail: {
-            ClipDetailView(current: current, loadingNote: selected != nil && loaded?.id != selected, sheetParentSize: sheetParentSize, tags: tags, plainPreview: $plainPreview, copiedID: $copiedID, editing: $editing, requestDelete: { confirmation = .delete([$0]) }, importing: Binding(get: { importing }, set: { value in
+            ClipDetailView(current: current, loadingNote: selected != nil && loaded?.id != selected, sheetParentSize: sheetParentSize, tags: tags, plainPreview: $plainPreview, copiedID: $copiedID, editing: $editing, requestDelete: { confirmation = .delete([$0]) }, requestCloud: { requestClipCloud(nil,[$0]) }, importing: Binding(get: { importing }, set: { value in
                 if value && store.localClipLimitReached { requestLimitPaywall() }
                 else { importing = value }
             }), paste: paste)
@@ -185,6 +223,9 @@ struct LibraryView: View {
             ClipSheet(title: "sync.title", size: .large, parentSize: sheetParentSize) {
                 SyncSettingsView(parentSize: sheetParentSize)
             }
+        }
+        .sheet(isPresented: $cloudPaywall) {
+            PurchasePaywallSheet(entry: .cloudStorage,parentSize: sheetParentSize)
         }
         .sheet(isPresented: $limitPaywall) {
             PurchasePaywallSheet(entry: .clipLimit, parentSize: sheetParentSize)

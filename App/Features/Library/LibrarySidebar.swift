@@ -22,6 +22,7 @@ struct LibrarySidebar: View {
     @Binding var usageGuide: Bool
     @Binding var extensionDetails: Bool
     let requestConfirmation: (LibraryView.Confirmation) -> Void
+    let requestCloud: (LocalLibraryStore.CloudClipAction?,Set<UUID>) -> Void
     @Binding var tagFilter: TagFilter
     let visibleTags: [String]
     let editVisibleTags: () -> Void
@@ -184,9 +185,8 @@ struct LibrarySidebar: View {
                     }
                     .buttonStyle(.plain)
                     .contextMenu {
-                        if store.activeCloudAccount != nil, let state = cloudStates[note.id] {
-                            cloudActions(id:note.id,state:state)
-                        }
+                        // Always available, including Free and disconnected users.
+                        cloudActions(id:note.id,state:store.activeCloudAccount == nil ? nil : cloudStates[note.id])
                     }
                     .draggable(ClipDragReference(id: note.id))
                     .listRowInsets(clipRowInsets)
@@ -281,27 +281,22 @@ struct LibrarySidebar: View {
         #endif
     }
 
-    @ViewBuilder private func cloudActions(id: UUID, state: ClipCloudLocalState) -> some View {
-        switch state {
-        case .localOnly,.localChanges,.withdrawn,.deleted:
-            Button("sync.v2.publishClip") { prepareCloud(.publish,[id]) }
-                .disabled(store.cloudBusy)
-        default: EmptyView()
+    @ViewBuilder private func cloudActions(id: UUID, state: ClipCloudLocalState?) -> some View {
+        Button {
+            requestCloud(.publish,[id])
+        } label: {
+            Label("sync.clipAction",systemImage:"icloud")
         }
-        switch state {
-        case .synchronized,.localChanges:
-            Button("sync.v2.withdrawClip") { prepareCloud(.withdraw,[id]) }
-                .disabled(store.cloudBusy)
-        case .pending,.stalePending,.reconciliationRequired:
-            Button("sync.v2.queue") { storageSettings = true }
-        default: EmptyView()
-        }
-    }
-
-    private func prepareCloud(_ action: LocalLibraryStore.CloudClipAction,_ ids: Set<UUID>) {
-        Task {
-            if let exact = await store.prepareCloudConfirmation(action,ids:ids) {
-                requestConfirmation(.cloud(exact))
+        .disabled(store.cloudBusy)
+        if let state {
+            switch state {
+            case .synchronized,.localChanges:
+                Button { requestCloud(.withdraw,[id]) } label: {
+                    Label("sync.v2.withdrawClip",systemImage:"icloud.slash")
+                }.disabled(store.cloudBusy)
+            case .pending,.stalePending,.reconciliationRequired:
+                Button("sync.v2.queue") { storageSettings = true }
+            default: EmptyView()
             }
         }
     }
@@ -321,14 +316,14 @@ struct LibrarySidebar: View {
             if store.libraryWriteBusy {
                 ProgressView().controlSize(.small)
             } else if selecting {
-                if store.activeCloudAccount != nil {
-                    Menu {
-                        Button("sync.v2.publishClip") { prepareCloud(.publish,checked) }
-                        Button("sync.v2.withdrawClip") { prepareCloud(.withdraw,checked) }
-                    } label: { Image(systemName:"icloud").clipActionLabel() }
-                    .disabled(store.cloudBusy || checked.isEmpty || checked.count > 40)
-                    .accessibilityLabel(Text("sync.icloud"))
-                }
+                Menu {
+                    Button("sync.v2.publishClip") { requestCloud(.publish,checked) }
+                    if store.activeCloudAccount != nil {
+                        Button("sync.v2.withdrawClip") { requestCloud(.withdraw,checked) }
+                    }
+                } label: { Image(systemName:"icloud").clipActionLabel() }
+                .disabled(store.cloudBusy || checked.isEmpty || checked.count > 40)
+                .accessibilityLabel(Text("sync.icloud"))
                 LibrarySelectionBar(count: checked.count, merge: {
                     requestConfirmation(.merge(checked))
                 }, delete: {

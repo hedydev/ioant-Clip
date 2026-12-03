@@ -11,9 +11,20 @@ struct ClipDetailView: View {
     @Binding var copiedID: UUID?
     @Binding var editing: Note?
     let requestDelete: (UUID) -> Void
+    let requestCloud: (UUID) -> Void
     @Binding var importing: Bool
     let paste: () -> Void
     @State private var tab: ReaderTab = .original
+    @State private var scrollOffset: CGFloat = 0
+
+    private func reportScroll(_ offset: CGFloat) {
+        #if os(iOS)
+        let bounded = min(160,max(0,offset))
+        if abs(scrollOffset-bounded) >= 1 || bounded == 0 || bounded == 160 {
+            if scrollOffset != bounded { scrollOffset = bounded }
+        }
+        #endif
+    }
 
     private enum ReaderTab: Hashable { case original, media, links }
 
@@ -29,6 +40,7 @@ struct ClipDetailView: View {
         Group {
             if let note = current {
                 VStack(alignment: .leading, spacing: 0) {
+                    ReaderCollapsingHeader(progress: scrollOffset / 160) {
                     VStack(alignment: .leading, spacing: 6) {
                         ClipReaderHeader(note: note, plainPreview: Binding(
                             get: { plainPreview },
@@ -41,6 +53,7 @@ struct ClipDetailView: View {
                     }.padding(LayoutMetrics.large)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(theme.chromeSurface)
+                    }
                     ClipThemeDivider()
                     Picker("reader.original", selection: $tab) {
                         Text("reader.original").tag(ReaderTab.original)
@@ -56,14 +69,18 @@ struct ClipDetailView: View {
                     ClipReaderContent(note: note, mode: mode,
                                       sheetParentSize: sheetParentSize)
                         .id(note.id)
+                        .environment(\.readerScrollHandler, reportScroll)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         #if os(macOS)
                         .padding(LayoutMetrics.small)
                         #endif
                 }.toolbar {
                     ToolbarItemGroup {
-                        ClipExportMenu(note: note)
+                        Button { requestCloud(note.id) } label: { Label("sync.icloud", systemImage: "icloud") }
+                            .disabled(store.cloudBusy)
+                            .accessibilityIdentifier("clip-reader-cloud")
                         Button { editing = note } label: { Label("reader.edit", systemImage: "tag") }.disabled(store.libraryWriteBusy)
+                        ClipExportMenu(note: note)
                         Button(role: .destructive) { requestDelete(note.id) } label: { Label("common.delete", systemImage: "trash") }.disabled(store.libraryWriteBusy)
                     }
                 }
@@ -93,6 +110,8 @@ struct ClipDetailView: View {
             }
         }
         .background(theme.readerSurface)
+        .onChange(of: current?.id) { _, _ in scrollOffset = 0 }
+        .onChange(of: mode) { _, _ in scrollOffset = 0 }
     }
 }
 
@@ -112,6 +131,7 @@ private struct ClipReaderContent: View {
         let mode: Mode
     }
 
+    @Environment(\.readerScrollHandler) private var readerScroll
     let note: Note
     let mode: Mode
     let sheetParentSize: CGSize
@@ -139,6 +159,8 @@ private struct ClipReaderContent: View {
                     .opacity(mode == .original ? 1 : 0)
                     .allowsHitTesting(mode == .original)
                     .accessibilityHidden(mode != .original)
+                    // The retained WebView must not drive the current tab's header.
+                    .environment(\.readerScrollHandler, mode == .original ? readerScroll : nil)
             }
             if mode != .original || retainedOriginal == nil {
                 activeContent
@@ -191,7 +213,7 @@ private struct ClipReaderContent: View {
                 ClipOriginalBlocks(note: note, documents: documents, parentSize: sheetParentSize, thumbnails: thumbnails)
                     .id(contentGeneration)
             case .plain(let text):
-                ScrollView {
+                ReaderScrollView {
                     Text(text)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .textSelection(.enabled)

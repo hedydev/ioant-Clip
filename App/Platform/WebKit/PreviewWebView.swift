@@ -10,6 +10,20 @@ final class PreviewCoordinator: NSObject, WKNavigationDelegate {
     var onLoad: ((Bool) -> Void)?
     var onLink: ((URL) -> Void)?
     var onSize: ((CGFloat) -> Void)?
+    #if os(iOS)
+    var onReaderScroll: ((CGFloat) -> Void)?
+    private var readerScrollObservation: NSKeyValueObservation?
+
+    func observeReaderScroll(_ view: WKWebView) {
+        readerScrollObservation = view.scrollView.observe(\.contentOffset, options: [.new]) { [weak self] scroll, _ in
+            // Ignore viewport-resize and programmatic layout changes. Only
+            // the native vertical gesture/deceleration may move the chrome.
+            guard scroll.isDragging || scroll.isDecelerating || scroll.isTracking else { return }
+            let offset = max(0,scroll.contentOffset.y + scroll.adjustedContentInset.top)
+            DispatchQueue.main.async { [weak self] in self?.onReaderScroll?(offset) }
+        }
+    }
+    #endif
 
     func render(_ html: String, in view: WKWebView, force: Bool = false) {
         guard force || loadedHTML != html else { return }

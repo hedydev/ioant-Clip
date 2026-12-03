@@ -10,7 +10,7 @@ struct ClipLinksView: View {
         if links.isEmpty {
             ContentUnavailableView("reader.links.empty", systemImage: "link")
         } else {
-            ScrollView {
+            ReaderScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(links) { link in
                         Button { selectedLink = link } label: {
