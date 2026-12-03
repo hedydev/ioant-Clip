@@ -26,6 +26,7 @@ struct LibrarySidebar: View {
     let visibleTags: [String]
     let editVisibleTags: () -> Void
     let addCapture: () -> Void
+    let upgradeForLimit: () -> Void
     let screenshot: ((ScreenScreenshot.Mode) -> Void)?
     let screenshotBusy: Bool
     private var compact: Bool {
@@ -127,7 +128,7 @@ struct LibrarySidebar: View {
             ClipThemeDivider()
             #endif
             if store.captureWaitingForSpace {
-                Button { appSettings = true } label: {
+                Button(action: upgradeForLimit) label: {
                     Label { Text(verbatim: language.localized("settings.purchase.captureWaiting")) }
                           icon: { Image(systemName: "tray") }
                         .font(.caption).foregroundStyle(.secondary)

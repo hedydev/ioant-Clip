@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "title": "Validate branded Pro purchase sheet and install current clients",
+  "steps": [
+    {
+      "name": "paywall_contract",
+      "runtime": "python",
+      "script": "scripts/test_purchase_paywall.py",
+      "timeoutSeconds": 60
+    },
+    {
+      "name": "schema_gate_fixture",
+      "runtime": "python",
+      "script": "scripts/test_verify_v2_library.py",
+      "timeoutSeconds": 60
+    },
+    {
+      "name": "localization",
+      "runtime": "python",
+      "script": "scripts/test_localization.py",
+      "timeoutSeconds": 60
+    },
+    {
+      "name": "build_mac",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/build_capture_extensions_mac.sh",
+      "timeoutSeconds": 900
+    },
+    {
+      "name": "build_ios",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/build_capture_extensions_simulator.sh",
+      "timeoutSeconds": 900
+    },
+    {
+      "name": "activate_mac",
+      "runtime": "bash",
+      "script": "scripts/relaunch_v2_mac.sh",
+      "timeoutSeconds": 120
+    },
+    {
+      "name": "activate_iphone_ipad",
+      "runtime": "python",
+      "script": "scripts/relaunch_daily_simulators.py",
+      "timeoutSeconds": 720
+    }
+  ],
+  "artifacts": []
+}

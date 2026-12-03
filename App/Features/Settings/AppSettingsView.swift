@@ -2,6 +2,7 @@ import SwiftUI
 
 struct AppSettingsView: View {
     @EnvironmentObject private var preferences: LanguagePreferences
+    var parentSize: CGSize = PresentationMetrics.mainDefault
     var body: some View {
         ModalScrollPage {
             SettingsBrandHeader()
@@ -24,7 +25,7 @@ struct AppSettingsView: View {
             Divider()
             AppearanceSettingsSection()
             Divider()
-            PurchaseSettingsSection()
+            PurchaseSettingsSection(parentSize: parentSize)
             Divider()
             UpdateSection()
             Divider()

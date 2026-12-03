@@ -3,6 +3,8 @@ import SwiftUI
 struct SyncSettingsView: View {
     @EnvironmentObject private var store: LocalLibraryStore
     @EnvironmentObject private var language: LanguagePreferences
+    var parentSize: CGSize = PresentationMetrics.mainDefault
+    @State private var showingPaywall = false
     @State private var confirmConnect = false
     @State private var accountVerification = "sync.v2.accountChecking"
 
@@ -11,6 +13,9 @@ struct SyncSettingsView: View {
             localCard
             cloudCard
             ModalDescription(key: "sync.v2.localFirst")
+        }
+        .sheet(isPresented: $showingPaywall) {
+            PurchasePaywallSheet(entry: .cloudStorage, parentSize: parentSize)
         }
         .task(id: store.activeCloudAccount) {
             accountVerification = "sync.v2.accountChecking"
@@ -73,9 +78,9 @@ struct SyncSettingsView: View {
                             .accessibilityIdentifier("clip-v2-cloud-connect")
                     } else {
                         ModalDescription(key: "settings.purchase.cloudRequired")
-                        storageLink("settings.purchase.title", icon: "cart") {
-                            ModalScrollPage { PurchaseSettingsSection() }
-                        }
+                        Button(language.localized("settings.purchase.upgrade")) { showingPaywall = true }
+                            .buttonStyle(.borderedProminent)
+                            .accessibilityIdentifier("clip-pro-cloud-entry")
                     }
                 }
                 if !store.cloudAccountHistory.entries.isEmpty {
@@ -90,7 +95,11 @@ struct SyncSettingsView: View {
     }
 
     @ViewBuilder private func connectedContent(_ account: SyncAccount) -> some View {
-        if !store.permitsCloudActivation { ModalDescription(key: "settings.purchase.cloudRecoveryOnly") }
+        if !store.permitsCloudActivation {
+            ModalDescription(key: "settings.purchase.cloudRecoveryOnly")
+            Button(language.localized("settings.purchase.upgrade")) { showingPaywall = true }
+                .buttonStyle(.borderedProminent)
+        }
         if let usage = store.cloudUsage {
             Text(usage.estimatedUsedBytes, format: .byteCount(style: .file))
                 .font(.title2.weight(.medium)).monospacedDigit()

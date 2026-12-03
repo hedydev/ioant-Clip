@@ -27,6 +27,8 @@ struct LibraryView: View {
     @State private var appSettings = false
     @State private var updateDetails = false
     @State private var storageSettings = false
+    @State private var limitPaywallRequested = false
+    @State private var limitPaywall = false
     @State private var editingVisibleTags = false
     @AppStorage("ioant.clip.library.visibleTags.v1") private var savedVisibleTags = ""
     @State private var sheetParentSize = PresentationMetrics.mainDefault
@@ -77,13 +79,32 @@ struct LibraryView: View {
     var current: Note? { loaded?.id == selected ? loaded?.note : nil }
     var tags: [String] { store.allTags }
     private var visibleTags: [String] { VisibleLibraryTags.resolve(savedVisibleTags, available: tags) }
+    private var canPresentLimitPaywall: Bool {
+        !appSettings && !storageSettings && !usageGuide && !extensionDetails &&
+        !updateDetails && !editingVisibleTags && editing == nil && !importing && confirmation == nil
+    }
+
+    private func requestLimitPaywall() {
+        limitPaywallRequested = true
+        presentLimitPaywallIfPossible()
+    }
+
+    private func presentLimitPaywallIfPossible() {
+        guard limitPaywallRequested, canPresentLimitPaywall, !limitPaywall else { return }
+        limitPaywallRequested = false
+        if store.localClipLimitReached { limitPaywall = true }
+    }
+
     var body: some View {
         NavigationSplitView(preferredCompactColumn: $compactColumn) {
             LibrarySidebar(selected: $selected, compactColumn: $compactColumn, checked: $checked, selecting: $selecting, query: $query, appSettings: $appSettings, updateDetails: $updateDetails, storageSettings: $storageSettings, usageGuide: $usageGuide, extensionDetails: $extensionDetails, requestConfirmation: { confirmation = $0 }, tagFilter: filterBinding, visibleTags: visibleTags, editVisibleTags: {
                 editingVisibleTags = true
-            }, addCapture: showCaptureActions, screenshot: screenshotAction, screenshotBusy: screenshotBusy)
+            }, addCapture: showCaptureActions, upgradeForLimit: requestLimitPaywall, screenshot: screenshotAction, screenshotBusy: screenshotBusy)
         } detail: {
-            ClipDetailView(current: current, loadingNote: selected != nil && loaded?.id != selected, sheetParentSize: sheetParentSize, tags: tags, plainPreview: $plainPreview, copiedID: $copiedID, editing: $editing, requestDelete: { confirmation = .delete([$0]) }, importing: $importing, paste: paste)
+            ClipDetailView(current: current, loadingNote: selected != nil && loaded?.id != selected, sheetParentSize: sheetParentSize, tags: tags, plainPreview: $plainPreview, copiedID: $copiedID, editing: $editing, requestDelete: { confirmation = .delete([$0]) }, importing: Binding(get: { importing }, set: { value in
+                if value && store.localClipLimitReached { requestLimitPaywall() }
+                else { importing = value }
+            }), paste: paste)
                 #if os(macOS)
                 .overlay(alignment: .leading) {
                     Rectangle()
@@ -157,12 +178,27 @@ struct LibraryView: View {
         }
         .sheet(isPresented: $appSettings) {
             ClipSheet(title: "settings.title", size: .large, parentSize: sheetParentSize) {
-                AppSettingsView()
+                AppSettingsView(parentSize: sheetParentSize)
             }
         }
         .sheet(isPresented: $storageSettings) {
             ClipSheet(title: "sync.title", size: .large, parentSize: sheetParentSize) {
-                SyncSettingsView()
+                SyncSettingsView(parentSize: sheetParentSize)
+            }
+        }
+        .sheet(isPresented: $limitPaywall) {
+            PurchasePaywallSheet(entry: .clipLimit, parentSize: sheetParentSize)
+        }
+        .onChange(of: canPresentLimitPaywall) { _, ready in
+            if ready { presentLimitPaywallIfPossible() }
+        }
+        .onChange(of: store.captureWaitingForSpace) { _, waiting in
+            if waiting { requestLimitPaywall() }
+        }
+        .onChange(of: store.error?.key) { _, key in
+            if key == "settings.purchase.localLimitReached" {
+                store.error = nil
+                requestLimitPaywall()
             }
         }
         .sheet(isPresented: $editingVisibleTags) {
@@ -197,13 +233,8 @@ struct LibraryView: View {
             if case .cloud(let exact) = action { Text(verbatim: language.localized(exact.restores ? "sync.v2.restoreConsent" : "sync.v2.clipActionConsent")) }
         }
         .alert(Text(verbatim: store.error == nil ? language.localized("sync.v2.resultTitle") : "ioant-Clip"),
-               isPresented: Binding(get: { store.error != nil || store.cloudBatchSummary != nil },
+               isPresented: Binding(get: { (store.error != nil && store.error?.key != "settings.purchase.localLimitReached") || store.cloudBatchSummary != nil },
                                     set: { if !$0 { dismissResult() } })) {
-            if store.error?.key == "settings.purchase.localLimitReached" {
-                Button { dismissResult(); appSettings = true } label: {
-                    Text(verbatim: language.localized("settings.purchase.title"))
-                }
-            }
             Button { dismissResult() } label: { Text(verbatim: language.localized("common.ok")) }
         } message: {
             Text(verbatim: resultMessage)
@@ -276,12 +307,14 @@ struct LibraryView: View {
 
     #if os(macOS)
     private func captureScreenshot(mode: ScreenScreenshot.Mode) {
+        guard !store.localClipLimitReached else { requestLimitPaywall(); return }
         screenCapture.capture(mode: mode, store: store, language: language)
     }
     #endif
 
     private func showCaptureActions() {
         guard !selecting, !savingCapture, !store.libraryWriteBusy else { return }
+        guard !store.localClipLimitReached else { requestLimitPaywall(); return }
         selected = nil
         compactColumn = .detail
     }
@@ -292,6 +325,7 @@ struct LibraryView: View {
 
     func paste() {
         guard !savingCapture, !store.libraryWriteBusy else { return }
+        guard !store.localClipLimitReached else { requestLimitPaywall(); return }
         if let file = Clipboard.localFileURL() {
             savingCapture = true
             Task {

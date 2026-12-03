@@ -4,7 +4,7 @@ import json, os, pathlib, sqlite3, subprocess, sys, tempfile, unittest
 SCRIPT = pathlib.Path(__file__).with_name("verify_v2_library.py").resolve()
 BASE = {"clips","clip_parts","clip_tags","tag_colors","assets","part_assets","capture_receipts"}
 CLOUD = {"cloud_intents","cloud_intent_assets","cloud_active_account","cloud_dispatches",
-         "cloud_local_deletions","cloud_conflict_copies","cloud_acknowledged"}
+         "cloud_local_deletions","cloud_conflict_copies","cloud_acknowledged","tag_definitions"}
 
 class VerificationTests(unittest.TestCase):
     def run_fixture(self, tables, version=2):
