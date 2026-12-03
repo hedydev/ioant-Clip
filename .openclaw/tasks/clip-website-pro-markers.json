@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "title": "Verify and deploy only Pro marker entitlement across five pricing languages",
+  "steps": [
+    {
+      "name": "pricing_locales",
+      "runtime": "python",
+      "script": "scripts/test_website_pro_markers.py",
+      "timeoutSeconds": 60
+    },
+    {
+      "name": "pricing_content_boundary",
+      "runtime": "python",
+      "script": "scripts/test_website_theme_only.py",
+      "timeoutSeconds": 60
+    },
+    {
+      "name": "deploy_pricing_only",
+      "runtime": "python",
+      "script": "scripts/deploy-clip-pro-markers.py",
+      "timeoutSeconds": 240
+    }
+  ],
+  "artifacts": []
+}

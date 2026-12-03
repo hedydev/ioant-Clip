@@ -8,5 +8,10 @@ for path in sorted((root/"Website").rglob("*")):
     rel=str(path.relative_to(root))
     old=subprocess.run(["git","show",base+":"+rel],cwd=root,check=True,capture_output=True).stdout.decode()
     expected=(recolor_css if path.suffix==".css" else recolor_html)(old)
-    assert path.read_text()==expected,rel
-print("PASS: website changes limited to approved CSS/metadata color values; text, links and layout unchanged")
+    actual=path.read_text()
+    if rel=="Website/pricing.html":
+        addition="<li>Clip markers (Favorites, Important, and custom colors)</li>"
+        assert actual.count(addition)==1
+        actual=actual.replace(addition,"",1)
+    assert actual==expected,rel
+print("PASS: website changes limited to approved CSS/metadata color values; text, links and layout unchanged except approved Pro marker entitlement")
