@@ -3,6 +3,39 @@ import XCTest
 @testable import ClipCore
 
 final class ClipLocalRepositoryTests: XCTestCase {
+    func testIndependentTagCatalogAndGlobalChanges() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at:root) }
+        let db = try ClipLocalRepository(root:root)
+        XCTAssertTrue(try db.createTag(name:"Design",color:.purple))
+        XCTAssertFalse(try db.createTag(name:" design ",color:.red))
+        XCTAssertEqual(try db.metadata().tagCounts,["Design":0])
+        let a = Note(title:"A",tags:["Design"],parts:[.init(text:"keep a")])
+        let b = Note(title:"B",tags:["design"],parts:[.init(text:"keep b")])
+        try db.insert(a); try db.insert(b)
+        let original = try XCTUnwrap(db.tagDefinitions().first)
+        XCTAssertEqual(original.clipCount,2)
+        XCTAssertTrue(try db.updateTag(original,name:"Research",color:.teal))
+        let renamed = try XCTUnwrap(db.tagDefinitions().first)
+        XCTAssertEqual(renamed.id,original.id)
+        XCTAssertEqual(renamed.color,.teal)
+        XCTAssertEqual(try db.note(a.id)?.tags,["Research"])
+        XCTAssertEqual(try db.note(b.id)?.tags,["Research"])
+        XCTAssertFalse(try db.edit(a.id,expectedGeneration:0,title:"Stale",tags:["Design"],marker:nil,existingTagsOnly:true))
+        XCTAssertFalse(try db.deleteTag(original))
+        XCTAssertTrue(try db.deleteTag(renamed))
+        XCTAssertEqual(try db.note(a.id)?.parts,a.parts)
+        XCTAssertEqual(try db.note(b.id)?.parts,b.parts)
+        XCTAssertEqual(try db.note(a.id)?.tags,[])
+        XCTAssertFalse(try db.appendTag("Research",to:a.id,existingOnly:true))
+        XCTAssertTrue(try db.createTag(name:"Unused",color:.blue))
+        let worker = try ClipLocalRepository(root:root,create:false)
+        XCTAssertEqual(try worker.metadata().tagCounts,["Unused":0])
+        XCTAssertTrue(try worker.appendTag("Unused",to:a.id,existingOnly:true))
+        try worker.delete([a.id])
+        XCTAssertEqual(try db.metadata().tagCounts,["Unused":0])
+    }
+
     func testExclusiveCleanupPreservesSharedAssetsAndRetries() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at:root) }

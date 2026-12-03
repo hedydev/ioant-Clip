@@ -8,6 +8,7 @@ import CloudKit
 @MainActor final class LocalLibraryStore: ObservableObject {
     @Published private(set) var listRevision = 0
     @Published private(set) var tagCounts: [String:Int] = [:]
+    @Published private(set) var tagDefinitions: [ClipLocalRepository.TagDefinition] = []
     @Published private(set) var totalCount = 0
     @Published private(set) var purchaseAccess: ClipPurchasePolicy.Access =
         Bundle.main.object(forInfoDictionaryKey: "ClipStoreProductID") as? String == "com.ioant.clip.pro.lifetime" ? .unverified : .notConfigured
@@ -595,6 +596,7 @@ import CloudKit
         if totalCount != metadata.totalCount { totalCount = metadata.totalCount }
         if untaggedCount != metadata.untaggedCount { untaggedCount = metadata.untaggedCount }
         colors = metadata.colors
+        if tagDefinitions != metadata.tagDefinitions { tagDefinitions = metadata.tagDefinitions }
         listRevision += 1
     }
 
@@ -675,15 +677,24 @@ import CloudKit
     func editClip(_ id: UUID, title: String, tags: [String], colors: [String:TagColor], marker: ClipMarker?, expected: EditBaseline) async -> Bool {
         let result = await write { db in
             guard let record = try db.record(id), expected.matches(record.row) else { return false }
-            return try db.edit(id, expectedGeneration: record.generation, title: title, tags: tags, marker: marker, colors: colors)
+            return try db.edit(id, expectedGeneration: record.generation, title: title, tags: tags, marker: marker, colors: colors, existingTagsOnly: true)
         }
         if result == false { error = LibraryIssue("error.editor.stale") }
         return result == true
     }
     func appendTag(_ tag: String, to id: UUID) async -> Bool {
-        let result = await write { try $0.appendTag(tag, to: id) }
+        let result = await write { try $0.appendTag(tag, to: id, existingOnly: true) }
         if result == false { error = LibraryIssue("error.editor.stale") }
         return result == true
+    }
+    func createTag(name: String, color: TagColor) async -> Bool {
+        await write { try $0.createTag(name:name, color:color) } == true
+    }
+    func updateTag(_ expected: ClipLocalRepository.TagDefinition, name: String, color: TagColor) async -> Bool {
+        await write { try $0.updateTag(expected, name:name, color:color) } == true
+    }
+    func deleteTag(_ expected: ClipLocalRepository.TagDefinition) async -> Bool {
+        await write { try $0.deleteTag(expected) } == true
     }
     func deleteClips(_ ids: Set<UUID>) async -> Bool {
         await write { try $0.delete(ids); return true } == true

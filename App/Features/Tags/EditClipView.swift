@@ -4,27 +4,24 @@ struct EditClipView: View {
     @State private var marker: ClipMarker?
     @State private var title: String
     @State private var tags: [String]
-    @State private var newTag = ""
-    @State private var newColor: TagColor = .gray
-    @State private var changes: [String: TagColor] = [:]
+    @State private var tagQuery = ""
     let note: Note
     let parentSize: CGSize
-    let store: LocalLibraryStore
+    @ObservedObject var store: LocalLibraryStore
     let save: (String, [String], [String: TagColor], ClipMarker?) async -> Bool
     init(note: Note, store: LocalLibraryStore, parentSize: CGSize, save: @escaping (String, [String], [String: TagColor], ClipMarker?) async -> Bool) {
         self.note = note; self.store = store; self.parentSize = parentSize; self.save = save
         _marker = State(initialValue: note.marker); _title = State(initialValue: note.title); _tags = State(initialValue: note.tags)
     }
-    private var name: String { newTag.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var available: [String] { store.allTags.filter { candidate in !tags.contains { TagColor.key($0) == TagColor.key(candidate) } } }
-    private var suggestions: [String] { TagSuggestions.forNote(Note(title: title, tags: tags, parts: note.parts), existingTags: store.allTags) }
-    private func color(_ tag: String) -> TagColor { changes[TagColor.key(tag)] ?? store.color(for: tag) }
-    private func add(_ tag: String, chosen: TagColor? = nil) {
-        let canonical = store.allTags.first { TagColor.key($0) == TagColor.key(tag) } ?? tag
-        guard !TagColor.key(canonical).isEmpty, !tags.contains(where: { TagColor.key($0) == TagColor.key(canonical) }) else { return }
-        tags.append(canonical)
-        if let chosen { changes[TagColor.key(canonical)] = chosen }
-        newTag = ""; newColor = .gray
+    private var available: [String] {
+        store.allTags.filter { tagQuery.isEmpty || $0.localizedStandardContains(tagQuery) }
+    }
+    private func isSelected(_ tag: String) -> Bool {
+        tags.contains { TagColor.key($0) == TagColor.key(tag) }
+    }
+    private func toggle(_ tag: String) {
+        if isSelected(tag) { tags.removeAll { TagColor.key($0) == TagColor.key(tag) } }
+        else { tags.append(tag) }
     }
     var body: some View {
         ClipSheet(title: "editor.edit", size: .large, parentSize: parentSize, confirmTitle: "common.save", showsCancel: true, onConfirmAsync: commit) {
@@ -40,41 +37,34 @@ struct EditClipView: View {
         Divider()
         markerSection
         Divider()
-        VStack(alignment: .leading, spacing: 8) {
-            Text("tags.title").font(.headline)
-            if tags.isEmpty { Text("tags.empty").font(.subheadline).foregroundStyle(.secondary) }
-            ForEach(tags, id: \.self) { tag in
-                HStack {
-                    TagChip(tag: tag, color: color(tag))
-                    Spacer()
-                    ClipCustomColorPicker(selection: Binding(get: { color(tag) }, set: { changes[TagColor.key(tag)] = $0 }))
-                    Button {
-                        tags.removeAll { TagColor.key($0) == TagColor.key(tag) }
-                    } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text("tags.remove \(tag)"))
+        VStack(alignment: .leading, spacing: LayoutMetrics.medium) {
+            Text("tags.choose").font(.headline)
+            if !tags.isEmpty { TagChipRow(tags: tags, color: store.color(for:)) }
+            TextField("tags.display.search", text: $tagQuery).textFieldStyle(.roundedBorder)
+                .autocorrectionDisabled()
+            if available.isEmpty {
+                Text(LocalizedStringKey(store.allTags.isEmpty ? "tags.empty" : "tags.display.noResults"))
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(available, id: \.self) { tag in
+                Button { toggle(tag) } label: {
+                    HStack {
+                        TagChip(tag: tag, color: store.color(for: tag))
+                        Spacer(minLength: 0)
+                        Image(systemName: isSelected(tag) ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(isSelected(tag) ? Color.accentColor : .secondary)
+                    }
+                    .frame(minHeight: ClipControlMetrics.actionTarget)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isSelected(tag) ? [.isSelected] : [])
             }
-            ModalDescription(key: "tags.shared")
+            NavigationLink {
+                TagManagementView()
+                    .navigationTitle(Text("tags.manage"))
+            } label: { Label("tags.manage", systemImage: "tag") }
         }
-        VStack(alignment: .leading, spacing: 8) {
-            Text("tags.new").font(.headline)
-            HStack {
-                TextField("tags.name", text: $newTag).textFieldStyle(.roundedBorder)
-                    #if os(iOS)
-                    .textInputAutocapitalization(.never)
-                    #endif
-                    .autocorrectionDisabled()
-                    .onSubmit { add(name, chosen: store.allTags.contains { TagColor.key($0) == TagColor.key(name) } ? nil : newColor) }
-                Button("common.add") { add(name, chosen: store.allTags.contains { TagColor.key($0) == TagColor.key(name) } ? nil : newColor) }.disabled(name.isEmpty)
-            }
-            ClipColorPalette(selection: $newColor)
-        }
-        if !suggestions.isEmpty {
-            choices("tags.suggested", values: suggestions)
-            ModalDescription(key: "tags.rules")
-        }
-        if !available.isEmpty { choices("tags.existing", values: available) }
 
             }
         }
@@ -108,21 +98,6 @@ struct EditClipView: View {
         }
     }
     private func commit() async -> Bool {
-        if !name.isEmpty {
-            add(name, chosen: store.allTags.contains { TagColor.key($0) == TagColor.key(name) } ? nil : newColor)
-        }
-        return await save(title, tags, changes.filter { key, _ in tags.contains { TagColor.key($0) == key } }, marker)
-    }
-    private func choices(_ heading: LocalizedStringKey, values: [String]) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(heading).font(.headline)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), alignment: .leading)], alignment: .leading, spacing: 8) {
-                ForEach(values, id: \.self) { tag in
-                    Button { add(tag) } label: {
-                        HStack(spacing: 4) { Image(systemName: "plus").font(.caption); TagChip(tag: tag, color: color(tag)) }
-                    }.buttonStyle(.bordered)
-                }
-            }
-        }
+        await save(title, tags, [:], marker)
     }
 }

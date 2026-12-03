@@ -28,7 +28,6 @@ struct LibraryView: View {
     @State private var updateDetails = false
     @State private var storageSettings = false
     @State private var editingVisibleTags = false
-    @State private var draftVisibleTags = Set<String>()
     @AppStorage("ioant.clip.library.visibleTags.v1") private var savedVisibleTags = ""
     @State private var sheetParentSize = PresentationMetrics.mainDefault
     @State private var editing: Note?
@@ -81,7 +80,6 @@ struct LibraryView: View {
     var body: some View {
         NavigationSplitView(preferredCompactColumn: $compactColumn) {
             LibrarySidebar(selected: $selected, compactColumn: $compactColumn, checked: $checked, selecting: $selecting, query: $query, appSettings: $appSettings, updateDetails: $updateDetails, storageSettings: $storageSettings, usageGuide: $usageGuide, extensionDetails: $extensionDetails, requestConfirmation: { confirmation = $0 }, tagFilter: filterBinding, visibleTags: visibleTags, editVisibleTags: {
-                draftVisibleTags = Set(visibleTags.map(TagColor.key))
                 editingVisibleTags = true
             }, addCapture: showCaptureActions, screenshot: screenshotAction, screenshotBusy: screenshotBusy)
         } detail: {
@@ -168,11 +166,8 @@ struct LibraryView: View {
             }
         }
         .sheet(isPresented: $editingVisibleTags) {
-            ClipSheet(title: "tags.display", parentSize: sheetParentSize, showsCancel: true, onConfirm: {
-                savedVisibleTags = VisibleLibraryTags.preference(for: draftVisibleTags.intersection(tags.map(TagColor.key)))
-                return true
-            }) {
-                LibraryVisibleTagsEditor(selected: $draftVisibleTags)
+            ClipSheet(title: "tags.manage", size: .large, parentSize: sheetParentSize) {
+                TagManagementView(visiblePreference: $savedVisibleTags)
             }
         }
         .sheet(item: $editing) { note in
@@ -181,7 +176,6 @@ struct LibraryView: View {
             }
         }
         .onChange(of: tags, initial: true) { _, available in
-            if editingVisibleTags { draftVisibleTags.formIntersection(available.map(TagColor.key)) }
             if case .tag(let tag) = tagFilter, !available.contains(where: { TagColor.key($0) == TagColor.key(tag) }) { tagFilter = .all }
         }
         .confirmationDialog(confirmation?.title ?? Text(""), isPresented: presentingConfirmation,

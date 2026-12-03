@@ -21,11 +21,20 @@ public final class ClipLocalRepository {
         public let parts: [StoredClipPart]
         public let generation: Int
     }
+    /// A global tag survives removal of its last clip association.
+    /// The stable ID is local; names remain the existing cloud wire format.
+    public struct TagDefinition: Identifiable, Equatable, Sendable {
+        public let id: UUID
+        public let name: String
+        public let color: TagColor
+        public let clipCount: Int
+    }
     public struct Metadata: Equatable, Sendable {
         public let totalCount: Int
         public let untaggedCount: Int
         public let tagCounts: [String: Int]
         public let colors: [String: TagColor]
+        public let tagDefinitions: [TagDefinition]
     }
     public struct Page: Sendable {
         public let rows: [Row]
@@ -113,6 +122,9 @@ public final class ClipLocalRepository {
             // Additive V2 schema: existing clips stay local-only. Workers
             // never create tables or change schema.
             try execute("""
+                CREATE TABLE IF NOT EXISTS tag_definitions (
+                    id TEXT PRIMARY KEY, key TEXT UNIQUE NOT NULL, name TEXT NOT NULL
+                );
                 CREATE TABLE IF NOT EXISTS cloud_intents (
                     id TEXT PRIMARY KEY, account BLOB NOT NULL, clip_id TEXT NOT NULL,
                     payload BLOB NOT NULL, UNIQUE(account,clip_id)
@@ -143,6 +155,10 @@ public final class ClipLocalRepository {
                     PRIMARY KEY(account,clip_id)
                 );
                 """)
+            // Additive migration from existing V2 associations. Never remove clips,
+            // assets, cloud records or the previously chosen shared colors.
+            let existingTags = try query("SELECT MIN(name) FROM clip_tags GROUP BY key") { string($0,0) }
+            for tag in existingTags { _ = try ensureTag(tag) }
         }
     }
     deinit { sqlite3_close(db) }
@@ -218,7 +234,7 @@ public final class ClipLocalRepository {
     /// guard protects against other local windows editing the same clip.
     @discardableResult public func edit(_ id: UUID, expectedGeneration: Int,
                                         title: String, tags: [String], marker: ClipMarker?,
-                                        colors: [String: TagColor] = [:]) throws -> Bool {
+                                        colors: [String: TagColor] = [:], existingTagsOnly: Bool = false) throws -> Bool {
         try transaction {
             guard try generation(id) == expectedGeneration else { return false }
             let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -226,6 +242,11 @@ public final class ClipLocalRepository {
             guard let old else { return false }
             let name = trimmed.isEmpty ? old.title : trimmed
             let normalized = Note.normalizedTags(tags)
+            if existingTagsOnly {
+                for tag in normalized {
+                    guard try tagDefinition(key: TagColor.key(tag)) != nil else { return false }
+                }
+            }
             let changed = name != old.title || normalized != old.tags || marker != old.marker
             if changed {
                 try execute("UPDATE clips SET title=?, title_search=?, marker=?, generation=generation+1 WHERE id=?",
@@ -241,8 +262,11 @@ public final class ClipLocalRepository {
         }
     }
 
-    public func appendTag(_ tag: String, to id: UUID) throws -> Bool {
+    public func appendTag(_ tag: String, to id: UUID, existingOnly: Bool = false) throws -> Bool {
         try transaction {
+            if existingOnly {
+                guard try tagDefinition(key: TagColor.key(tag)) != nil else { return false }
+            }
             guard let current = try row(id) else { return false }
             let tags = Note.normalizedTags(current.tags + [tag])
             if tags != current.tags {
@@ -390,11 +414,86 @@ public final class ClipLocalRepository {
         try transaction(begin: "BEGIN") {
             let (all,args) = predicate("",.all)
             let (untagged,untaggedArgs) = predicate("",.untagged)
-            let tags = try query("SELECT MIN(name),COUNT(DISTINCT note_id) FROM clip_tags GROUP BY key") {
-                (string($0,0),Int(sqlite3_column_int64($0,1)))
-            }.reduce(into: [String:Int]()) { $0[$1.0] = $1.1 }
+            let definitions = try tagDefinitions()
+            let tags = Dictionary(uniqueKeysWithValues: definitions.map { ($0.name, $0.clipCount) })
             return Metadata(totalCount:try count(where:all,args:args),untaggedCount:try count(where:untagged,args:untaggedArgs),
-                            tagCounts:tags,colors:try colors())
+                            tagCounts:tags,colors:try colors(),tagDefinitions:definitions)
+        }
+    }
+
+    private func decodeTag(_ cursor: OpaquePointer) throws -> TagDefinition {
+        guard let id = UUID(uuidString: string(cursor,0)) else {
+            throw Error(errorDescription: "Invalid tag identity.")
+        }
+        let color: TagColor = sqlite3_column_type(cursor,2) == SQLITE_NULL ? .gray :
+            try decoder.decode(TagColor.self, from: blob(cursor,2))
+        return TagDefinition(id:id, name:string(cursor,1), color:color, clipCount:Int(sqlite3_column_int64(cursor,3)))
+    }
+
+    private static let tagSelect = """
+        SELECT d.id,d.name,c.payload,(SELECT COUNT(DISTINCT t.note_id) FROM clip_tags t WHERE t.key=d.key)
+        FROM tag_definitions d LEFT JOIN tag_colors c ON c.key=d.key
+        """
+
+    public func tagDefinitions() throws -> [TagDefinition] {
+        try query(Self.tagSelect + " ORDER BY d.key") { try decodeTag($0) }
+    }
+
+    private func tagDefinition(key: String) throws -> TagDefinition? {
+        try query(Self.tagSelect + " WHERE d.key=?", [.text(key)]) { try decodeTag($0) }.first
+    }
+
+    /// All clip insertion/import/merge paths register the canonical local tag.
+    private func ensureTag(_ name: String) throws -> String {
+        let key = TagColor.key(name)
+        if let existing = try tagDefinition(key:key) { return existing.name }
+        try execute("INSERT INTO tag_definitions VALUES (?,?,?)", [.text(UUID().uuidString),.text(key),.text(name)])
+        return name
+    }
+
+    @discardableResult public func createTag(name: String, color: TagColor) throws -> Bool {
+        let trimmed = name.trimmingCharacters(in:.whitespacesAndNewlines)
+        let key = TagColor.key(trimmed)
+        guard !key.isEmpty else { return false }
+        return try transaction {
+            guard try tagDefinition(key:key) == nil else { return false }
+            _ = try ensureTag(trimmed)
+            try execute("INSERT OR REPLACE INTO tag_colors VALUES (?,?)", [.text(key),.blob(try encoder.encode(color))])
+            return true
+        }
+    }
+
+    /// Rename and color changes are global and atomic. A duplicate normalized
+    /// name is rejected rather than silently merging two user-defined tags.
+    @discardableResult public func updateTag(_ expected: TagDefinition, name: String, color: TagColor) throws -> Bool {
+        let trimmed = name.trimmingCharacters(in:.whitespacesAndNewlines)
+        let oldKey = TagColor.key(expected.name), key = TagColor.key(trimmed)
+        guard !key.isEmpty else { return false }
+        return try transaction {
+            guard let current = try tagDefinition(key:oldKey),
+                  current.id == expected.id, current.name == expected.name, current.color == expected.color else { return false }
+            if key != oldKey, try tagDefinition(key:key) != nil { return false }
+            if trimmed != current.name {
+                try execute("UPDATE clips SET generation=generation+1 WHERE id IN (SELECT note_id FROM clip_tags WHERE key=?)", [.text(oldKey)])
+                try execute("UPDATE clip_tags SET key=?,name=? WHERE key=?", [.text(key),.text(trimmed),.text(oldKey)])
+                try execute("UPDATE tag_definitions SET key=?,name=? WHERE id=?", [.text(key),.text(trimmed),.text(current.id.uuidString)])
+                if oldKey != key { try execute("DELETE FROM tag_colors WHERE key=?", [.text(oldKey)]) }
+            }
+            try execute("INSERT OR REPLACE INTO tag_colors VALUES (?,?)", [.text(key),.blob(try encoder.encode(color))])
+            return true
+        }
+    }
+
+    /// Delete the tag and its associations, not any clip or stored asset.
+    @discardableResult public func deleteTag(_ expected: TagDefinition) throws -> Bool {
+        let key = TagColor.key(expected.name)
+        return try transaction {
+            guard let current = try tagDefinition(key:key), current == expected else { return false }
+            try execute("UPDATE clips SET generation=generation+1 WHERE id IN (SELECT note_id FROM clip_tags WHERE key=?)", [.text(key)])
+            try execute("DELETE FROM clip_tags WHERE key=?", [.text(key)])
+            try execute("DELETE FROM tag_colors WHERE key=?", [.text(key)])
+            try execute("DELETE FROM tag_definitions WHERE id=?", [.text(expected.id.uuidString)])
+            return true
         }
     }
 
@@ -656,7 +755,8 @@ public final class ClipLocalRepository {
     private func replaceTags(_ id: UUID, _ tags: [String]) throws {
         try execute("DELETE FROM clip_tags WHERE note_id=?", [.text(id.uuidString)])
         for (position,tag) in Note.normalizedTags(tags).enumerated() {
-            try execute("INSERT INTO clip_tags VALUES (?,?,?,?)", [.text(id.uuidString),.integer(position),.text(TagColor.key(tag)),.text(tag)])
+            let canonical = try ensureTag(tag)
+            try execute("INSERT INTO clip_tags VALUES (?,?,?,?)", [.text(id.uuidString),.integer(position),.text(TagColor.key(canonical)),.text(canonical)])
         }
     }
 

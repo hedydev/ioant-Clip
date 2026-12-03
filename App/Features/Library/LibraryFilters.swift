@@ -91,12 +91,12 @@ struct LibraryFilters: View {
 
     private var editButton: some View {
         Button(action: edit) {
-            Label("tags.display", systemImage: "slider.horizontal.3").labelStyle(.iconOnly)
+            Label("tags.manage", systemImage: "tag").labelStyle(.iconOnly)
                 .foregroundStyle(theme.action)
                 .clipActionLabel()
         }
         .buttonStyle(.plain)
-        .help(Text("tags.display"))
+        .help(Text("tags.manage"))
         .accessibilityIdentifier("clip-edit-visible-tags")
     }
 

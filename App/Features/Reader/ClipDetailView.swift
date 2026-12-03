@@ -35,7 +35,9 @@ struct ClipDetailView: View {
                             set: { plainPreview = $0; tab = .original }
                         ), copiedID: $copiedID)
                         if !note.tags.isEmpty { TagChipRow(tags: note.tags, color: store.color(for:)) }
-                        let suggestions = TagSuggestions.forNote(note, existingTags: tags)
+                        let suggestions = TagSuggestions.forNote(note, existingTags: tags).filter { suggestion in
+                            tags.contains { TagColor.key($0) == TagColor.key(suggestion) }
+                        }
                         if !suggestions.isEmpty {
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 6) {
