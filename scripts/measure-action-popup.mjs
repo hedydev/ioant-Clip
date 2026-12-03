@@ -5,6 +5,10 @@ import {join, resolve, dirname} from "node:path";
 import {fileURLToPath} from "node:url";
 const root=resolve(dirname(fileURLToPath(import.meta.url)),"..");
 const chrome="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const modeArg=process.argv.slice(2);
+if(modeArg.length>1||(modeArg.length===1&&modeArg[0]!=="--loading-page-voter"))throw Error("Unknown fixture option");
+const featureFlags=modeArg.length?["--enable-features=PMLoadingPageVoter"]:[];
+console.log("POPUP_CHROMIUM_FIXTURE_MODE",modeArg.length?"loading-page-voter":"default");
 const work=await mkdtemp(join(tmpdir(),"clip-popup-perf-"));
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 let child, seq=0, buffer="", dead=false;
@@ -28,7 +32,7 @@ try{
   await writeFile(join(ext,"Popup/baseline.html"),baselineHTML.replace('src="popup.js"','src="baseline.js"'));
   await writeFile(join(ext,"Popup/static.html"),html.replace(/<script\b[^>]*><\/script>/g,"").replace('data-ready="pending"','data-ready="ready"'));
   await writeFile(join(ext,"Background/connection.js"),'chrome.runtime.onMessage.addListener((m,s,reply)=>{if(m.type!=="clip-connection-status")return false;setTimeout(()=>reply({ok:true,state:"reachable",appState:"available",language:"zh-Hans"}),2500);return true;});\n');
-  child=spawn(chrome,["--headless","--no-first-run","--no-default-browser-check","--disable-background-networking","--disable-sync","--disable-component-update","--enable-unsafe-extension-debugging","--remote-debugging-pipe","--user-data-dir="+profile,"about:blank"],{stdio:["ignore","ignore","ignore","pipe","pipe"]});
+  child=spawn(chrome,["--headless","--no-first-run","--no-default-browser-check","--disable-background-networking","--disable-sync","--disable-component-update","--enable-unsafe-extension-debugging","--remote-debugging-pipe","--user-data-dir="+profile,...featureFlags,"about:blank"],{stdio:["ignore","ignore","ignore","pipe","pipe"]});
   child.on("exit",()=>{dead=true;for(const p of pending.values()){clearTimeout(p.timer);p.reject(Error("Chrome exited"));}pending.clear()});
   child.on("error",e=>{dead=true;for(const p of pending.values()){clearTimeout(p.timer);p.reject(e)}pending.clear()});
   child.stdio[4].on("data",bytes=>{

@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Compare Chromium popup scheduling workaround in disposable profiles only",
+  "steps": [
+    {
+      "name": "isolated_chromium_priority_comparison",
+      "runtime": "bash",
+      "script": "scripts/compare-popup-chromium-priority.sh",
+      "timeoutSeconds": 240
+    }
+  ],
+  "artifacts": []
+}

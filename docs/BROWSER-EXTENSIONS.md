@@ -35,3 +35,20 @@ Apple's provisioned `group.` entitlement requires `REGISTER_APP_GROUPS=YES` with
 
 ## Page layout v2
 Preserve CSS clipping, wrapping, font and layout properties; omit tiny clipped accessibility-only labels, preserve safe inert form control geometry without typed values, and reconstruct literal generated text/decorative pseudo-elements. Do not inject original stylesheets or scripts. New whole-page text uses the filtered capture tree. Existing captures remain unchanged; recapture for the improved representation. Chrome and WebKit geometry regressions validate layout, not merely HTML presence. Live complex websites and remote webfonts can still differ from their original pixels; viewport snapshot remains the pixel-faithful alternative.
+
+
+## Chromium action-popup latency — upstream investigation (2026-12-03)
+
+Owner reports several seconds before any popup frame appears, including after reloading 0.4.16. On this Mac, Chrome 158.0.8127.89 was read from the application bundle. Chrome's actual profile registration could not be read because macOS denied access; do not bypass that protection. The independently installed Safari extension was verified at 0.4.14 before the 0.4.16 rebuild. This is not proof that Safari has the reported problem.
+
+The 0.4.14 isolated Chrome action-popup fixture observed 1693/1081/480 ms menu detection with a simulated 2500 ms connection reply. Matched follow-up with 0.4.15 observed menu-ready marks 239–554 ms from open request; static no-script controls took 408–510 ms to be observed by CDP. These are isolated headless browser measurements, not physical mouse-to-screen measurements. The 0.4.16 popup preserves the static shell, single async entry, inline logo/CSS and nonblocking optional bridge checks. Layout and function regressions passed. User reports that the visible delay persists.
+
+Upstream Chromium issue https://issues.chromium.org/issues/549552319 describes action-popups delayed 2–60 s on macOS, including a permission-free minimal reproduction. Reports identify renderer priority and recurring symptoms in the Chrome 158 series. This is a strong matching hypothesis, not conclusive proof for this user's exact browser process. Do not repeatedly redesign the popup, keep the renderer artificially alive, request extra host permissions or change browser security flags in the application.
+
+Temporary operator troubleshooting only: after saving active work and fully quitting Chrome, launch via Terminal:
+```sh
+open -na "Google Chrome" --args --enable-features=PMLoadingPageVoter --restore-last-session
+```
+This is the Chromium issue's suggested feature trial, not a guaranteed fix. It is not a persisted setting and may change browser resource use. Quit and restart normally to remove it. No auto-restart, profile modification, automatic launch flag or global OS change is performed by Clip. Validate actual toolbar response in the user's session; compare other extensions and Safari. If confirmed, track the upstream browser fix separately from Clip's release gate.
+
+The isolated diagnostic `scripts/measure-action-popup.mjs --loading-page-voter` applies this exact flag only to a temporary Chrome profile. The fixed comparison task measures both default and flagged launches; no user's browser windows or data are accessed. Do not claim a successful workaround until the actual user session is checked.
