@@ -8,6 +8,7 @@ struct ExtensionStatusEntry: View {
     @Environment(\.clipTheme) private var theme
     @StateObject private var model = ExtensionStatusModel()
     @Binding var showingDetails: Bool
+    @State private var initialRefreshComplete = false
 
     var body: some View {
         Button { showingDetails = true } label: {
@@ -20,17 +21,23 @@ struct ExtensionStatusEntry: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(verbatim: language.localized("settings.extensions"))
                         .font(.subheadline.weight(.medium))
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Circle().fill(model.safariColor).frame(width: 6, height: 6)
-                        Text(verbatim: "Safari · " + language.localized(model.safari.label))
+                    if model.safari != .enabled && model.safari != .checking {
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            Circle().fill(model.safariColor).frame(width: 6, height: 6)
+                            Text(verbatim: "Safari · " + language.localized(model.safari.label))
+                        }
                     }
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Circle().fill(model.chromeRecentlyConnected ? Color.green : Color.secondary).frame(width: 6, height: 6)
-                        Text(verbatim: "Chrome · " + language.localized(model.chromeSummary))
+                    if initialRefreshComplete && !model.chromeRecentlyConnected {
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            Circle().fill(Color.orange).frame(width: 6, height: 6)
+                            Text(verbatim: "Chrome · " + language.localized(model.chromeSummary))
+                        }
                     }
-                    HStack(alignment:.firstTextBaseline,spacing:4) {
-                        Circle().fill(model.shareColor).frame(width:6,height:6)
-                        Text(verbatim:"Share · " + language.localized(model.shareSummary))
+                    if model.shareStatus != .enabled && model.shareStatus != .checking {
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            Circle().fill(model.shareColor).frame(width: 6, height: 6)
+                            Text(verbatim: "Share · " + language.localized(model.shareSummary))
+                        }
                     }
                 }
                 .font(.caption)
@@ -51,12 +58,14 @@ struct ExtensionStatusEntry: View {
                 .foregroundStyle(theme.action)
                 .frame(width: 28, height: 24)
                 .overlay(alignment: .topTrailing) {
-                    Circle()
-                        .fill(model.safariColor)
-                        .frame(width: 6, height: 6)
-                        .padding(1)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
+                    if model.safari != .enabled && model.safari != .checking {
+                        Circle()
+                            .fill(model.safariColor)
+                            .frame(width: 6, height: 6)
+                            .padding(1)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
                 }
             #endif
         }
@@ -66,7 +75,10 @@ struct ExtensionStatusEntry: View {
         .accessibilityIdentifier("clip-extension-status")
         .accessibilityLabel(Text(verbatim: language.localized("settings.extensions")))
         .accessibilityValue(Text(verbatim: language.localized(model.safari.label)))
-        .task { await model.refresh() }
+        .task {
+            await model.refresh()
+            initialRefreshComplete = true
+        }
         #if os(macOS)
         .task(id: phase) {
             guard phase == .active else { return }

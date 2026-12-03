@@ -29,8 +29,13 @@ mac=entry.split('HStack(alignment: .top, spacing: LayoutMetrics.small)',1)[1].sp
 assert 'Image(systemName: "safari")' in mac and 'puzzlepiece' not in entry
 assert 'ClipControlMetrics.actionSymbol' in mac
 assert '.foregroundStyle(theme.action)' in mac
-assert '.fill(model.safariColor)' in mac and 'model.chromeRecentlyConnected ? Color.green : Color.secondary' in mac
-print("PASS: macOS and iOS share browser symbol and theme tint, semantic status colors unchanged")
+assert '.fill(model.safariColor)' in mac and 'if initialRefreshComplete && !model.chromeRecentlyConnected {' in mac
+assert 'if model.safari != .enabled && model.safari != .checking {' in mac
+assert 'if model.shareStatus != .enabled && model.shareStatus != .checking {' in mac
+assert 'if model.safari != .enabled && model.safari != .checking {' in mobile
+assert 'Text(verbatim: language.localized("settings.extensions"))' in mac
+assert 'initialRefreshComplete = true' in entry
+print("PASS: macOS and iOS share browser symbol and theme tint, normal status rows and mobile green dot hidden; management entry retained")
 
 settings=(root/"App/Features/Settings/ExtensionSettingsSection.swift").read_text()
 assert '["-m","-A","-D","-vv","-i",id]' in model
