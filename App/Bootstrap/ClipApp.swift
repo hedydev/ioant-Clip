@@ -59,7 +59,7 @@ import Combine
             }
         }
         .defaultSize(width: 520, height: 420)
-        MenuBarExtra("ioant-Clip", systemImage: "paperclip") {
+        MenuBarExtra("ioant-Clip", image: "ClipMenuBarMark") {
             ClipMenuBarContent(store: store).environmentObject(language)
         }
         .menuBarExtraStyle(.menu)
