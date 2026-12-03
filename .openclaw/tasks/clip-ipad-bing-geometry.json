@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Read-only geometry of reported Bing capture on designated iPad",
+  "steps": [
+    {
+      "name": "inspect_bing_geometry",
+      "runtime": "python",
+      "script": "scripts/diagnose_ipad_bing_geometry.py",
+      "timeoutSeconds": 60
+    }
+  ],
+  "artifacts": []
+}
