@@ -16,6 +16,23 @@ struct TagManagementView: View {
 
     var body: some View {
         ModalScrollPage {
+            if store.cloudConnected {
+                HStack {
+                    if store.tagSyncBusy {
+                        ProgressView().controlSize(.small)
+                        Text("sync.running").font(.caption)
+                    } else if let issue = store.tagSyncIssue {
+                        Text(LocalizedStringKey(issue)).font(.caption).foregroundStyle(.secondary)
+                    } else {
+                        Label("tags.syncEnabled",systemImage:"icloud").font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength:0)
+                    Button { Task { await store.syncIndependentTags() } } label: {
+                        Image(systemName:"arrow.clockwise")
+                    }.disabled(store.tagSyncBusy || store.cloudBusy)
+                    .accessibilityLabel(Text("tags.syncNow"))
+                }
+            }
             HStack {
                 TextField("tags.display.search", text: $query).textFieldStyle(.roundedBorder).autocorrectionDisabled()
                 NavigationLink {

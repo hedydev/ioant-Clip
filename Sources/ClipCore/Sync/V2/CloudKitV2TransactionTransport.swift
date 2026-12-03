@@ -20,6 +20,10 @@ actor CloudKitV2TransactionTransport: ClipCloudTransactionTransport, ClipCloudDo
 
     func identity() async throws -> SyncAccount { try await store.identity() }
 
+    func syncTagCatalog(account: SyncAccount, local: TagCatalogSnapshot, baseline: TagCatalogSnapshot?) async throws -> TagCatalogSnapshot {
+        try await store.syncTagCatalog(account:account,local:local,baseline:baseline)
+    }
+
     func initializeNewZone(account: SyncAccount) async throws -> ClipCloudManifest {
         try await store.initializeNewZone(account:account).value.manifest
     }

@@ -51,6 +51,13 @@ import CloudKit
     private func clearCloudActivity() { cloudActivity = nil }
     @Published private(set) var cloudUsage: ClipCloudUsage?
     @Published private(set) var cloudIssue: String?
+    @Published private(set) var tagSyncBusy = false
+    @Published private(set) var tagSyncIssue: String?
+    private struct TagCheckpoint: Codable {
+        let account: SyncAccount
+        let snapshot: TagCatalogSnapshot
+    }
+    private static let visibleTagsKey = "ioant.clip.library.visibleTags.v1"
     private var cloudTransport: CloudKitV2TransactionTransport?
     private var cloudAccountEpoch = 0
     private var cloudIdentityCheck = 0
@@ -82,6 +89,7 @@ import CloudKit
         guard cloudAvailable else { return }
         cloudAccountEpoch += 1
         verifiedCloudAccount = nil
+        tagSyncIssue = nil
         cloudTransport = nil
         cloudUsage = nil
         guard activeCloudAccount != nil || cloudBusy else { return }
@@ -111,6 +119,47 @@ import CloudKit
         let created = CloudKitV2TransactionTransport(containerIdentifier:config.container,environment:config.environment)
         cloudTransport = created
         return created
+    }
+
+    private func tagCatalogSnapshot(_ definitions: [ClipLocalRepository.TagDefinition]) -> TagCatalogSnapshot {
+        let pref = ClipPreferencesScope.defaults.string(forKey:Self.visibleTagsKey) ?? ""
+        let keys = Set(VisibleLibraryTags.resolve(pref,available:allTags).map(TagColor.key))
+        return TagCatalogSnapshot(entries:definitions.map { .init(id:$0.id,name:$0.name,color:$0.color) },
+                                  visible:definitions.filter { keys.contains(TagColor.key($0.name)) }.map(\.id))
+    }
+
+    /// Foreground-only metadata sync, independently of explicit clip upload.
+    /// No network work when disconnected, no overlapping syncs, no automatic
+    /// retry of ambiguous writes without a fresh read/change-tag.
+    func syncIndependentTags() async {
+        guard cloudConnected, !cloudBusy, !tagSyncBusy, !libraryWriteBusy,
+              let account = activeCloudAccount, let repository else { return }
+        tagSyncBusy = true
+        defer { tagSyncBusy = false }
+        let epoch = cloudAccountEpoch
+        let key = "ioant.clip.tagCatalog.checkpoint.v1." + CloudAccountHistory.key(account)
+        let defaults = ClipPreferencesScope.defaults
+        do {
+            let original = tagCatalogSnapshot(try repository.tagDefinitions())
+            let checkpoint = try defaults.data(forKey:key).map { try JSONDecoder().decode(TagCheckpoint.self,from:$0) }
+            guard checkpoint == nil || checkpoint?.account == account else { throw TagCatalogSnapshot.Failure.invalid }
+            let next = try await v2Transport().syncTagCatalog(account:account,local:original,baseline:checkpoint?.snapshot)
+            guard !Task.isCancelled, cloudConnected, activeCloudAccount == account, cloudAccountEpoch == epoch,
+                  !libraryWriteBusy, !cloudBusy else { return }
+            guard try tagCatalogSnapshot(repository.tagDefinitions()) == original else { return }
+            if next != original {
+                guard try repository.applyTagCatalog(expected:original.entries,next:next,account:account) else { return }
+                let pins = Set(next.visible)
+                defaults.set(VisibleLibraryTags.preference(for:Set(next.entries.filter { pins.contains($0.id) }.map { TagColor.key($0.name) })),forKey:Self.visibleTagsKey)
+                try refresh(repository)
+            }
+            defaults.set(try JSONEncoder().encode(TagCheckpoint(account:account,snapshot:next)),forKey:key)
+            tagSyncIssue = nil
+        } catch TagCatalogSnapshot.Failure.conflict {
+            if activeCloudAccount == account, cloudAccountEpoch == epoch { tagSyncIssue = "tags.syncConflict" }
+        } catch {
+            if !Task.isCancelled, activeCloudAccount == account, cloudAccountEpoch == epoch { tagSyncIssue = "tags.syncFailed" }
+        }
     }
 
     /// Read-only identity check, invoked when the storage page opens.

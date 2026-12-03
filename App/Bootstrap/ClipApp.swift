@@ -31,6 +31,10 @@ import Combine
                     guard scenePhase == .active else { return }
                     await purchase.refreshEntitlements()
                     if let account = store.activeCloudAccount { _ = await store.verifyV2CloudAccount(account) }
+                    while !Task.isCancelled {
+                        await store.syncIndependentTags()
+                        do { try await Task.sleep(for: .seconds(20)) } catch { break }
+                    }
                 }
                 .onReceive(NotificationCenter.default.publisher(for: .CKAccountChanged)) { _ in
                     store.cloudAccountDidChange()

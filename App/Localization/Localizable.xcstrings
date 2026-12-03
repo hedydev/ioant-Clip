@@ -11254,31 +11254,31 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Connect this iCloud account for selected clips only? No existing clips will be uploaded automatically."
+            "value": "Connect this iCloud account? Tags and visible-tag preferences sync automatically; clip content syncs only when selected. Existing clips will not be uploaded automatically."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "连接此 iCloud 账户以同步选中的收藏？现有收藏不会自动上传。"
+            "value": "连接此 iCloud 账户？标签及显示设置将自动同步，收藏内容仅在手动选择时同步。现有收藏不会自动上传。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "連接此 iCloud 帳號以同步選取的收藏？現有收藏不會自動上傳。"
+            "value": "連接此 iCloud 帳戶？標籤及顯示設定將自動同步，收藏內容僅在手動選擇時同步。現有收藏不會自動上傳。"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "選択したクリップのために iCloud アカウントを接続しますか？既存のクリップは自動でアップロードされません。"
+            "value": "この iCloud アカウントに接続しますか？タグと表示設定は自動同期され、クリップは選択した場合のみ同期されます。既存のクリップは自動アップロードされません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "선택한 클립을 위해 이 iCloud 계정에 연결할까요? 기존 클립은 자동으로 업로드되지 않습니다."
+            "value": "이 iCloud 계정에 연결할까요? 태그 및 표시 설정은 자동 동기화되며 클립은 선택한 경우에만 동기화됩니다. 기존 클립은 자동 업로드되지 않습니다."
           }
         }
       }
@@ -13717,6 +13717,146 @@
           "stringUnit": {
             "state": "translated",
             "value": "추천 태그"
+          }
+        }
+      }
+    },
+    "tags.syncEnabled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud tag sync enabled"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud 标签同步已开启"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud 標籤同步已開啟"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud タグ同期が有効"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud 태그 동기화 사용 중"
+          }
+        }
+      }
+    },
+    "tags.syncNow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sync tags now"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "立即同步标签"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "立即同步標籤"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今すぐタグを同期"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "지금 태그 동기화"
+          }
+        }
+      }
+    },
+    "tags.syncConflict": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tags changed on multiple devices. Local changes are kept; review the conflicting tags before syncing again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "多个设备上的标签修改发生冲突。本地修改已保留，请核对冲突标签后再同步。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "多個裝置上的標籤修改發生衝突。本機修改已保留，請核對衝突標籤後再同步。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "複数のデバイスでタグの変更が競合しています。ローカルの変更は保持されます。タグを確認してから再同期してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "여러 기기에서 태그 변경이 충돌했습니다. 로컬 변경은 유지됩니다. 태그를 확인한 후 다시 동기화하세요."
+          }
+        }
+      }
+    },
+    "tags.syncFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tag sync could not be confirmed. Local tags are preserved."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法确认标签同步结果，本地标签已保留。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法確認標籤同步結果，本機標籤已保留。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "タグ同期を確認できませんでした。ローカルのタグは保持されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "태그 동기화를 확인할 수 없습니다. 로컬 태그는 유지됩니다."
           }
         }
       }

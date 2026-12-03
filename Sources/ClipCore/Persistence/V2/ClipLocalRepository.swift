@@ -497,6 +497,52 @@ public final class ClipLocalRepository {
         }
     }
 
+    /// Compare-and-apply within a single transaction. The remote catalog may
+    /// rename/remove associations but never removes a clip or content asset.
+    public func applyTagCatalog(expected: [TagCatalogSnapshot.Entry], next: TagCatalogSnapshot, account: SyncAccount) throws -> Bool {
+        try next.validate()
+        return try transaction {
+            guard try activeCloudAccount() == account else { return false }
+            let current = try tagDefinitions().map { TagCatalogSnapshot.Entry(id:$0.id,name:$0.name,color:$0.color) }
+            guard Set(current.map(\.id)) == Set(expected.map(\.id)),
+                  current.sorted(by: { $0.id.uuidString < $1.id.uuidString }) == expected.sorted(by: { $0.id.uuidString < $1.id.uuidString }) else { return false }
+            let byID = Dictionary(uniqueKeysWithValues:next.entries.map { ($0.id,$0) })
+            let byKey = Dictionary(uniqueKeysWithValues:next.entries.map { (TagColor.key($0.name),$0) })
+            // Rewrite each original association independently to handle renames
+            // and same-name ID adoption without intermediate name collisions.
+            for old in current {
+                let key = TagColor.key(old.name)
+                let target = byID[old.id] ?? byKey[key]
+                guard target?.name != old.name else { continue }
+                let rows = try query("SELECT note_id,position FROM clip_tags WHERE key=?", [.text(key)]) {
+                    (string($0,0), Int(sqlite3_column_int64($0,1)))
+                }
+                // Association rows are selected from original names; a rename
+                // into another existing local name is rejected before any write.
+                if let target, TagColor.key(target.name) != key,
+                   current.contains(where: { $0.id != old.id && TagColor.key($0.name) == TagColor.key(target.name) }) {
+                    throw TagCatalogSnapshot.Failure.conflict
+                }
+                for (note,position) in rows {
+                    try execute("UPDATE clips SET generation=generation+1 WHERE id=?", [.text(note)])
+                    if let target {
+                        try execute("UPDATE clip_tags SET key=?,name=? WHERE note_id=? AND position=?", [.text(TagColor.key(target.name)),.text(target.name),.text(note),.integer(position)])
+                    } else {
+                        try execute("DELETE FROM clip_tags WHERE note_id=? AND position=?", [.text(note),.integer(position)])
+                    }
+                }
+            }
+            for old in current { try execute("DELETE FROM tag_colors WHERE key=?", [.text(TagColor.key(old.name))]) }
+            try execute("DELETE FROM tag_definitions")
+            for entry in next.entries {
+                let key = TagColor.key(entry.name)
+                try execute("INSERT INTO tag_definitions VALUES (?,?,?)", [.text(entry.id.uuidString),.text(key),.text(entry.name)])
+                try execute("INSERT OR REPLACE INTO tag_colors VALUES (?,?)", [.text(key),.blob(try encoder.encode(entry.color))])
+            }
+            return true
+        }
+    }
+
     public func colors() throws -> [String: TagColor] {
         try query("SELECT key,payload FROM tag_colors") {
             (string($0,0),try decoder.decode(TagColor.self,from:blob($0,1)))

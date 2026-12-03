@@ -21,7 +21,7 @@ if db.is_file():
         tables = {x[0] for x in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         base = {"clips","clip_parts","clip_tags","tag_colors","assets","part_assets","capture_receipts"}
         cloud = {"cloud_intents","cloud_intent_assets","cloud_active_account","cloud_dispatches",
-                 "cloud_local_deletions","cloud_conflict_copies","cloud_acknowledged"}
+                 "cloud_local_deletions","cloud_conflict_copies","cloud_acknowledged","tag_definitions"}
         # Before activation an older additive V2 schema may still exist.
         # Its IDs must be preserved, but only the complete schema is ready.
         if version != 2 or not base <= tables or not tables <= base | cloud:

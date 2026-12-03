@@ -139,6 +139,35 @@ struct CloudKitV2RecordStore {
         return .init(record:record,layout:.init(root:root,rootBytes:rootBytes,pages:data),pages:pages,value:value)
     }
 
+    /// A separate metadata record in the already enrolled private V2 zone.
+    /// Uses an existing record type and does not mutate the clip manifest.
+    func syncTagCatalog(account: SyncAccount, local: TagCatalogSnapshot, baseline: TagCatalogSnapshot?) async throws -> TagCatalogSnapshot {
+        try await require(account)
+        let id = recordID("tag-catalog-v1")
+        let prior: CKRecord?
+        do { prior = try await database.record(for:id) }
+        catch let error as CKError where error.code == .unknownItem { prior = nil }
+        try await require(account)
+        let remote: TagCatalogSnapshot?
+        if let prior {
+            guard prior.recordType == Self.pageType, prior.recordID == id, prior.recordChangeTag != nil,
+                  let bytes = prior["payload"] as? Data, bytes.count <= 256 * 1024 else { throw Failure.invalidRecord }
+            remote = try JSONDecoder().decode(TagCatalogSnapshot.self,from:bytes)
+        } else { remote = nil }
+        let next = try TagCatalogSnapshot.merge(local:local,remote:remote,baseline:baseline)
+        if next != remote {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys]
+            let bytes = try encoder.encode(next)
+            guard bytes.count <= 256 * 1024 else { throw Failure.invalidRecord }
+            let record = prior ?? CKRecord(recordType:Self.pageType,recordID:id)
+            record["payload"] = bytes as CKRecordValue
+            try await saveAtomic([record],account:account)
+        }
+        try await require(account)
+        return next
+    }
+
     func readOperation(account: SyncAccount, id: UUID) async throws -> OperationSnapshot? {
         try await require(account)
         let record: CKRecord
