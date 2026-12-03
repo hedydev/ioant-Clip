@@ -31,9 +31,9 @@ assert ".clipActionLabel()" in filters and "minHeight: ClipControlMetrics.action
 header=sidebar.split("private var collectionHeader:",1)[1].split("private func toggleSelection",1)[0]
 assert header.count(".clipActionLabel()") == 3
 assert selection.count(".clipActionLabel()") == 3
-assert "ThemePreview()" not in appearance and "settings.appearance.description" not in appearance and "settings.appearance.reset" not in appearance
+assert "ThemePreview()" in appearance and "settings.appearance.description" not in appearance and "settings.appearance.reset" not in appearance
 assert "Picker(selection: $theme.appearance)" in appearance and "theme.accent = accent" in appearance
-print("PASS: platform action sizing and simplified appearance settings contract")
+print("PASS: platform action sizing and appearance preview settings contract")
 
 assert "LibraryLayoutMetrics.contentInset" in sidebar and "LibraryLayoutMetrics.contentInset" in row and "LibraryLayoutMetrics.contentInset" in filters
 assert 'contentMargins(.horizontal, 0, for: .scrollContent)' in sidebar
