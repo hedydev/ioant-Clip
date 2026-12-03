@@ -45,7 +45,6 @@ struct HTMLPreview: UIViewRepresentable {
 
 struct ReaderHTMLPreview: View {
     let html: String
-    @Environment(\.openURL) private var openURL
     @Environment(\.readerScrollHandler) private var readerScroll
     @State private var pendingLink: URL?
     var onSize: ((CGFloat) -> Void)? = nil
@@ -63,10 +62,7 @@ struct ReaderHTMLPreview: View {
         }, onLink: { pendingLink = $0 }, onSize: onSize, forwardVerticalWheel: forwardVerticalWheel, onScroll: readerScroll)
         .opacity(finished && succeeded ? 1 : 0)
         .accessibilityHidden(!finished || !succeeded)
-        .alert("reader.links.confirm", isPresented: Binding(get: { pendingLink != nil }, set: { if !$0 { pendingLink = nil } }), presenting: pendingLink) { url in
-            Button("reader.links.open") { openURL(url) }
-            Button("common.cancel", role: .cancel) { }
-        } message: { url in Text(verbatim: url.absoluteString) }
+        .clipLinkConfirmation($pendingLink)
         .overlay {
             if !finished {
                 ReaderLoadingView()
@@ -74,5 +70,22 @@ struct ReaderHTMLPreview: View {
                 ContentUnavailableView("reader.preview.error", systemImage: "doc.badge.exclamationmark")
             }
         }
+    }
+}
+
+private struct ClipLinkConfirmation: ViewModifier {
+    @Environment(\.openURL) private var openURL
+    @Binding var link: URL?
+    func body(content: Content) -> some View {
+        content.alert("reader.links.confirm", isPresented: Binding(get: { link != nil }, set: { if !$0 { link = nil } }), presenting: link) { url in
+            Button("reader.links.open") { openURL(url) }
+            Button("common.cancel", role: .cancel) { }
+        } message: { url in Text(verbatim: url.absoluteString) }
+    }
+}
+
+extension View {
+    func clipLinkConfirmation(_ link: Binding<URL?>) -> some View {
+        modifier(ClipLinkConfirmation(link: link))
     }
 }

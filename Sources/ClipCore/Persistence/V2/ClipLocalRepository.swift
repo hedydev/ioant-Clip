@@ -169,7 +169,7 @@ public final class ClipLocalRepository {
 
     /// Stage assets before metadata transaction. Failed writes can leave
     /// unreferenced blobs; no physical deletion is allowed in S2.
-    @discardableResult public func insert(_ note: Note, mediaFiles: [Int: URL] = [:]) throws -> UUID {
+    @discardableResult public func insert(_ note: Note, mediaFiles: [Int: URL] = [:], defaultTag: String? = nil) throws -> UUID {
         guard !note.parts.isEmpty, note.parts.allSatisfy({ !$0.isEmpty }),
               mediaFiles.keys.allSatisfy({ note.parts.indices.contains($0) }) else {
             throw Error(errorDescription: "Invalid clip content.")
@@ -177,7 +177,7 @@ public final class ClipLocalRepository {
         let parts = try stageParts(note, mediaFiles: mediaFiles)
         try transaction {
             try insertRecord(id: note.id, title: note.title, created: note.createdAt,
-                             marker: note.marker, tags: note.tags, parts: parts)
+                             marker: note.marker, tags: try captureTags(note.tags, defaultTag: defaultTag), parts: parts)
         }
         return note.id
     }
@@ -193,7 +193,7 @@ public final class ClipLocalRepository {
 
     /// Durable receipt and clip commit share one transaction. A retried
     /// inbox file cannot recreate a clip the user has since deleted.
-    public func drainInbox(_ directory: URL) throws -> CaptureInbox.Result {
+    public func drainInbox(_ directory: URL, defaultTag: String? = nil) throws -> CaptureInbox.Result {
         try CaptureInbox.drain(directory: directory) { id, read in
             if try hasReceipt(id) { return false }
             let capture = try read()
@@ -204,11 +204,17 @@ public final class ClipLocalRepository {
             return try transaction {
                 guard try !hasReceipt(id) else { return false }
                 try insertRecord(id: id, title: note.title, created: note.createdAt, marker: note.marker,
-                                 tags: note.tags, parts: parts)
+                                 tags: try captureTags(note.tags, defaultTag: defaultTag), parts: parts)
                 try execute("INSERT INTO capture_receipts VALUES (?)", [.text(id.uuidString)])
                 return true
             }
         }
+    }
+
+    // Resolve inside the same transaction: a deleted tag must not be recreated.
+    private func captureTags(_ tags: [String], defaultTag: String?) throws -> [String] {
+        guard let defaultTag, let existing = try tagDefinition(key: TagColor.key(defaultTag)) else { return tags }
+        return Note.normalizedTags(tags + [existing.name])
     }
 
     private func hasReceipt(_ id: UUID) throws -> Bool {

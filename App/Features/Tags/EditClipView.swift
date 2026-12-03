@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct EditClipView: View {
+    @State private var showingMarkerPaywall = false
+    @Environment(\.clipTheme) private var theme
     @State private var marker: ClipMarker?
     @State private var title: String
     @State private var tags: [String]
@@ -68,36 +70,54 @@ struct EditClipView: View {
 
             }
         }
+        .sheet(isPresented: $showingMarkerPaywall) {
+            PurchasePaywallSheet(entry: .markers, parentSize: parentSize)
+        }
+        .onChange(of: store.permitsMarkers) { _, permitted in
+            if !permitted { marker = note.marker }
+        }
     }
     private var markerSection: some View {
         VStack(alignment: .leading, spacing: LayoutMetrics.small) {
-            Text("editor.marker").font(.headline)
             HStack(spacing: LayoutMetrics.small) {
-                Button { marker = nil } label: {
+                Text("editor.marker").font(.headline)
+                if !store.permitsMarkers {
+                    Button { showingMarkerPaywall = true } label: {
+                        Text(verbatim: "PRO").font(.caption2.weight(.semibold))
+                            .foregroundStyle(theme.action)
+                            .padding(.horizontal, 7).padding(.vertical, 3)
+                            .background(theme.action.opacity(0.12), in: Capsule())
+                    }.buttonStyle(.plain)
+                        .accessibilityLabel(Text("settings.purchase.paywallMarkers"))
+                }
+            }
+            HStack(spacing: LayoutMetrics.small) {
+                Button { if store.permitsMarkers { marker = nil } else { showingMarkerPaywall = true } } label: {
                     Label("editor.marker.none", systemImage: "circle.slash")
                 }
                 .buttonStyle(.bordered)
-                .tint(marker == nil ? .accentColor : .secondary)
+                .tint(store.permitsMarkers && marker == nil ? .accentColor : .secondary)
                 .accessibilityAddTraits(marker == nil ? [.isSelected] : [])
                 ForEach(ClipMarker.Kind.allCases, id: \.self) { kind in
                     Button {
+                        guard store.permitsMarkers else { showingMarkerPaywall = true; return }
                         if marker?.kind != kind { marker = ClipMarker(kind: kind, color: kind.defaultColor) }
                     } label: {
                         Label(kind.label, systemImage: kind.symbol)
                     }
                     .buttonStyle(.bordered)
-                    .tint(marker?.kind == kind ? marker?.color.swiftUIColor ?? .accentColor : .secondary)
+                    .tint(store.permitsMarkers && marker?.kind == kind ? marker?.color.swiftUIColor ?? .accentColor : .secondary)
                     .accessibilityAddTraits(marker?.kind == kind ? [.isSelected] : [])
                 }
             }
-            if let current = marker {
+            if store.permitsMarkers, let current = marker {
                 ClipColorPalette(selection: Binding(get: { marker?.color ?? current.color }, set: {
-                    if marker?.kind == current.kind { marker?.color = $0 }
+                    if store.permitsMarkers, marker?.kind == current.kind { marker?.color = $0 }
                 }))
             }
         }
     }
     private func commit() async -> Bool {
-        await save(title, tags, [:], marker)
+        await save(title, tags, [:], store.permitsMarkers ? marker : note.marker)
     }
 }

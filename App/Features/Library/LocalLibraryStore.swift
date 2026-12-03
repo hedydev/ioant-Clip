@@ -16,6 +16,7 @@ import CloudKit
     private var signedPurchaseAccess: ClipPurchasePolicy.Access =
         Bundle.main.object(forInfoDictionaryKey: "ClipStoreProductID") as? String == "com.ioant.clip.pro.lifetime" ? .unverified : .notConfigured
     var localClipLimit: Int? { ClipPurchasePolicy.maximumLocalClips(for: purchaseAccess) }
+    var permitsMarkers: Bool { ClipPurchasePolicy.permitsMarkers(for: purchaseAccess) }
     var permitsCloudActivation: Bool { ClipPurchasePolicy.permitsCloudActivation(for: purchaseAccess) }
     var localClipLimitReached: Bool { localClipLimit.map { totalCount >= $0 } ?? false }
     @Published private(set) var captureWaitingForSpace = false
@@ -709,8 +710,15 @@ import CloudKit
         } catch { self.error = LibraryIssue(error); return nil }
     }
 
+    private var captureDefaultTag: String? {
+        let preference = ClipPreferencesScope.defaults.string(forKey: "ioant.clip.library.filter.v1") ?? "all"
+        if case .tag(let name) = TagFilter(preference: preference) { return name }
+        return nil
+    }
+
     func addClipAsync(_ part: NotePart, title: String? = nil, waitForSlot: Bool = false) async -> UUID? {
-        await write(waitForSlot: waitForSlot) { db in
+        let defaultTag = captureDefaultTag
+        return await write(waitForSlot: waitForSlot) { db in
             var library = NoteLibrary()
             guard library.add(part, title: title) != nil, let note = library.notes.first else { throw WebCapture.ImportError.empty }
             var media: [Int:URL] = [:]
@@ -718,7 +726,7 @@ import CloudKit
                 guard let asset = ref.asset else { throw ClipAssetStore.Failure.invalidReference }
                 media[0] = try db.assets.file(for: asset)
             }
-            return try db.insert(note, mediaFiles: media)
+            return try db.insert(note, mediaFiles: media, defaultTag: defaultTag)
         }
     }
 
@@ -738,9 +746,10 @@ import CloudKit
         }
     }
     func editClip(_ id: UUID, title: String, tags: [String], colors: [String:TagColor], marker: ClipMarker?, expected: EditBaseline) async -> Bool {
+        let allowedMarker = ClipPurchasePolicy.markerForEdit(access: purchaseAccess, existing: expected.marker, requested: marker)
         let result = await write { db in
             guard let record = try db.record(id), expected.matches(record.row) else { return false }
-            return try db.edit(id, expectedGeneration: record.generation, title: title, tags: tags, marker: marker, colors: colors, existingTagsOnly: true)
+            return try db.edit(id, expectedGeneration: record.generation, title: title, tags: tags, marker: allowedMarker, colors: colors, existingTagsOnly: true)
         }
         if result == false { error = LibraryIssue("error.editor.stale") }
         return result == true
@@ -836,6 +845,7 @@ import CloudKit
         guard !pending.isEmpty || captureRefreshPending else { return }
         captureDrainRunning = true
         let directories = pending
+        let defaultTag = captureDefaultTag
         let root = root
         let limit = localClipLimit
         Task {
@@ -843,7 +853,7 @@ import CloudKit
             let outcomes = await Task.detached(priority: .utility) {
                 directories.map { directory, source -> CaptureDrainOutcome in
                     do {
-                        let result = try ClipLocalRepository(root: root, create: false, maximumLocalClips: limit).drainInbox(directory)
+                        let result = try ClipLocalRepository(root: root, create: false, maximumLocalClips: limit).drainInbox(directory, defaultTag: defaultTag)
                         return CaptureDrainOutcome(source: source, state: result.failures.isEmpty ? .healthy : .partial(result.failures.count), imported: result.imported, blockedByLimit: result.blockedByLocalLimit)
                     } catch {
                         let failure = error as NSError
@@ -891,6 +901,7 @@ import CloudKit
         if captureInboxIssue != issue { captureInboxIssue = issue }
     }
     func importFile(_ fileURL: URL) async -> UUID? {
+        let defaultTag = captureDefaultTag
         // Keep the selected security scope alive through decode AND durable commit.
         guard !libraryWriteBusy else { error = LibraryIssue("error.library.busy"); return nil }
         let access = fileURL.startAccessingSecurityScopedResource()
@@ -911,7 +922,7 @@ import CloudKit
                 return await write(waitForSlot: true) { db in
                     var library = NoteLibrary()
                     guard library.add(part, title: title) != nil, let note = library.notes.first else { throw WebCapture.ImportError.empty }
-                    return try db.insert(note, mediaFiles: [0: fileURL])
+                    return try db.insert(note, mediaFiles: [0: fileURL], defaultTag: defaultTag)
                 }
             }
         } catch ClipAssetStore.Failure.tooLarge {

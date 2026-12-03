@@ -4,6 +4,7 @@ struct ClipListRow: View {
     @Environment(\.displayScale) private var displayScale
     @Environment(\.clipTheme) private var theme
     @EnvironmentObject private var language: LanguagePreferences
+    @EnvironmentObject private var store: LocalLibraryStore
     let note: ClipLocalRepository.Row
     let selecting: Bool
     let checked: Bool
@@ -30,7 +31,7 @@ struct ClipListRow: View {
                     .lineSpacing(2)
                     .lineLimit(2)
                     .overlay(alignment: .topLeading) {
-                        if let marker = note.marker {
+                        if store.permitsMarkers, let marker = note.marker {
                             Image(systemName: marker.kind.symbol)
                                 .font(.system(size: 10, weight: .semibold))
                                 .foregroundStyle(marker.color.swiftUIColor)

@@ -184,7 +184,7 @@ struct LibraryView: View {
         }
         .onChange(of: selected) { _, _ in copiedID = nil }
         .onChange(of: store.lastIncoming) { _, id in
-            if let id, !selecting { selected = id; compactColumn = .detail; tagFilter = .all; query = "" }
+            if let id, !selecting { selected = id; compactColumn = .detail; query = "" }
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: LocalFileImport.allowedTypes) { result in
             switch result {
@@ -380,7 +380,7 @@ struct LibraryView: View {
     }
 
     private func showSavedCapture(_ id: UUID) {
-        selected = id; compactColumn = .detail; tagFilter = .all; query = ""
+        selected = id; compactColumn = .detail; query = ""
     }
 
     func paste() {

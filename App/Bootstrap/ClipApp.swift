@@ -18,8 +18,15 @@ import Combine
         _language = StateObject(wrappedValue: language)
         _theme = StateObject(wrappedValue: theme)
     }
+    private var mainWindowTitle: String {
+        #if os(macOS)
+        ""
+        #else
+        ClipPreferencesScope.windowTitle
+        #endif
+    }
     var body: some Scene {
-        WindowGroup(ClipPreferencesScope.windowTitle, id: "clip-main") {
+        WindowGroup(mainWindowTitle, id: "clip-main") {
             AppThemeScope(preferences: theme) {
                 AppLocaleScope(preferences: language) { LibraryView().environmentObject(store).environmentObject(updates).environmentObject(purchase) }
             }

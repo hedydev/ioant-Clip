@@ -12,7 +12,7 @@ assert 'scene?.screen.bounds.size' in share and 'ShareURLPageLoader(viewport:' i
 assert 'ShareURLPageLoader(width: max(320, view.bounds.width))' not in share
 assert 'prefersDesktop ? .desktop : .mobile' in loader
 assert 'App/Resources/Brand.xcassets' in spec
-assert 'available/Math.ceil(naturalWidth)' in reader
+assert 'available/naturalWidth' in reader and "'transform','scale('" in reader
 keys=json.loads((root/"App/Localization/Localizable.xcstrings").read_text())["strings"]
 for key in ("share.supportedTitle","share.supportedPage","share.supportedLink","share.supportedItems"):
     assert len(keys[key]["localizations"])==5

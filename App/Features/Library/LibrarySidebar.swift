@@ -283,7 +283,30 @@ struct LibrarySidebar: View {
                 .accessibilityLabel(Text(verbatim: guideEntryTitle))
             }
             #endif
-            ToolbarItemGroup {
+            #if os(macOS)
+            ToolbarItem {
+                HStack(spacing: LayoutMetrics.medium) {
+                    libraryToolbarActions
+                }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.plain)
+                .foregroundStyle(theme.action)
+                .tint(theme.action)
+                .padding(.horizontal, LayoutMetrics.medium)
+                .padding(.vertical, LayoutMetrics.small)
+                .background(theme.panelSurface, in: Capsule())
+                .overlay { Capsule().strokeBorder(theme.divider, lineWidth: 1) }
+            }
+            #else
+            ToolbarItemGroup { libraryToolbarActions }
+            #endif
+        }
+        #if os(macOS)
+        .navigationSplitViewColumnWidth(min: 240, ideal: 300, max: 420)
+        #endif
+    }
+
+    @ViewBuilder private var libraryToolbarActions: some View {
                 #if os(iOS)
                 ExtensionStatusEntry(showingDetails: $extensionDetails)
                 #endif
@@ -295,6 +318,8 @@ struct LibrarySidebar: View {
                         Label("library.screenshot", systemImage: "camera.viewfinder")
                             .foregroundStyle(theme.action)
                     }
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
                     .help("library.screenshot")
                     .accessibilityIdentifier("clip-screenshot")
                 }
@@ -313,11 +338,6 @@ struct LibrarySidebar: View {
                     }.foregroundStyle(theme.action)
                 }
                     .accessibilityIdentifier("clip-settings")
-            }
-        }
-        #if os(macOS)
-        .navigationSplitViewColumnWidth(min: 240, ideal: 300, max: 420)
-        #endif
     }
 
     @ViewBuilder private func cloudActions(id: UUID, state: ClipCloudLocalState?) -> some View {

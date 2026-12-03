@@ -5,6 +5,7 @@ import PDFKit
 
 struct ClipExportMenu: View {
     @EnvironmentObject private var store: LocalLibraryStore
+    @Environment(\.clipTheme) private var theme
     let note: Note
     @State private var file: ClipExportFile?
     @State private var exporting = false
@@ -20,8 +21,12 @@ struct ClipExportMenu: View {
             Button { prepare(.pdf, share: true) } label: { Label("reader.export.sharePDF", systemImage: "square.and.arrow.up") }
         } label: {
             if busy { ProgressView().controlSize(.small) }
-            else { Label("reader.export", systemImage: "square.and.arrow.up") }
+            else { Label("reader.export", systemImage: "square.and.arrow.up").foregroundStyle(theme.action) }
         }
+        #if os(macOS)
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        #endif
         .disabled(busy)
         .fileExporter(isPresented: $exporting, document: file, contentType: file?.type ?? .data,
                       defaultFilename: file?.name) { result in

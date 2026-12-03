@@ -134,11 +134,13 @@ import WebKit
             try await PreviewGeometry.fitToViewport(of:narrow)
             let result=try await narrow.evaluateJavaScript("""
             (()=>{const p=document.querySelector('[data-ioant-layout=page]'),s=p.firstElementChild.getBoundingClientRect();
-            return [s.left,s.right,document.documentElement.scrollWidth,Number.parseFloat(getComputedStyle(document.body).zoom)||1];})()
+            const header=p.querySelector('header').getBoundingClientRect(), scale=s.width/1032;
+            return [s.left,s.right,document.documentElement.scrollWidth,Number.parseFloat(getComputedStyle(document.body).zoom)||1,
+                    header.width/scale,header.height/scale];})()
             """) as? [NSNumber]
-            guard let result,result.count==4,abs(result[0].doubleValue)<=2,
+            guard let result,result.count==6,abs(result[0].doubleValue)<=2,
                   abs(result[1].doubleValue-width)<=2,result[2].doubleValue<=width+2,
-                  result[3].doubleValue==1 else {throw NSError(domain:"TabletSingleScale",code:1,userInfo:[NSLocalizedDescriptionKey:String(describing:result)])}
+                  result[3].doubleValue==1,abs(result[4].doubleValue-1032)<=2,abs(result[5].doubleValue-65)<=2 else {throw NSError(domain:"TabletSingleScale",code:1,userInfo:[NSLocalizedDescriptionKey:String(describing:result)])}
         }
         print("PASS: actual 1032px tablet geometry uses single archive scaling")
         let part=NotePart(html:html,text:text)

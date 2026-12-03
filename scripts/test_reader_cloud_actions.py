@@ -5,7 +5,7 @@ lib=(root/"App/Features/Library/LibraryView.swift").read_text()
 sidebar=(root/"App/Features/Library/LibrarySidebar.swift").read_text()
 collapse=(root/"App/Features/Reader/ReaderCollapsingHeader.swift").read_text()
 web=(root/"App/Platform/WebKit/PreviewWebView.swift").read_text()
-toolbar=detail.split("ToolbarItemGroup {",1)[1].split("} else if loadingNote",1)[0]
+toolbar=detail.split("private func readerActions",1)[1].split("private enum ReaderTab",1)[0]
 assert toolbar.index('requestCloud(note.id)')<toolbar.index('editing = note')<toolbar.index('ClipExportMenu(note: note)')<toolbar.index('requestDelete(note.id)')
 assert 'ReaderCollapsingHeader(progress: scrollOffset / 160)' in detail
 assert 'height*(1-fraction)' in collapse and 'onScrollGeometryChange' in collapse

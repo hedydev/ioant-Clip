@@ -6,7 +6,9 @@ import SwiftUI
 /// defer to native window restoration; do not continuously resize user windows.
 struct MainWindowSizing: NSViewRepresentable {
     func makeNSView(context: Context) -> WindowProbe { WindowProbe() }
-    func updateNSView(_ nsView: WindowProbe, context: Context) {}
+    func updateNSView(_ nsView: WindowProbe, context: Context) {
+        nsView.window?.titleVisibility = .hidden
+    }
 
     final class WindowProbe: NSView {
         private static let migrationKey = "ioant.clip.window.initialSize.v2"

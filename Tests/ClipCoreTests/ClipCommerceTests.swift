@@ -27,6 +27,32 @@ final class ClipCommerceTests: XCTestCase {
         XCTAssertFalse(try db.hasLocalProTestClip())
     }
 
+    func testMarkerEntitlement() {
+        let favorite = ClipMarker(kind: .favorite, color: .red)
+        for access in [ClipPurchasePolicy.Access.free, .unverified, .notConfigured] {
+            XCTAssertFalse(ClipPurchasePolicy.permitsMarkers(for: access))
+            XCTAssertNil(ClipPurchasePolicy.markerForEdit(access: access, existing: nil, requested: favorite))
+            XCTAssertEqual(ClipPurchasePolicy.markerForEdit(access: access, existing: favorite, requested: nil), favorite)
+        }
+        XCTAssertTrue(ClipPurchasePolicy.permitsMarkers(for: .pro))
+        XCTAssertEqual(ClipPurchasePolicy.markerForEdit(access: .pro, existing: nil, requested: favorite), favorite)
+        XCTAssertNil(ClipPurchasePolicy.markerForEdit(access: .pro, existing: favorite, requested: nil))
+    }
+
+    func testCaptureDefaultTag() throws {
+        let root=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at:root) }
+        let db=try ClipLocalRepository(root:root)
+        XCTAssertTrue(try db.createTag(name:"Research",color:.purple))
+        let note=Note(title:"capture",parts:[.init(text:"fixture")])
+        try db.insert(note,defaultTag:"research")
+        XCTAssertEqual(try db.note(note.id)?.tags,["Research"])
+        let missing=Note(title:"missing",parts:[.init(text:"fixture")])
+        try db.insert(missing,defaultTag:"deleted")
+        XCTAssertEqual(try db.note(missing.id)?.tags,[])
+        XCTAssertEqual(try db.tagDefinitions().map(\.name),["Research"])
+    }
+
     func testPurchaseEvidence() {
         let id = "com.ioant.clip.pro.lifetime"
         func e(_ product: String, _ verified: Bool, _ kind: Bool, _ revoked: Bool) -> ClipPurchasePolicy.Evidence {

@@ -14,6 +14,7 @@ struct ClipDetailView: View {
     let requestCloud: (UUID) -> Void
     @Binding var importing: Bool
     let paste: () -> Void
+    @State private var pendingSourceLink: URL?
     @State private var tab: ReaderTab = .original
     @State private var scrollOffset: CGFloat = 0
 
@@ -24,6 +25,22 @@ struct ClipDetailView: View {
             if scrollOffset != bounded { scrollOffset = bounded }
         }
         #endif
+    }
+
+    @ViewBuilder private func readerActions(_ note: Note) -> some View {
+        Button { requestCloud(note.id) } label: {
+            Label("sync.icloud", systemImage: "icloud").foregroundStyle(theme.action)
+        }
+        .disabled(store.cloudBusy)
+        .accessibilityIdentifier("clip-reader-cloud")
+        Button { editing = note } label: {
+            Label("reader.edit", systemImage: "tag").foregroundStyle(theme.action)
+        }.disabled(store.libraryWriteBusy)
+        ClipExportMenu(note: note)
+            .foregroundStyle(theme.action).tint(theme.action)
+        Button(role: .destructive) { requestDelete(note.id) } label: {
+            Label("common.delete", systemImage: "trash").foregroundStyle(theme.action)
+        }.disabled(store.libraryWriteBusy)
     }
 
     private enum ReaderTab: Hashable { case original, media, links }
@@ -46,12 +63,30 @@ struct ClipDetailView: View {
                         if !note.tags.isEmpty { TagChipRow(tags: note.tags, color: store.color(for:)) }
                         RecommendedTagRow(note: note, existingTags: tags)
                             .id(note.id)
-                        if let source = note.parts.first?.sourceURL { Text(verbatim: source).font(.caption).foregroundStyle(.secondary).lineLimit(1).textSelection(.enabled) }
+                        if let source = note.parts.first?.sourceURL {
+                            HStack(spacing: LayoutMetrics.small) {
+                                Text(verbatim: source)
+                                    .font(.caption).foregroundStyle(.secondary)
+                                    .lineLimit(1).truncationMode(.tail)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                if let url = URL(string: source), ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
+                                   url.host != nil, url.user == nil, url.password == nil {
+                                    Button { pendingSourceLink = url } label: {
+                                        Label("reader.links.open", systemImage: "arrow.up.right")
+                                            .labelStyle(.iconOnly).font(.caption)
+                                            .foregroundStyle(theme.action)
+                                            .frame(minWidth: ClipControlMetrics.actionTarget, minHeight: ClipControlMetrics.actionTarget)
+                                            .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain).fixedSize()
+                                    .accessibilityIdentifier("clip-source-open")
+                                }
+                            }
+                        }
                     }.padding(LayoutMetrics.large)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(theme.chromeSurface)
                     }
-                    ClipThemeDivider()
                     Picker("reader.original", selection: $tab) {
                         Text("reader.original").tag(ReaderTab.original)
                         Text("reader.media").tag(ReaderTab.media)
@@ -62,7 +97,6 @@ struct ClipDetailView: View {
                     .padding(.horizontal, LayoutMetrics.large)
                     .padding(.vertical, LayoutMetrics.small)
                     .background(theme.chromeSurface)
-                    ClipThemeDivider()
                     ClipReaderContent(note: note, mode: mode,
                                       sheetParentSize: sheetParentSize)
                         .id(note.id)
@@ -72,14 +106,23 @@ struct ClipDetailView: View {
                         .padding(LayoutMetrics.small)
                         #endif
                 }.toolbar {
-                    ToolbarItemGroup {
-                        Button { requestCloud(note.id) } label: { Label("sync.icloud", systemImage: "icloud") }
-                            .disabled(store.cloudBusy)
-                            .accessibilityIdentifier("clip-reader-cloud")
-                        Button { editing = note } label: { Label("reader.edit", systemImage: "tag") }.disabled(store.libraryWriteBusy)
-                        ClipExportMenu(note: note)
-                        Button(role: .destructive) { requestDelete(note.id) } label: { Label("common.delete", systemImage: "trash") }.disabled(store.libraryWriteBusy)
+                    #if os(macOS)
+                    ToolbarItem {
+                        HStack(spacing: LayoutMetrics.medium) {
+                            readerActions(note)
+                        }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.plain)
+                        .foregroundStyle(theme.action)
+                        .tint(theme.action)
+                        .padding(.horizontal, LayoutMetrics.medium)
+                        .padding(.vertical, LayoutMetrics.small)
+                        .background(theme.panelSurface, in: Capsule())
+                        .overlay { Capsule().strokeBorder(theme.divider, lineWidth: 1) }
                     }
+                    #else
+                    ToolbarItemGroup { readerActions(note) }
+                    #endif
                 }
             } else if loadingNote {
                 ReaderLoadingView()
@@ -107,6 +150,7 @@ struct ClipDetailView: View {
             }
         }
         .background(theme.readerSurface)
+        .clipLinkConfirmation($pendingSourceLink)
         .onChange(of: current?.id) { _, _ in scrollOffset = 0 }
         .onChange(of: mode) { _, _ in scrollOffset = 0 }
     }

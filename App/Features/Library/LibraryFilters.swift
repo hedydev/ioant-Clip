@@ -71,7 +71,7 @@ struct LibraryFilters: View {
                     Image(systemName: icon(selection))
                         .foregroundStyle(theme.action)
                     title(selection).font(.body).lineLimit(1)
-                    Image(systemName: "chevron.down").font(.caption.weight(.medium))
+                    Image(systemName: "chevron.down").font(.system(size: 10, weight: .medium)).fixedSize()
                 }
                 .foregroundStyle(theme.action)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -105,6 +105,7 @@ struct LibraryFilters: View {
         }
         #if os(macOS)
         .menuStyle(.borderlessButton)
+        .fixedSize(horizontal: false, vertical: true)
         #endif
         .menuIndicator(.hidden)
         .accessibilityLabel(Text("library.filter"))

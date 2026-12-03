@@ -13,6 +13,10 @@ public enum ClipPurchasePolicy {
     public static func permitsCloudActivation(for access: Access) -> Bool {
         access == .pro || access == .notConfigured
     }
+    public static func permitsMarkers(for access: Access) -> Bool { access == .pro }
+    public static func markerForEdit(access: Access, existing: ClipMarker?, requested: ClipMarker?) -> ClipMarker? {
+        permitsMarkers(for: access) ? requested : existing
+    }
     public struct Evidence: Sendable {
         public let productID: String
         public let verified: Bool
