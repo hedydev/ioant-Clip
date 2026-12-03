@@ -128,7 +128,7 @@ struct LibrarySidebar: View {
             ClipThemeDivider()
             #endif
             if store.captureWaitingForSpace {
-                Button(action: upgradeForLimit) label: {
+                Button(action: upgradeForLimit) {
                     Label { Text(verbatim: language.localized("settings.purchase.captureWaiting")) }
                           icon: { Image(systemName: "tray") }
                         .font(.caption).foregroundStyle(.secondary)

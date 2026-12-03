@@ -35,23 +35,8 @@ struct ClipDetailView: View {
                             set: { plainPreview = $0; tab = .original }
                         ), copiedID: $copiedID)
                         if !note.tags.isEmpty { TagChipRow(tags: note.tags, color: store.color(for:)) }
-                        let suggestions = TagSuggestions.forNote(note, existingTags: tags).filter { suggestion in
-                            tags.contains { TagColor.key($0) == TagColor.key(suggestion) }
-                        }
-                        if !suggestions.isEmpty {
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 6) {
-                                    Text("tags.suggested").font(.caption).foregroundStyle(.secondary)
-                                    ForEach(suggestions, id: \.self) { tag in
-                                        Button {
-                                            Task { _ = await store.appendTag(tag, to: note.id) }
-                                        } label: {
-                                            Label(tag, systemImage: "plus").font(.caption)
-                                        }.buttonStyle(.bordered).disabled(store.libraryWriteBusy)
-                                    }
-                                }
-                            }
-                        }
+                        RecommendedTagRow(note: note, existingTags: tags)
+                            .id(note.id)
                         if let source = note.parts.first?.sourceURL { Text(verbatim: source).font(.caption).foregroundStyle(.secondary).lineLimit(1).textSelection(.enabled) }
                     }.padding(LayoutMetrics.large)
                     .frame(maxWidth: .infinity, alignment: .leading)

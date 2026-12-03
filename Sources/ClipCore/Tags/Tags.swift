@@ -93,37 +93,3 @@ public enum VisibleLibraryTags {
     }
 }
 
-/// Small deterministic offline rules. Suggestions are never applied automatically.
-public enum TagSuggestions {
-    public static func forNote(_ note: Note, existingTags: [String] = []) -> [String] {
-        var results: [String] = []
-        let assigned = Set(note.tags.map(TagColor.key))
-        func add(_ tag: String) {
-            let canonical = existingTags.first { TagColor.key($0) == TagColor.key(tag) } ?? tag
-            let key = TagColor.key(canonical)
-            guard !assigned.contains(key), !results.contains(where: { TagColor.key($0) == key }) else { return }
-            results.append(canonical)
-        }
-        let text = (note.title + "\n" + note.parts.map { String($0.text.prefix(6000)) }.joined(separator: "\n")).lowercased()
-        func has(_ words: [String]) -> Bool { words.contains { text.contains($0) } }
-        for part in note.parts {
-            let host = part.sourceURL.flatMap { URL(string: $0)?.host?.lowercased() } ?? ""
-            func domain(_ value: String) -> Bool { host == value || host.hasSuffix("." + value) }
-            if domain("spotify.com") || domain("music.apple.com") { add("Music") }
-            if domain("chatgpt.com") || domain("chat.openai.com") || domain("claude.ai") { add("AI Chat") }
-            if domain("github.com") || domain("gitlab.com") || domain("stackoverflow.com") { add("Development") }
-            if domain("youtube.com") || domain("bilibili.com") || domain("tiktok.com") || domain("douyin.com") { add("Video") }
-            if domain("wikipedia.org") { add("Reference") }
-            if host == "127.0.0.1" || host == "localhost" || host == "::1" { add("Local Project") }
-            if part.image != nil || part.captureMode == "viewport" { add("Image") }
-        }
-        if has(["开发进度","开发计划","build distribution","项目概览","pull request","unit test","单元测试","xcode","swiftui","代码审查","build succeeded"]) { add("Development") }
-        if has(["monthly listeners","popular releases","spotify","playlist","播放列表","月听众"]) { add("Music") }
-        if has(["会议纪要","meeting minutes","meeting agenda","会议议程"]) { add("Meeting") }
-        if has(["错题","练习题","知识点","学习笔记","study notes","practice questions"]) { add("Study") }
-        if has(["invoice","receipt no.","发票","订单编号"]) { add("Documents") }
-        // Prefer exact existing custom names when the title contains them.
-        for tag in existingTags where tag.count >= 3 && note.title.localizedCaseInsensitiveContains(tag) { add(tag) }
-        return Array(results.prefix(5))
-    }
-}

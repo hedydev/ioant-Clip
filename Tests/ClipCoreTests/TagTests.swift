@@ -29,6 +29,46 @@ final class TagTests: XCTestCase {
         XCTAssertEqual(TagSuggestions.forNote(note, existingTags: ["SoWhat"]), ["Development", "SoWhat"])
         XCTAssertTrue(TagSuggestions.forNote(Note(title: "hello", parts: [.init(text: "hello")])).isEmpty)
     }
+    func testBroadRecommendationsAndDistinctPalette() {
+        let names = TagSuggestions.categoryNames
+        XCTAssertEqual(Set(names.map(TagColor.key)).count,names.count)
+        XCTAssertEqual(Set(names.map { TagSuggestions.color(for:$0) }).count,names.count)
+        let note=Note(title:"SwiftUI video tutorial",parts:[.init(text:"unit test",sourceURL:"https://www.youtube.com/watch?v=example")])
+        let result=TagSuggestions.forNote(note)
+        XCTAssertTrue(result.contains("Video"))
+        XCTAssertTrue(result.contains("Development"))
+        XCTAssertEqual(result.count,Set(result.map(TagColor.key)).count)
+        XCTAssertFalse(TagSuggestions.forNote(note,dismissed:["video"]).contains("Video"))
+        XCTAssertEqual(TagSuggestions.forNote(Note(title:"hello",parts:[.init(text:"hello",sourceURL:"https://amazon.com.example.org")])),[])
+    }
+
+    func testDismissalsSurviveReopenAndUnassignWithoutChangingOtherClips() throws {
+        let root=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at:root) }
+        let first=Note(title:"Music",parts:[.init(text:"playlist",sourceURL:"https://open.spotify.com/artist/123")])
+        let second=Note(title:"Second",parts:[.init(text:"playlist")])
+        do {
+            let db=try ClipLocalRepository(root:root)
+            try db.insert(first); try db.insert(second)
+            XCTAssertTrue(try db.dismissTagSuggestion("Music",for:first.id))
+            XCTAssertFalse(try db.acceptTagSuggestion("Music",for:first.id,color:.pink))
+            XCTAssertTrue(try db.tagDefinitions().isEmpty)
+            XCTAssertTrue(try db.acceptTagSuggestion("Music",for:second.id,color:.pink))
+            XCTAssertEqual(try db.colors()["music"],.pink)
+            let record=try XCTUnwrap(db.record(second.id))
+            XCTAssertTrue(try db.edit(second.id,expectedGeneration:record.generation,title:second.title,tags:[],marker:nil,existingTagsOnly:true))
+        }
+        let db=try ClipLocalRepository(root:root)
+        XCTAssertEqual(try db.dismissedSuggestions(for:first.id),["music"])
+        XCTAssertEqual(try db.dismissedSuggestions(for:second.id),["music"])
+        XCTAssertTrue(TagSuggestions.forNote(first,dismissed:try db.dismissedSuggestions(for:first.id)).isEmpty)
+        XCTAssertEqual(try db.note(second.id)?.parts,second.parts)
+        let third=Note(title:"Third",parts:[.init(text:"playlist")])
+        try db.insert(third)
+        XCTAssertTrue(try db.acceptTagSuggestion("Music",for:third.id,color:.blue))
+        XCTAssertEqual(try db.colors()["music"],.pink)
+    }
+
     func testMergeRetainsGlobalTagColor() throws {
         var library = NoteLibrary()
         let a = try XCTUnwrap(library.add(.init(text: "a")))

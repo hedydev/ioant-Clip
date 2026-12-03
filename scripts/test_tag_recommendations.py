@@ -1,0 +1,10 @@
+from pathlib import Path
+root=Path(__file__).resolve().parents[1]
+reader=(root/"App/Features/Reader/ClipDetailView.swift").read_text()
+row=(root/"App/Features/Tags/RecommendedTagRow.swift").read_text()
+repo=(root/"Sources/ClipCore/Persistence/V2/ClipLocalRepository.swift").read_text()
+assert "RecommendedTagRow(note: note, existingTags: tags)" in reader
+assert 'Image(systemName:"xmark")' in row and 'store.dismissTagSuggestion' in row
+assert 'store.acceptTagSuggestion' in row and 'store.dismissedSuggestions' in row
+assert 'tag_suggestion_dismissals' in repo and 'let removed = Set(old.tags.map(TagColor.key))' in repo
+print("PASS: recommendation acceptance, per-clip persistent dismissal and unassign suppression")

@@ -731,6 +731,16 @@ import CloudKit
         if result == false { error = LibraryIssue("error.editor.stale") }
         return result == true
     }
+    func dismissedSuggestions(for id: UUID) async throws -> Set<String> {
+        try await read { try $0.dismissedSuggestions(for:id) }
+    }
+    func dismissTagSuggestion(_ tag: String, for id: UUID) async -> Bool {
+        await write { try $0.dismissTagSuggestion(tag,for:id) } == true
+    }
+    func acceptTagSuggestion(_ tag: String, for id: UUID) async -> Bool {
+        let color = TagSuggestions.color(for:tag)
+        return await write { try $0.acceptTagSuggestion(tag,for:id,color:color) } == true
+    }
     func appendTag(_ tag: String, to id: UUID) async -> Bool {
         let result = await write { try $0.appendTag(tag, to: id, existingOnly: true) }
         if result == false { error = LibraryIssue("error.editor.stale") }

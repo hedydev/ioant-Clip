@@ -125,6 +125,10 @@ public final class ClipLocalRepository {
                 CREATE TABLE IF NOT EXISTS tag_definitions (
                     id TEXT PRIMARY KEY, key TEXT UNIQUE NOT NULL, name TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS tag_suggestion_dismissals (
+                    note_id TEXT NOT NULL REFERENCES clips(id) ON DELETE CASCADE,
+                    key TEXT NOT NULL, PRIMARY KEY(note_id,key)
+                );
                 CREATE TABLE IF NOT EXISTS cloud_intents (
                     id TEXT PRIMARY KEY, account BLOB NOT NULL, clip_id TEXT NOT NULL,
                     payload BLOB NOT NULL, UNIQUE(account,clip_id)
@@ -251,12 +255,49 @@ public final class ClipLocalRepository {
             if changed {
                 try execute("UPDATE clips SET title=?, title_search=?, marker=?, generation=generation+1 WHERE id=?",
                             [.text(name), .text(Self.searchKey(name)), try marker.map { .blob(try encoder.encode($0)) } ?? .null, .text(id.uuidString)])
+                let removed = Set(old.tags.map(TagColor.key)).subtracting(normalized.map(TagColor.key))
+                for key in removed {
+                    try execute("INSERT OR IGNORE INTO tag_suggestion_dismissals VALUES (?,?)", [.text(id.uuidString),.text(key)])
+                }
                 try replaceTags(id, normalized)
             }
             for (name,color) in colors {
                 let key = TagColor.key(name)
                 guard !key.isEmpty else { continue }
                 try execute("INSERT OR REPLACE INTO tag_colors VALUES (?,?)", [.text(key), .blob(try encoder.encode(color))])
+            }
+            return true
+        }
+    }
+
+    public func dismissedSuggestions(for id: UUID) throws -> Set<String> {
+        Set(try query("SELECT key FROM tag_suggestion_dismissals WHERE note_id=?", [.text(id.uuidString)]) { string($0,0) })
+    }
+
+    @discardableResult public func dismissTagSuggestion(_ tag: String, for id: UUID) throws -> Bool {
+        let key = TagColor.key(tag)
+        guard !key.isEmpty else { return false }
+        return try transaction {
+            guard try generation(id) != nil else { return false }
+            try execute("INSERT OR IGNORE INTO tag_suggestion_dismissals VALUES (?,?)", [.text(id.uuidString),.text(key)])
+            return true
+        }
+    }
+
+    /// Only an explicit acceptance creates a global tag; existing colors win.
+    @discardableResult public func acceptTagSuggestion(_ tag: String, for id: UUID, color: TagColor) throws -> Bool {
+        let name = tag.trimmingCharacters(in:.whitespacesAndNewlines), key = TagColor.key(name)
+        guard !key.isEmpty else { return false }
+        return try transaction {
+            guard let current = try row(id), !(try dismissedSuggestions(for:id)).contains(key) else { return false }
+            if try tagDefinition(key:key) == nil {
+                _ = try ensureTag(name)
+                try execute("INSERT OR IGNORE INTO tag_colors VALUES (?,?)", [.text(key),.blob(try encoder.encode(color))])
+            }
+            let tags = Note.normalizedTags(current.tags + [name])
+            if tags != current.tags {
+                try replaceTags(id,tags)
+                try execute("UPDATE clips SET generation=generation+1 WHERE id=?", [.text(id.uuidString)])
             }
             return true
         }
@@ -490,6 +531,7 @@ public final class ClipLocalRepository {
         return try transaction {
             guard let current = try tagDefinition(key:key), current == expected else { return false }
             try execute("UPDATE clips SET generation=generation+1 WHERE id IN (SELECT note_id FROM clip_tags WHERE key=?)", [.text(key)])
+            try execute("INSERT OR IGNORE INTO tag_suggestion_dismissals SELECT note_id,key FROM clip_tags WHERE key=?", [.text(key)])
             try execute("DELETE FROM clip_tags WHERE key=?", [.text(key)])
             try execute("DELETE FROM tag_colors WHERE key=?", [.text(key)])
             try execute("DELETE FROM tag_definitions WHERE id=?", [.text(expected.id.uuidString)])
