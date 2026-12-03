@@ -16,7 +16,7 @@ let pingCount = 0, frames = [], timers = new Map(), timerID = 0, engineLoads = [
 let screenshot = {version:1,html:'<img>',text:'Screenshot',mode:'viewport'};
 const context = vm.createContext({
   document:{
-    documentElement:{dataset:{transport:'chromium'}},
+    documentElement:{dataset:{transport:'chromium',ready:'pending'}},
     createElement: tag => { assert.equal(tag,'script'); return {}; },
     head:{appendChild: script => { engineLoads.push(script.src); script.onload(); }},
     querySelector: selector => {assert.ok(elements[selector.slice(1)], selector);return elements[selector.slice(1)];},
@@ -50,6 +50,7 @@ const context = vm.createContext({
 vm.runInContext(fs.readFileSync(path.join(base,'Popup/popup.js'),'utf8'),context);
 async function check(){
   assert.equal(connection.textContent,undefined);
+  assert.equal(context.document.documentElement.dataset.ready,'pending');
   assert.equal(localeCalls,0);
   assert.equal(pingCount,0);
   assert.deepEqual(engineLoads,[]);
@@ -63,6 +64,7 @@ async function check(){
   await Promise.resolve();await Promise.resolve();
   assert.equal(pingCount,1); // Deliberately never resolves.
   assert.equal(localeCalls,1);
+  assert.equal(context.document.documentElement.dataset.ready,'ready');
   assert.equal(connection.textContent,'status_bridge_checking fixture');
   assert.ok(!Array.from(timers.values()).some(t=>t.delay===250));
   injectedResult={error:'error_empty'};

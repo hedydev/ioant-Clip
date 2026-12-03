@@ -16,6 +16,10 @@ assert 'src="../Icons/icon-48.png"' in html
 assert "CaptureEngine/" not in html
 assert 'data-platform="desktop"' in html
 assert 'data-transport="chromium"' in html
+assert 'data-ready="pending"' in html
+assert '<style id="popup-critical-css">\n'+(root/"Popup/popup.css").read_text()+'</style>' in html
+assert '<link rel="stylesheet"' not in html
+assert 'stroke-width="1.15"' in html
 assert '<script defer src="localization.js"></script>' in html
 assert '<script defer src="popup.js"></script>' in html
 assert 'min-width: 320px' in (root/"Popup/popup.css").read_text()

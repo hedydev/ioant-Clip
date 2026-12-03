@@ -40,6 +40,7 @@ if (typeof document !== 'undefined') {
   }
   async function save(mode) {
     if (busy) return;
+    document.documentElement.dataset.ready = 'ready';
     busy = true;
     updateCapabilities();
     showStatus(message('status_capturing'));
@@ -92,12 +93,16 @@ if (typeof document !== 'undefined') {
   // Double RAF allows a visible frame before optional work. A bounded fallback
   // also handles a browser that suspends RAF until its action popup is shown.
   updateCapabilities(false);
+  const revealMenu = () => {
+    document.documentElement.dataset.ready = 'ready';
+  };
   let initialized = false;
   const initialize = () => {
     if (initialized) return;
     initialized = true;
     clearTimeout(fallback);
     try { localizePopup(document); } catch {}
+    revealMenu();
     connectionStatus('status_bridge_checking');
     updateCapabilities();
     // Do not start a native process directly in a Chromium popup. Reuse the

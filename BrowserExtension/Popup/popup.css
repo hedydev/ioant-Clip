@@ -1,57 +1,114 @@
 :root {
   color-scheme: light dark;
   font: 13px -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-  --background: #f2f2f7;
-  --card: #fff;
-  --label: #1c1c1e;
-  --secondary: #636366;
-  --separator: #d1d1d6;
-  --pressed: #e8e8ed;
-  --success: #176b40;
-  --error: #b42318;
-  --focus: #007aff;
+  --background: #f9f9fb;
+  --card: #ffffff;
+  --label: #303039;
+  --secondary: #666571;
+  --separator: #e4e2e9;
+  --pressed: #f0ecf7;
+  --success: #286c49;
+  --error: #a43d42;
+  --focus: #765caa;
+  --placeholder: #e8e5ee;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #1c1c1e;
-    --card: #2c2c2e;
-    --label: #f5f5f7;
-    --secondary: #b0b0b5;
-    --separator: #45454a;
-    --pressed: #3a3a3c;
-    --success: #75dba0;
-    --error: #ff9b93;
-    --focus: #64a8ff;
+    --background: #242328;
+    --card: #2a2930;
+    --label: #eeedf3;
+    --secondary: #b5b2c0;
+    --separator: #414049;
+    --pressed: #393342;
+    --success: #8cd5a7;
+    --error: #ffaaa8;
+    --focus: #c5b2ed;
+    --placeholder: #44414d;
   }
 }
 * { box-sizing: border-box; }
-/* Chromium sizes action popups from their intrinsic document width.
-   A viewport-relative maximum feeds the provisional narrow width back
-   into layout, causing a permanently collapsed popup. */
+/* Keep intrinsic Chromium width, with a narrower iOS viewport override. */
 html { width: 320px; min-width: 320px; background: var(--background); }
 html[data-platform="ios"] { width: 320px; min-width: 0; max-width: 100%; }
-body { width: 100%; margin: 0; padding: 16px 12px 12px; background: var(--background); color: var(--label); }
-.brand { display: flex; align-items: center; gap: 11px; padding: 0 3px; margin-bottom: 17px; }
-.brand-mark { width: 32px; height: 32px; flex: none; object-fit: contain; }
+body { width: 100%; margin: 0; padding: 12px; background: var(--background); color: var(--label); }
+.brand { display: flex; align-items: center; gap: 9px; padding: 2px 4px 12px; }
+.brand-mark { width: 28px; height: 28px; flex: none; object-fit: contain; }
 .brand > div { flex: 1; min-width: 0; }
-h1 { margin: 0 0 3px; font-size: 18px; line-height: 1.25; font-weight: 600; letter-spacing: -.35px; white-space: nowrap; }
-.brand p { margin: 0; color: var(--secondary); font-size: 12px; line-height: 1.45; }
-.actions { background: var(--card); border-radius: 15px; overflow: hidden; }
-button { position: relative; display: flex; align-items: center; gap: 11px; width: 100%; min-height: 60px; padding: 11px 12px; margin: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; }
-button + button::before { position: absolute; content: ""; top: 0; left: 49px; right: 12px; height: 1px; background: var(--separator); }
+h1 { margin: 0 0 3px; font-size: 15px; line-height: 1.3; font-weight: 500; letter-spacing: -.2px; white-space: nowrap; }
+.brand p { margin: 0; color: var(--secondary); font-size: 11px; line-height: 1.45; min-height: 16px; overflow-wrap: anywhere; }
+.actions { position: relative; background: var(--card); border: 1px solid var(--separator); border-radius: 10px; overflow: hidden; }
+button { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 54px; padding: 9px 11px; margin: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+button + button::before { position: absolute; content: ""; top: 0; left: 10px; right: 10px; height: 1px; background: var(--separator); }
 button:hover:not(:disabled), button:active:not(:disabled) { background: var(--pressed); }
-button:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; border-radius: 8px; z-index: 1; }
-button:disabled { opacity: .45; cursor: default; }
-.action-icon { display: grid; place-items: center; flex: none; width: 26px; height: 30px; color: var(--focus); }
-.action-icon svg { width: 22px; height: 22px; }
-.action-copy { display: grid; gap: 4px; flex: 1; min-width: 0; }
-.action-title { font-size: 14px; line-height: 1.35; font-weight: 500; }
-.action-detail { font-size: 12px; line-height: 1.4; color: var(--secondary); overflow-wrap: break-word; }
-.chevron { flex: none; width: 10px; height: 17px; color: var(--secondary); opacity: .65; }
-#status { margin: 12px 3px 0; white-space: pre-line; overflow-wrap: anywhere; color: var(--secondary); font-size: 12px; line-height: 1.45; }
+button:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; border-radius: 6px; z-index: 1; }
+button:disabled { opacity: .48; cursor: default; }
+.action-icon { display: grid; place-items: center; flex: none; width: 22px; height: 24px; color: var(--focus); }
+.action-icon svg { width: 19px; height: 19px; }
+.action-copy { display: grid; gap: 3px; flex: 1; min-width: 0; }
+.action-title { font-size: 13px; line-height: 1.35; font-weight: 400; }
+.action-detail { font-size: 11px; line-height: 1.4; font-weight: 400; color: var(--secondary); overflow-wrap: break-word; }
+.chevron { flex: none; width: 8px; height: 14px; color: var(--secondary); opacity: .65; }
+#status { margin: 9px 3px 0; white-space: pre-line; overflow-wrap: anywhere; color: var(--secondary); font-size: 11px; line-height: 1.45; }
 #status:empty { display: none; }
-#status[data-state="success"] { color: var(--success); }
-#status[data-state="error"] { color: var(--error); }
-
-#connection[data-state="success"] { color: var(--success); }
-#connection[data-state="error"] { color: var(--error); }
+#status[data-state="success"], #connection[data-state="success"] { color: var(--success); }
+#status[data-state="error"], #connection[data-state="error"] { color: var(--error); }
+/* Static skeleton has the exact same row geometry as the final menu. 
+   Only the content is veiled; no duplicate controls or additional scroll area.
+   If scripts fail, the CSS-only timeout reveals readable fallback labels. */
+html[data-ready="pending"] .action-copy,
+html[data-ready="pending"] .action-icon,
+html[data-ready="pending"] .chevron,
+html[data-ready="pending"] #connection {
+  color: transparent;
+  animation: reveal-fallback 0s 600ms forwards;
+}
+html[data-ready="pending"] .action-icon { animation-name: reveal-icon; }
+html[data-ready="pending"] .chevron, html[data-ready="pending"] #connection { animation-name: reveal-secondary; }
+html[data-ready="pending"] .action-detail {
+  color: transparent;
+  animation: reveal-secondary 0s 600ms forwards;
+}
+html[data-ready="pending"] button { cursor: default; }
+html[data-ready="pending"] .action-copy::before,
+html[data-ready="pending"] .action-copy::after {
+  content: "";
+  position: absolute;
+  left: 43px;
+  height: 6px;
+  background: var(--placeholder);
+  border-radius: 3px;
+  pointer-events: none;
+  animation: hide-placeholder 0s 600ms forwards;
+}
+html[data-ready="pending"] .action-copy::before { top: 17px; width: 36%; }
+html[data-ready="pending"] .action-copy::after { top: 31px; width: 57%; height: 5px; }
+html[data-ready="pending"] .action-icon::before {
+  content: "";
+  width: 17px;
+  height: 17px;
+  border-radius: 5px;
+  background: var(--placeholder);
+  position: absolute;
+  pointer-events: none;
+  animation: hide-placeholder 0s 600ms forwards;
+}
+html[data-ready="pending"] #connection::after {
+  content: "";
+  display: block;
+  width: 64%;
+  height: 5px;
+  margin-top: -10px;
+  margin-bottom: 5px;
+  background: var(--placeholder);
+  border-radius: 3px;
+  animation: hide-placeholder 0s 600ms forwards;
+}
+@keyframes reveal-fallback { to { color: var(--label); } }
+@keyframes reveal-icon { to { color: var(--focus); } }
+@keyframes reveal-secondary { to { color: var(--secondary); } }
+@keyframes hide-placeholder { to { opacity: 0; } }
+html[data-ready="ready"] .action-copy { animation: appear .10s ease-out; }
+@keyframes appear { from { opacity: .6; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  html[data-ready="ready"] .action-copy { animation: none; }
+}
