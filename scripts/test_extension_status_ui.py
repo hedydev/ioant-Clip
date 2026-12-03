@@ -31,3 +31,14 @@ assert 'ClipControlMetrics.actionSymbol' in mac
 assert '.foregroundStyle(theme.action)' in mac
 assert '.fill(model.safariColor)' in mac and 'model.chromeRecentlyConnected ? Color.green : Color.secondary' in mac
 print("PASS: macOS and iOS share browser symbol and theme tint, semantic status colors unchanged")
+
+settings=(root/"App/Features/Settings/ExtensionSettingsSection.swift").read_text()
+assert '["-m","-A","-D","-vv","-i",id]' in model
+assert 'com.ioant.clip.store.macos.' in model and 'com.ioant.clip.macos.' in model
+assert 'share && elections == ["+"]' in model and 'share && elections == ["-"]' in model
+assert 'registeredStatus(bundle: safariBundle' in model
+assert 'model.shareSummary' in entry and 'model.shareColor' in entry
+assert 'extensionPointIdentifier=com.apple.share-services' in settings
+assert 'clip-open-share-settings' in settings
+assert 'registrationRows(model.safariRegistrations)' in settings and 'registrationRows(model.shareRegistrations)' in settings
+print("PASS: read-only all-version registry inspection, explicit Share election, settings jump and conservative fallback")

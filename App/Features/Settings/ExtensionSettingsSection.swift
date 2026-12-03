@@ -19,6 +19,10 @@ struct ExtensionSettingsSection: View {
             details("Safari", icon: "safari", status: model.safari.label,
                     description: "settings.extensions.safari.description")
             if model.safariIdentifier != nil { evidenceRow(model.safariEvidence) }
+            versionRow(model.safariVersion)
+            #if os(macOS)
+            registrationRows(model.safariRegistrations)
+            #endif
             #if os(macOS)
             Button {
                 Task { await openSafariPreferences() }
@@ -55,9 +59,29 @@ struct ExtensionSettingsSection: View {
             #endif
             Divider()
             details("Share", icon: "square.and.arrow.up",
-                    status: model.shareEmbedded ? "settings.extensions.shareAvailable" : "settings.extensions.notEmbedded",
+                    status: model.shareSummary,
                     description: "settings.extensions.share.description")
             if model.shareEmbedded { evidenceRow(model.shareEvidence) }
+            versionRow(model.shareVersion)
+            #if os(macOS)
+            registrationRows(model.shareRegistrations)
+            Button {
+                let target: String
+                if #available(macOS 15, *) {
+                    target = "x-apple.systempreferences:com.apple.ExtensionsPreferences?extensionPointIdentifier=com.apple.share-services"
+                } else {
+                    target = "x-apple.systempreferences:com.apple.ExtensionsPreferences?Sharing"
+                }
+                if let url = URL(string:target), NSWorkspace.shared.open(url) { return }
+                if let fallback = URL(string:"x-apple.systempreferences:com.apple.LoginItems-Settings.extension") {
+                    NSWorkspace.shared.open(fallback)
+                }
+            } label: { Text(verbatim: language.localized("settings.extensions.openShare")) }
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier("clip-open-share-settings")
+            Text(verbatim:language.localized("settings.extensions.shareManualPath")).font(.caption)
+                .foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+            #endif
             Divider()
             Button {
                 Task { await model.refresh() }
@@ -96,6 +120,32 @@ struct ExtensionSettingsSection: View {
             let e = error as NSError
             NSLog("Clip Safari settings failed: %@ (%ld)",e.domain,e.code)
             safariNotice = "settings.extensions.safariManualPath"
+        }
+    }
+    #endif
+
+    @ViewBuilder private func versionRow(_ version: String?) -> some View {
+        if let version {
+            LabeledContent {
+                Text(verbatim:version).monospacedDigit()
+            } label: { Text(verbatim:language.localized("settings.extensions.embeddedVersion")) }
+                .font(.caption)
+        }
+    }
+
+    #if os(macOS)
+    @ViewBuilder private func registrationRows(_ rows: [MacExtensionRegistration]) -> some View {
+        if !rows.isEmpty {
+            Text(verbatim:language.localized("settings.extensions.registeredVersions"))
+                .font(.caption).foregroundStyle(.secondary)
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                HStack {
+                    Text(verbatim:row.version).monospacedDigit()
+                    Text(verbatim:row.identifier).lineLimit(1).truncationMode(.middle)
+                    Spacer(minLength:0)
+                    Text(verbatim:row.election)
+                }.font(.caption2).foregroundStyle(.secondary)
+            }
         }
     }
     #endif

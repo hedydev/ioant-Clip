@@ -6,7 +6,7 @@ import AppKit
 
 @MainActor final class ExtensionStatusModel: ObservableObject {
     enum SafariStatus {
-        case checking, notEmbedded, unavailable, enabled, disabled, unknown
+        case checking, notEmbedded, unavailable, enabled, disabled, unknown, registeredUnverified, otherVersion
         var label: String {
             switch self {
             case .checking: "settings.extensions.checking"
@@ -15,6 +15,8 @@ import AppKit
             case .enabled: "settings.extensions.enabled"
             case .disabled: "settings.extensions.disabled"
             case .unknown: "settings.extensions.unknown"
+            case .registeredUnverified: "settings.extensions.registeredUnverified"
+            case .otherVersion: "settings.extensions.otherVersion"
             }
         }
     }
@@ -24,9 +26,14 @@ import AppKit
     @Published private(set) var safariEvidence: SharedExtensionEvidence?
     @Published private(set) var shareEvidence: SharedExtensionEvidence?
     @Published private(set) var shareEmbedded = false
+    @Published private(set) var safariVersion: String?
+    @Published private(set) var shareVersion: String?
+    @Published private(set) var shareStatus: SafariStatus = .checking
     #if os(macOS)
     @Published private(set) var chrome = ChromeExtensionEvidence(registration: .unknown, lastContact: nil)
     @Published private(set) var chromeInstalled = false
+    @Published private(set) var safariRegistrations: [MacExtensionRegistration] = []
+    @Published private(set) var shareRegistrations: [MacExtensionRegistration] = []
     #endif
 
     func refresh() async {
@@ -44,10 +51,25 @@ import AppKit
             (bundle.infoDictionary?["NSExtension"] as? [String: Any])?["NSExtensionPointIdentifier"] as? String
         }
         let safariBundle = embedded.first { extensionPoint($0) == "com.apple.Safari.web-extension" }
+        let shareBundle = embedded.first { extensionPoint($0) == "com.apple.share-services" }
         safariIdentifier = safariBundle?.bundleIdentifier
-        shareEmbedded = embedded.contains { extensionPoint($0) == "com.apple.share-services" }
+        shareEmbedded = shareBundle != nil
+        safariVersion = safariBundle.flatMap(Self.bundleVersion)
+        shareVersion = shareBundle.flatMap(Self.bundleVersion)
         #if os(macOS)
         refreshChrome()
+        // Match only Clip's known development and store IDs, not unrelated
+        // extensions. All registered versions/duplicates are requested.
+        let safariIDs = MacExtensionRegistration.identifiers(kind: "safari", current: safariIdentifier)
+        let shareIDs = MacExtensionRegistration.identifiers(kind: "share", current: shareBundle?.bundleIdentifier)
+        let registrations = await Task.detached(priority: .utility) {
+            MacExtensionRegistration.read(identifiers: safariIDs + shareIDs)
+        }.value
+        safariRegistrations = registrations.filter { safariIDs.contains($0.identifier) }
+        shareRegistrations = registrations.filter { shareIDs.contains($0.identifier) }
+        shareStatus = Self.registeredStatus(bundle: shareBundle, registrations: shareRegistrations, share: true)
+        #else
+        shareStatus = shareEmbedded ? .unavailable : .notEmbedded
         #endif
         guard let id = safariIdentifier else { safari = .notEmbedded; return }
         safari = .checking
@@ -61,13 +83,60 @@ import AppKit
                 safari = state.isEnabled ? .enabled : .disabled
             } else { safari = .unavailable }
             #endif
-        } catch { safari = .unknown }
+        } catch {
+            #if os(macOS)
+            safari = Self.registeredStatus(bundle: safariBundle, registrations: safariRegistrations, share: false)
+            #else
+            safari = .unknown
+            #endif
+        }
     }
+
+    private static func bundleVersion(_ bundle: Bundle) -> String? {
+        let version = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        let build = bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String
+        if let version, let build { return "\(version) (\(build))" }
+        return version ?? build
+    }
+
+    var shareSummary: String {
+        #if os(macOS)
+        return shareStatus.label
+        #else
+        return shareEmbedded ? "settings.extensions.shareAvailable" : "settings.extensions.notEmbedded"
+        #endif
+    }
+
+    var shareColor: Color {
+        switch shareStatus {
+        case .enabled: .green
+        case .disabled, .notEmbedded, .otherVersion: .orange
+        default: .secondary
+        }
+    }
+
+    #if os(macOS)
+    private static func registeredStatus(bundle: Bundle?, registrations: [MacExtensionRegistration], share: Bool) -> SafariStatus {
+        guard let bundle else { return .notEmbedded }
+        let path = bundle.bundleURL.resolvingSymlinksInPath().standardizedFileURL.path
+        let exact = registrations.filter { $0.identifier == bundle.bundleIdentifier && $0.path == path }
+        guard !exact.isEmpty else {
+            return registrations.isEmpty ? .unknown : .otherVersion
+        }
+        let elections = Set(exact.map(\.election))
+        // PluginKit election is not Safari's per-profile enablement.
+        // Share has an explicit user election; default/ambiguous remains unknown.
+        if share && elections == ["+"] { return .enabled }
+        if share && elections == ["-"] { return .disabled }
+        if elections == ["="] { return .otherVersion }
+        return .registeredUnverified
+    }
+    #endif
 
     var safariColor: Color {
         switch safari {
         case .enabled: .green
-        case .disabled, .notEmbedded: .orange
+        case .disabled, .notEmbedded, .otherVersion: .orange
         default: .secondary
         }
     }
@@ -147,6 +216,78 @@ struct ChromeExtensionEvidence: Equatable {
             date = Date(timeIntervalSince1970: timestamp)
         } else { date = nil }
         return Self(registration: status, lastContact: date)
+    }
+}
+#endif
+
+#if os(macOS)
+/// Read-only, bounded PluginKit diagnostics. No registry writes, no browser
+/// profile inspection, and no assumption that a default election is enabled.
+struct MacExtensionRegistration: Equatable, Sendable {
+    let identifier: String
+    let version: String
+    let election: String
+    let path: String?
+
+    static func identifiers(kind: String, current: String?) -> [String] {
+        Array(Set(["com.ioant.clip.macos."+kind, "com.ioant.clip.store.macos."+kind] + [current].compactMap { $0 })).sorted()
+    }
+
+    static func parse(_ output: String, identifier: String) -> [Self] {
+        let escaped = NSRegularExpression.escapedPattern(for: identifier)
+        guard let header = try? NSRegularExpression(pattern: "^\\s*([+\\-!=?]?)\\s*"+escaped+"\\(([^)]+)\\)") else { return [] }
+        var result: [Self] = []
+        var election: String?, version: String?, path: String?
+        func finish() {
+            if let election, let version {
+                result.append(.init(identifier: identifier, version: version, election: election, path: path))
+            }
+        }
+        for raw in output.components(separatedBy: .newlines) {
+            let line = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            let ns = line as NSString
+            if let match = header.firstMatch(in: line, range: NSRange(location: 0,length: ns.length)) {
+                finish()
+                let symbol = ns.substring(with: match.range(at: 1))
+                election = symbol.isEmpty ? "?" : symbol
+                version = String(ns.substring(with: match.range(at: 2)).prefix(64))
+                path = nil
+            } else if line.hasPrefix("Path = "), election != nil {
+                let value = String(line.dropFirst(7))
+                if value.hasPrefix("/") && value.hasSuffix(".appex") {
+                    path = URL(fileURLWithPath: value).resolvingSymlinksInPath().standardizedFileURL.path
+                }
+            }
+        }
+        finish()
+        return result
+    }
+
+    static func read(identifiers: [String]) -> [Self] {
+        var result: [Self] = []
+        for id in identifiers {
+            guard !Task.isCancelled else { return [] }
+            let process = Process()
+            let pipe = Pipe()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/pluginkit")
+            process.arguments = ["-m","-A","-D","-vv","-i",id]
+            process.standardOutput = pipe
+            process.standardError = FileHandle.nullDevice
+            // Scope to exact IDs; verbose output is ordinarily very small.
+            // A bounded timeout also protects against oversized output.
+            do { try process.run() } catch { continue }
+            let reader = pipe.fileHandleForReading
+            let deadline = Date().addingTimeInterval(2)
+            while process.isRunning && Date() < deadline && !Task.isCancelled {
+                Thread.sleep(forTimeInterval: 0.025)
+            }
+            if process.isRunning { process.terminate(); try? reader.close(); continue }
+            let data = reader.readDataToEndOfFile()
+            try? reader.close()
+            guard process.terminationStatus == 0, data.count <= 1024*1024 else { continue }
+            result += parse(String(decoding: data, as: UTF8.self), identifier: id)
+        }
+        return result
     }
 }
 #endif
