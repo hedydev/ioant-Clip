@@ -3,6 +3,10 @@
 import json, os, subprocess, sys, tempfile
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
+# Match the noninteractive ILS build environment initialization.
+username=subprocess.check_output(["/usr/bin/id","-un"],text=True).strip()
+assert username
+os.environ.update(USER=username,LOGNAME=username)
 subprocess.run([sys.executable,"scripts/prepare_capture_extensions.py"],cwd=root,check=True)
 generated=root/"GeneratedExtensions"
 spec=json.loads((generated/"project.yml").read_text())
