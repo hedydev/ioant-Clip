@@ -14,3 +14,11 @@ Use `App/DesignSystem/Presentation/ClipSheet.swift` and `ModalScrollPage` for al
 ## Media scope
 
 Keep media capture metadata-only and playback/export native: embedded or stored files and safely observed direct media URLs. Otherwise show the source link. Enhanced video parsing/downloading and Media Engine/Server integration are paused; do not add external resolver processes, credentials or server dependencies to Clip unless the product owner reauthorizes that scope. See docs/MEDIA-DISCOVERY.md.
+
+## Feature ownership and maintainability
+
+Keep new code in its feature-owned directory, not in a catch-all folder or the application entry point. Mac and iOS share domain logic; isolate AppKit/UIKit/SafariServices/StoreKit adapters at the platform boundary. Put shared design tokens and reusable visual controls in DesignSystem; keep business decisions in their owning feature or ClipCore. Capture, library/navigation, reader, tags, commerce, persistence, sync, extension status and screenshot capture are separate responsibilities.
+
+Review handwritten source files once they approach 400 lines; when a file exceeds roughly 600 lines or accumulates unrelated responsibilities, prefer a cohesive extraction before adding further unrelated behavior. These are review thresholds, not a mechanical line-count gate: generated bundles, localization catalogs, fixtures and cohesive algorithms are exceptions. Keep a single owner for database transactions, application state and purchase entitlements. Splitting files must not create duplicate stores, circular dependencies, or unsafe access to private storage. Keep platform-specific implementation out of the pure domain core.
+
+Refactor in small independently tested commits. Preserve database schema, persisted keys, user data, bundle IDs, entitlement policy, browser extension identity, native navigation and ILS packaging. Document module ownership when moving code. Run core tests and affected feature regression tests, then build both Apple targets for shared-code changes. Do not report runtime or physical-device acceptance from compilation alone. See docs/ARCHITECTURE.md for the staged decomposition priorities.

@@ -39,3 +39,20 @@ Main macOS window defaults to 1200 x 800 pt, minimum content 760 x 480 pt. MainW
 
 ## Product identity migration
 Current Xcode project ioant-Clip, schemes ioant-Clip-macOS/iOS, Swift package ClipCore, bundle IDs com.ioant.clip.macos/iOS, capture host com.ioant.clip.capture. The current signing preflight targets new IDs. Existing model names and JSON keys remain stable for Codable compatibility, no data schema migration. Mac daily Application Support/ioant-Note remains the single data owner and both host aliases target that inbox; migration relaunch gracefully stops the old app first. iOS simulator review copies the old library bytes into the new app sandbox only if absent; no automatic merging or removal. Real device sandbox transfer is not implemented. Repository URL/workspace/MCP key retained pending separate migration of infrastructure. New export suffix .ioantclip.json; existing JSON imports still work.
+
+## Module boundaries and staged decomposition (2026-12-04)
+
+The directory structure is feature-oriented; it is not yet a set of independently compiled feature packages. Package.swift exposes one ClipCore library, while the XcodeGen app targets compile App and Sources/ClipCore for both Mac and iOS. Treat the following as proposed staged source-level refactoring, not as a completed migration.
+
+| Existing owner | Proposed decomposition |
+|---|---|
+| App/Features/Library/LocalLibraryStore.swift | Keep the single observable store and lifecycle. Extract capture inbox/import coordination, tag operations, commerce gating, cloud coordination, and read/query use cases into feature-owned files/services with explicit dependencies. |
+| Sources/ClipCore/Persistence/V2/ClipLocalRepository.swift | Preserve the repository as the single transaction boundary. Separate SQLite/schema helpers, clip reads/writes, tag persistence, and cloud queue/checkpoint operations. Never create competing database owners or change the schema solely for refactoring. |
+| App/Features/Library/LibraryView.swift and LibrarySidebar.swift | Keep native navigation and existing interaction; extract cohesive presentation/actions only as needed. |
+| App/Platform/WebKit/PreviewWebView.swift | Separate web view construction/warmup, navigation lifecycle, viewport geometry and performance diagnostics. Preserve offline security and generation-scoped cancellation. |
+| App/Features/Settings/PurchasePaywallView.swift | Move reusable Pro palette, badge, and button style into App/DesignSystem/Commerce; keep purchase views and StoreKit decisions separate. |
+| BrowserExtension and Extensions | Continue using feature-owned capture engine source modules and deterministic generation; never hand-edit the generated bundle as an alternative source. |
+
+New feature files belong under the existing owning directories. Prefer 100–400 lines for ordinary handwritten views/services when cohesive; inspect files near 400 lines and prioritize >600-line mixed-responsibility owners. Generated resources, catalogs, fixtures, and legitimately cohesive implementations are not subject to arbitrary splitting. Folder boundaries come first; introducing separate SwiftPM targets or frameworks requires a dependency review and build/signing validation.
+
+Acceptance for each structural change: no behavior or persisted-data changes, tests for affected operations, builds of both Apple platforms when shared source changes, and explicit runtime validation where warranted. Preserve the single state owner and single repository transaction boundary. Existing architecture history above is retained for context; current implementation and tests are authoritative.
