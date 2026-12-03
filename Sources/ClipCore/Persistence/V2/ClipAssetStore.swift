@@ -98,8 +98,21 @@ public struct ClipAssetStore: Sendable {
     }
 
     public func data(for reference: ClipAssetReference) throws -> Data {
-        let url = try file(for: reference)
-        return try Data(contentsOf: url, options: .mappedIfSafe)
+        // Read and verify the same bytes in one pass. Previously file(for:)
+        // hashed the file and data(for:) reopened it for a second read.
+        let url = try location(reference)
+        try Self.requireDirectory(root)
+        try Self.requireDirectory(url.deletingLastPathComponent())
+        let values = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
+        guard values.isRegularFile == true, values.isSymbolicLink != true,
+              let size = values.fileSize, Int64(size) == reference.byteCount else { throw Failure.corruptAsset }
+        let input = try FileHandle(forReadingFrom: url)
+        defer { try? input.close() }
+        var bytes = Data()
+        bytes.reserveCapacity(min(size, 16 * 1024 * 1024))
+        let actual = try Self.hash(input: input, maxBytes: reference.byteCount) { bytes.append($0) }
+        guard actual == reference else { throw Failure.corruptAsset }
+        return bytes
     }
 
     /// Only the exclusive V2 repository maintenance transaction may call this.
@@ -166,7 +179,14 @@ public struct ClipAssetStore: Sendable {
         guard values.isDirectory == true, values.isSymbolicLink != true else { throw Failure.invalidDirectory }
     }
     private static func hex(_ digest: SHA256.Digest) -> String {
-        digest.map { String(format: "%02x", $0) }.joined()
+        let alphabet = Array("0123456789abcdef".utf8)
+        var output: [UInt8] = []
+        output.reserveCapacity(64)
+        for byte in digest {
+            output.append(alphabet[Int(byte >> 4)])
+            output.append(alphabet[Int(byte & 15)])
+        }
+        return String(decoding: output, as: UTF8.self)
     }
     private static func hash(input: FileHandle, maxBytes: Int64, consume: (Data) throws -> Void) throws -> ClipAssetReference {
         var hasher = SHA256()

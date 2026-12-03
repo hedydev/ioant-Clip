@@ -1,6 +1,6 @@
 import Foundation
 import WebKit
-#if os(iOS) && DEBUG
+#if DEBUG
 import os
 #endif
 #if os(macOS)
@@ -11,6 +11,11 @@ final class PreviewCoordinator: NSObject, WKNavigationDelegate {
     private var loadedHTML: String?
     private var pendingNavigation: WKNavigation?
     var onLoad: ((Bool) -> Void)?
+    var onFirstDisplay: (() -> Void)?
+    private var firstDisplayTask: Task<Void, Never>?
+    private var documentGeneration = 0
+    private var navigationFinished = false
+    private var firstDisplayDelivered = false
     var onLink: ((URL) -> Void)?
     var onSize: ((CGFloat) -> Void)?
     #if os(iOS)
@@ -30,7 +35,13 @@ final class PreviewCoordinator: NSObject, WKNavigationDelegate {
 
     func render(_ html: String, in view: WKWebView, force: Bool = false) {
         guard force || loadedHTML != html else { return }
+        firstDisplayTask?.cancel()
+        firstDisplayTask = nil
+        documentGeneration += 1
+        navigationFinished = false
+        firstDisplayDelivered = false
         loadedHTML = html
+        ReaderPerformance.mark("webkit_start")
         // Invalidate in-flight geometry from the previous document even
         // when navigation starts before the old async measure completes.
         measureGeneration += 1
@@ -44,13 +55,80 @@ final class PreviewCoordinator: NSObject, WKNavigationDelegate {
         }
     }
 
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        guard let navigation, navigation === pendingNavigation else { return }
+        ReaderPerformance.mark("webkit_commit")
+        prepareFirstDisplay(webView, waitForDOM: true)
+    }
+
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard let navigation, navigation === pendingNavigation else { return }
+        navigationFinished = true
         finish(navigation, succeeded: true)
+        ReaderPerformance.mark("webkit_finish")
+        if onFirstDisplay != nil && !firstDisplayDelivered {
+            // Export and merged-block sizing continue to use full navigation.
+            // Standalone reader reveals after DOM readiness and mobile fit.
+            prepareFirstDisplay(webView, waitForDOM: false)
+        }
         #if os(iOS)
         layoutChanged(webView)
         #else
         measure(webView)
         #endif
+    }
+
+    private func prepareFirstDisplay(_ view: WKWebView, waitForDOM: Bool) {
+        guard onFirstDisplay != nil, !firstDisplayDelivered, firstDisplayTask == nil else { return }
+        let generation = documentGeneration
+        firstDisplayTask = Task { @MainActor [weak self, weak view] in
+            guard let self, let view else { return }
+            defer {
+                if self.documentGeneration == generation {
+                    self.firstDisplayTask = nil
+                    // A failed early probe must fall back to completed navigation,
+                    // not leave a permanent loading overlay.
+                    if self.navigationFinished && !self.firstDisplayDelivered {
+                        self.deliverFirstDisplay()
+                    }
+                    #if os(iOS)
+                    if self.navigationFinished { self.layoutChanged(view) }
+                    #endif
+                }
+            }
+            do {
+                if waitForDOM {
+                    let ready = try await view.callAsyncJavaScript("""
+                    return await new Promise(resolve => {
+                        const ready = () => !!document.body && !!document.body.firstChild;
+                        if (document.readyState !== 'loading') { resolve(ready()); return; }
+                        document.addEventListener('DOMContentLoaded', () => resolve(ready()), {once:true});
+                        setTimeout(() => resolve(false), 2500);
+                    });
+                    """, arguments: [:], in: nil, contentWorld: .defaultClient) as? Bool
+                    guard ready == true || self.navigationFinished else { return }
+                }
+                guard !Task.isCancelled, self.documentGeneration == generation else { return }
+                #if os(iOS)
+                let width = view.bounds.width
+                guard width > 0 else { return }
+                try await PreviewGeometry.fitToViewport(of: view)
+                guard !Task.isCancelled, self.documentGeneration == generation else { return }
+                self.measuredWidth = width
+                #endif
+                self.deliverFirstDisplay()
+            } catch {
+                // A new navigation or process exit invalidates the probe.
+                // Completed-navigation fallback preserves the previous behavior.
+            }
+        }
+    }
+
+    private func deliverFirstDisplay() {
+        guard !firstDisplayDelivered, let onFirstDisplay else { return }
+        firstDisplayDelivered = true
+        ReaderPerformance.mark("first_display")
+        onFirstDisplay()
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) {
@@ -62,6 +140,9 @@ final class PreviewCoordinator: NSObject, WKNavigationDelegate {
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        firstDisplayTask?.cancel()
+        firstDisplayTask = nil
+        documentGeneration += 1
         pendingNavigation = nil
         loadedHTML = nil
         measureGeneration += 1
@@ -76,7 +157,7 @@ final class PreviewCoordinator: NSObject, WKNavigationDelegate {
 
     func layoutChanged(_ view: WKWebView) {
         #if os(iOS)
-        guard pendingNavigation == nil, view.bounds.width > 0,
+        guard pendingNavigation == nil, firstDisplayTask == nil, view.bounds.width > 0,
               abs(view.bounds.width - measuredWidth) > 0.5 else { return }
         measuredWidth = view.bounds.width
         measureGeneration += 1
@@ -120,6 +201,11 @@ final class PreviewCoordinator: NSObject, WKNavigationDelegate {
     private func finish(_ navigation: WKNavigation?, succeeded: Bool) {
         guard let navigation, navigation === pendingNavigation else { return }
         pendingNavigation = nil
+        if !succeeded {
+            firstDisplayTask?.cancel()
+            firstDisplayTask = nil
+            documentGeneration += 1
+        }
         onLoad?(succeeded)
     }
 
@@ -136,12 +222,50 @@ final class PreviewCoordinator: NSObject, WKNavigationDelegate {
         decisionHandler(["about", "data"].contains(scheme) ? .allow : .cancel)
     }
 }
-func previewWebView(_ coordinator: PreviewCoordinator) -> WKWebView {
+/// A single empty reader view warms the WebContent process while the library
+/// is idle. Never preload user content or share a view with an export.
+@MainActor private enum ReaderWebViewWarmup {
+    static var view: LayoutAwarePreviewWebView?
+    static var attempted = false
+}
+
+@MainActor private func makePreviewWebView() -> LayoutAwarePreviewWebView {
     let config = WKWebViewConfiguration(); config.websiteDataStore = .nonPersistent(); config.defaultWebpagePreferences.allowsContentJavaScript = false
-    let view = LayoutAwarePreviewWebView(frame: .zero, configuration: config)
+    return LayoutAwarePreviewWebView(frame: .zero, configuration: config)
+}
+
+@MainActor func warmReaderWebView() {
+    guard !ReaderWebViewWarmup.attempted else { return }
+    ReaderWebViewWarmup.attempted = true
+    let view = makePreviewWebView()
+    ReaderWebViewWarmup.view = view
+    view.loadHTMLString("<!doctype html><html><body></body></html>", baseURL: nil)
+}
+
+@MainActor func previewWebView(_ coordinator: PreviewCoordinator, reuseWarmReader: Bool = false) -> WKWebView {
+    let view: LayoutAwarePreviewWebView
+    if reuseWarmReader {
+        ReaderWebViewWarmup.attempted = true
+        view = ReaderWebViewWarmup.view ?? makePreviewWebView()
+        ReaderWebViewWarmup.view = nil
+        view.stopLoading()
+    } else {
+        view = makePreviewWebView()
+    }
     view.navigationDelegate = coordinator
     view.layoutCoordinator = coordinator
     return view
+}
+
+enum ReaderPerformance {
+    static func mark(_ stage: String) {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--clip-reader-performance-probe") {
+            let uptime = ProcessInfo.processInfo.systemUptime
+            Logger(subsystem:"com.ioant.clip.reader.performance",category:"timing").notice("CLIP_READER_PERF stage=\(stage,privacy:.public) uptime=\(uptime,privacy:.public)")
+        }
+        #endif
+    }
 }
 
 final class LayoutAwarePreviewWebView: WKWebView {

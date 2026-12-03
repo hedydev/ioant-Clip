@@ -9,11 +9,13 @@ struct HTMLPreview: NSViewRepresentable {
     var onSize: ((CGFloat) -> Void)? = nil
     var forwardVerticalWheel = false
     var onScroll: ((CGFloat) -> Void)? = nil
+    var onFirstDisplay: (() -> Void)? = nil
     func makeCoordinator() -> PreviewCoordinator { PreviewCoordinator() }
-    func makeNSView(context: Context) -> WKWebView { previewWebView(context.coordinator) }
+    func makeNSView(context: Context) -> WKWebView { previewWebView(context.coordinator, reuseWarmReader: true) }
     func updateNSView(_ view: WKWebView, context: Context) {
         (view as? LayoutAwarePreviewWebView)?.forwardVerticalWheel = forwardVerticalWheel
         context.coordinator.onLoad = onLoad
+        context.coordinator.onFirstDisplay = onFirstDisplay
         context.coordinator.onLink = onLink
         context.coordinator.onSize = onSize
         context.coordinator.render(html, in: view)
@@ -27,15 +29,17 @@ struct HTMLPreview: UIViewRepresentable {
     var onSize: ((CGFloat) -> Void)? = nil
     var forwardVerticalWheel = false
     var onScroll: ((CGFloat) -> Void)? = nil
+    var onFirstDisplay: (() -> Void)? = nil
     func makeCoordinator() -> PreviewCoordinator { PreviewCoordinator() }
     func makeUIView(context: Context) -> WKWebView {
-        let view = previewWebView(context.coordinator)
+        let view = previewWebView(context.coordinator, reuseWarmReader: true)
         context.coordinator.observeReaderScroll(view)
         return view
     }
     func updateUIView(_ view: WKWebView, context: Context) {
         context.coordinator.onReaderScroll = onScroll
         context.coordinator.onLoad = onLoad
+        context.coordinator.onFirstDisplay = onFirstDisplay
         context.coordinator.onLink = onLink
         context.coordinator.onSize = onSize
         context.coordinator.render(html, in: view)
@@ -53,13 +57,23 @@ struct ReaderHTMLPreview: View {
     @State private var loadedHTML: String?
     @State private var succeeded = false
 
+    private func markFirstDisplay() {
+        loadedHTML = html
+        succeeded = true
+        onReady?()
+    }
+
     var body: some View {
         let finished = loadedHTML == html
         HTMLPreview(html: html, onLoad: { success in
+            // Sized merged blocks and exports still wait for full completion.
+            // A standalone reader has a separate first-display callback.
+            if success && onSize == nil { return }
             loadedHTML = html
             succeeded = success
             if success { onReady?() }
-        }, onLink: { pendingLink = $0 }, onSize: onSize, forwardVerticalWheel: forwardVerticalWheel, onScroll: readerScroll)
+        }, onLink: { pendingLink = $0 }, onSize: onSize, forwardVerticalWheel: forwardVerticalWheel, onScroll: readerScroll,
+           onFirstDisplay: onSize == nil ? { markFirstDisplay() } : nil)
         .opacity(finished && succeeded ? 1 : 0)
         .accessibilityHidden(!finished || !succeeded)
         .clipLinkConfirmation($pendingLink)

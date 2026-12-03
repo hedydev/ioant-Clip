@@ -13,17 +13,26 @@ struct LibraryView: View {
     @ObservedObject private var screenCapture = ScreenCaptureController.shared
     #endif
     @State private var selected: UUID? = {
-        #if DEBUG && os(iOS) && targetEnvironment(simulator)
+        #if DEBUG
         let args = ProcessInfo.processInfo.arguments
+        if let index = args.firstIndex(of:"--clip-reader-performance-probe"),
+           args.indices.contains(index+1) { return UUID(uuidString:args[index+1]) }
+        #if os(iOS) && targetEnvironment(simulator)
         if let index = args.firstIndex(of:"--clip-reader-geometry-probe"),
            args.indices.contains(index+1) { return UUID(uuidString:args[index+1]) }
+        #endif
         #endif
         return nil
     }()
     @State private var loaded: (id: UUID, note: Note?)?
     @State private var copiedID: UUID?
     @AppStorage("ioant.clip.library.plainPreview.v1") private var plainPreview = false
-    @State private var compactColumn: NavigationSplitViewColumn = .sidebar
+    @State private var compactColumn: NavigationSplitViewColumn = {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--clip-reader-performance-probe") { return .detail }
+        #endif
+        return .sidebar
+    }()
     @State private var checked = Set<UUID>()
     @State private var selecting = false
     @AppStorage("ioant.clip.library.search.v1") private var query = ""
@@ -168,13 +177,19 @@ struct LibraryView: View {
         .onPreferenceChange(SheetParentSizeKey.self) { size in
             if size.width > 0 && size.height > 0 { sheetParentSize = size }
         }
+        .task {
+            try? await Task.sleep(for: .milliseconds(150))
+            if !Task.isCancelled && selected == nil { warmReaderWebView() }
+        }
         .task(id: detailRequest) { [request = detailRequest] in
             guard let id = request.id else {
                 if !Task.isCancelled { loaded = nil }
                 return
             }
             do {
+                ReaderPerformance.mark("read_start")
                 let note = try await store.loadNote(id)
+                ReaderPerformance.mark("read_finish")
                 guard !Task.isCancelled, request == detailRequest else { return }
                 if loaded?.id != id || loaded?.note != note { loaded = (id, note) }
             } catch {

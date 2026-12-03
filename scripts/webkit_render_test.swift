@@ -71,12 +71,15 @@ import Foundation
             view.frame = NSRect(origin:.zero,size:size)
             defer { view.stopLoading(); window.contentView = nil; window.close() }
             var loaded: Bool?
-            coordinator.onLoad = { loaded = $0 }
+            var firstDisplayMs: Double?
             let navigationStart = ContinuousClock.now
+            coordinator.onLoad = { loaded = $0 }
+            coordinator.onFirstDisplay = { firstDisplayMs = elapsed(navigationStart) }
             coordinator.render(document,in:view)
             let deadline = Date().addingTimeInterval(30)
-            while loaded == nil && Date() < deadline { try await Task.sleep(for:.milliseconds(20)) }
-            guard loaded == true else { throw TestError.navigationFailed }
+            while (loaded == nil || firstDisplayMs == nil) && Date() < deadline { try await Task.sleep(for:.milliseconds(20)) }
+            guard loaded == true, let firstDisplayMs else { throw TestError.navigationFailed }
+            print(String(format:"READER_FIRST_DISPLAY blocks=%d elapsed=%.2fms",count,firstDisplayMs))
             let navMs = elapsed(navigationStart)
             let geometry = try await PreviewGeometry.contentSize(of:view)
             let snapshotStart = ContinuousClock.now

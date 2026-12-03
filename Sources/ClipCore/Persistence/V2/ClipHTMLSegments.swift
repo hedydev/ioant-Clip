@@ -65,6 +65,7 @@ public struct ClipHTMLSegments: Codable, Equatable, Sendable {
         guard byteCount >= 0, segments.count <= Self.maximumPayloads * 2 + 1,
               !segments.isEmpty else { throw ClipAssetStore.Failure.corruptAsset }
         var result = Data()
+        result.reserveCapacity(min(byteCount, 32 * 1024 * 1024))
         for segment in segments {
             try Task.checkCancellation()
             let count = segment.asset.byteCount

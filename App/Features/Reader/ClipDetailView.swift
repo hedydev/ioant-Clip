@@ -221,11 +221,13 @@ private struct ClipReaderContent: View {
                 let result: Prepared
                 switch mode {
                 case .original:
+                    ReaderPerformance.mark("prepare_start")
                     var documents: [String] = []
                     for part in note.parts {
                         guard !Task.isCancelled else { return nil }
                         documents.append(Note.document(for:part))
                     }
+                    ReaderPerformance.mark("prepare_finish")
                     result = .blocks(documents,retainWhenInactive:documents.count == 1 &&
                                      (documents.first?.utf8.count ?? 0) <= 16 * 1024 * 1024)
                 case .media: result = .media(ClipMediaSection.group(note.media))

@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "title": "Optimize offline reader first display and verify native WebKit geometry, rebuild daily clients",
+  "steps": [
+    {
+      "name": "asset_and_reader_tests",
+      "runtime": "bash",
+      "script": "scripts/test_reader_first_display.sh",
+      "timeoutSeconds": 600
+    },
+    {
+      "name": "webkit_geometry",
+      "runtime": "bash",
+      "script": "scripts/test_ios_share_reader.sh",
+      "timeoutSeconds": 600
+    },
+    {
+      "name": "webkit_performance",
+      "runtime": "bash",
+      "script": "scripts/run_v2_reader_scale.sh",
+      "timeoutSeconds": 300
+    },
+    {
+      "name": "build_mac",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/build_capture_extensions_mac.sh",
+      "timeoutSeconds": 900
+    },
+    {
+      "name": "build_ios",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/build_capture_extensions_simulator.sh",
+      "timeoutSeconds": 900
+    },
+    {
+      "name": "activate_mac",
+      "runtime": "bash",
+      "script": "scripts/relaunch_v2_mac.sh",
+      "timeoutSeconds": 120
+    },
+    {
+      "name": "activate_simulators",
+      "runtime": "python",
+      "script": "scripts/relaunch_daily_simulators.py",
+      "timeoutSeconds": 720
+    }
+  ],
+  "artifacts": []
+}
