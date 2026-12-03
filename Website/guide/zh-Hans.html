@@ -9,6 +9,7 @@
 body.guide-page{margin:0;background:var(--guide-bg);color:var(--guide-text);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;overflow-wrap:anywhere}
 main.guide-content{max-width:820px;width:100%;min-height:0;margin:0 auto;padding:clamp(16px,4vw,32px)}
 .guide-content .guide-heading{padding:8px 0 24px;background:transparent;border:0}
+.guide-content .guide-brand-mark{display:block;width:52px;height:52px;margin:0 0 16px}
 .guide-content h1{color:var(--guide-text);font-size:clamp(26px,4.5vw,39px);line-height:1.2;font-weight:620;margin:0 0 12px;letter-spacing:-.025em}
 .guide-content p{margin:0;color:var(--guide-sub);font-size:15px;line-height:1.65}
 .guide-content section{padding:22px 0;margin:0;border:0;border-top:1px solid var(--guide-line);border-radius:0;background:transparent;scroll-margin-top:16px}
@@ -26,7 +27,15 @@ main.guide-content{max-width:820px;width:100%;min-height:0;margin:0 auto;padding
 .guide-content .capture-note{margin-top:14px;font-size:13px}
 @media(max-width:360px){main.guide-content{padding:16px}.guide-content section{padding:18px 0}.guide-content li{padding:8px}.guide-content h2{font-size:17px}}
 </style></head>
-<body class="guide-page"><main class="guide-content"><header class="guide-heading"><h1>开始使用 Clip</h1><p>默认本地使用。浏览器扩展和 iCloud 均可选，按需开启。</p></header>
+<body class="guide-page"><main class="guide-content"><header class="guide-heading"><svg class="guide-brand-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" aria-hidden="true">
+  <defs>
+    <linearGradient id="clip-tile" x1="100%" y1="0%" x2="0%" y2="100%"><stop stop-color="#F4EDFE"/><stop offset="1" stop-color="#E0D9FC"/></linearGradient>
+    <linearGradient id="clip-c" gradientUnits="userSpaceOnUse" x1="492" y1="196" x2="492" y2="864"><stop stop-color="#48337C"/><stop offset="1" stop-color="#371F6E"/></linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="226" fill="url(#clip-tile)"/>
+  <path d="M704.539 721.371 A286 286 0 1 1 687.052 320.833" fill="none" stroke="url(#clip-c)" stroke-width="96"/>
+  <path d="M746 390H908L768 578H606Z" fill="#BC90FD"/>
+</svg><h1>开始使用 Clip</h1><p>默认本地使用。浏览器扩展和 iCloud 均可选，按需开启。</p></header>
 <section data-for="all" id="start"><h2><svg class="symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14v16H5zM9 9h6m-6 4h6m-6 4h4"/></svg>基础采集 · 无需插件</h2><p>在其他应用复制内容，再到 Clip 粘贴。iPhone 或 iPad 如弹出粘贴授权，按需允许即可。本地使用无需登录。</p><ol><li>复制内容</li><li>在 Clip 中粘贴</li><li>在收藏列表查看结果</li></ol></section>
 <section data-for="mac" id="macSafari"><h2><svg class="symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15 8-2 5-5 2 2-5z"/></svg>Safari · 内置扩展</h2><p>扩展随支持扩展的 Clip 客户端安装，无需单独下载。在 Safari 中启用，并仅授权需要采集的网站。</p><ol><li>Safari → 设置 → 扩展</li><li>启用 ioant-Clip，允许所选网站访问</li><li>打开 Clip 扩展，选择采集方式</li></ol></section>
 <section data-for="mac" id="chrome"><h2><svg class="symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18m0-18a15 15 0 0 0 0 18"/></svg>Chrome · 独立扩展</h2><p>内部测试使用 DMG 的 Chrome 文件夹中的 ZIP 与 Bridge 安装说明。直接保存需要 Native Messaging 通信桥接，目前不会自动安装，尚未通过扩展商店分发。</p><ol><li>将扩展 ZIP 解压到固定目录</li><li>chrome://extensions → 开发者模式 → 加载已解压的扩展</li><li>按 Chrome/README.txt 说明为已安装的 Clip 配置通信桥接</li><li>打开 Clip 扩展，选择采集方式</li></ol></section>

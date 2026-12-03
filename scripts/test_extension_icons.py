@@ -34,8 +34,10 @@ def check_png(path, size):
     rows = [pixels[i:i+1+4*size] for i in range(0, len(pixels), 1+4*size)]
     assert all(row[0] == 0 for row in rows), path
     colors = {tuple(row[i:i+4]) for row in rows for i in range(1, len(row), 4)}
-    assert (0, 0, 0, 0) in colors and (249, 244, 231, 255) in colors, path
-    assert (13, 43, 33, 255) in colors and (72, 211, 121, 255) in colors, path
+    assert (0, 0, 0, 0) in colors, path
+    assert any(224 <= r <= 244 and 217 <= g <= 237 and 252 <= b <= 254 and a == 255 for r,g,b,a in colors), path
+    assert any(55 <= r <= 72 and 31 <= g <= 51 and 110 <= b <= 124 and a == 255 for r,g,b,a in colors), path
+    assert (188, 144, 253, 255) in colors, path
 
 def check_icons(directory):
     manifest = json.loads((directory / "manifest.json").read_text())
