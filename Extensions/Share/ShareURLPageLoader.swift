@@ -10,13 +10,14 @@ import WebKit
     private var script = ""
     private static let maxBytes = 8 * 1024 * 1024
 
-    init(width: CGFloat) {
+    init(viewport: CGSize, prefersDesktop: Bool) {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
         #if os(iOS)
-        config.defaultWebpagePreferences.preferredContentMode = .mobile
+        config.defaultWebpagePreferences.preferredContentMode = prefersDesktop ? .desktop : .mobile
         #endif
-        webView = WKWebView(frame: CGRect(x: 0, y: 0, width: width, height: 760), configuration: config)
+        webView = WKWebView(frame: CGRect(x: 0, y: 0,
+            width: min(8192,max(320,viewport.width)), height: min(8192,max(320,viewport.height))), configuration: config)
         super.init()
         webView.navigationDelegate = self
     }

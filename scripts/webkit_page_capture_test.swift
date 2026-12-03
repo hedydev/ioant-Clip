@@ -97,6 +97,29 @@ import WebKit
                   (values["right"] ?? .infinity) <= width+1 else { throw NSError(domain:"MobileResizeFit",code:1,userInfo:[NSLocalizedDescriptionKey:dimensions ?? "no dimensions"]) }
             print("PASS: resized archive width",width)
         }
+        // Narrow legacy capture must use the actual iPad detail viewport,
+        // not retain a 320-point strip with an unused black region.
+        let tabletObserver=Observer()
+        narrow.navigationDelegate=tabletObserver
+        narrow.loadHTMLString(Note.document(for:NotePart(html:"""
+        <div data-ioant-layout="page" data-ioant-layout-version="2" data-ioant-frame="1" style="width:370px;padding:24px;border:1px solid gray;background:#fff"><div style="width:320px;min-height:600px;position:relative;background:#fff"><p>Legacy narrow capture</p></div></div>
+        """,text:"Legacy narrow capture")),baseURL:nil)
+        try await wait(tabletObserver)
+        for width in [760.0, 1024.0, 390.0, 820.0] {
+            narrowWindow.setContentSize(NSSize(width:width,height:760))
+            narrow.frame=NSRect(x:0,y:0,width:width,height:760)
+            try await PreviewGeometry.fitToViewport(of:narrow)
+            let result=try await narrow.evaluateJavaScript("""
+            (()=>{const s=document.querySelector('[data-ioant-layout=page]').firstElementChild.getBoundingClientRect();
+            return [s.left,s.right,document.documentElement.scrollWidth,innerWidth];})()
+            """) as? [NSNumber]
+            guard let result,result.count==4,abs(result[0].doubleValue)<=2,
+                  abs(result[1].doubleValue-width)<=2,result[2].doubleValue<=width+2,
+                  abs(result[3].doubleValue-width)<=2 else {
+                throw NSError(domain:"TabletArchiveFit",code:1,userInfo:[NSLocalizedDescriptionKey:String(describing:result)])
+            }
+        }
+        print("PASS: narrow archive fits iPad detail width and rotates back to phone without horizontal overflow")
         let part=NotePart(html:html,text:text)
         let preview=previewWebView(PreviewCoordinator())
         let previewObserver=Observer()

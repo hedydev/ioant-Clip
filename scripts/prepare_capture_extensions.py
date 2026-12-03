@@ -69,6 +69,8 @@ for platform, suffix in (("macOS","macos"), ("iOS","ios")):
         share_sources = extension_sources("iOSShareSources","Extensions/Share/ShareViewController.swift",localized=True)
         shutil.copyfile(root / "Extensions/Share/ShareURLPageLoader.swift", generated / "iOSShareSources/ShareURLPageLoader.swift")
         share_sources.append({"path":str(preprocessor.relative_to(root)), "buildPhase":"resources"})
+        # Reuse the exact app brand asset, not a separately rendered icon.
+        share_sources.append({"path":"App/Resources/Brand.xcassets", "buildPhase":"resources"})
         targets[share] = {"type":"app-extension","platform":"iOS","sources":share_sources,"settings":{"base":{"PRODUCT_BUNDLE_IDENTIFIER":extension_prefix+".share","INFOPLIST_FILE":"Config/ShareExtension-Info.plist","CODE_SIGN_ENTITLEMENTS":"Config/CaptureExtension.entitlements","APPLICATION_EXTENSION_API_ONLY":"YES","SKIP_INSTALL":"YES","TARGETED_DEVICE_FAMILY":"1,2"}}}
         deps.append({"target":share,"embed":True})
     if production:

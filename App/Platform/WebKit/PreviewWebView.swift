@@ -213,6 +213,15 @@ final class LayoutAwarePreviewWebView: WKWebView {
                 page.style.setProperty('border-radius','0','important');
                 page.style.setProperty('width',Math.ceil(width)+'px','important');
                 body.style.setProperty('margin','0','important');
+                body.style.setProperty('padding','0','important');
+                // Fixed archives retain their captured geometry. Fit the
+                // actual stage in both directions, including a narrow legacy
+                // capture opened on iPad. Never use the share sheet's width.
+                const naturalWidth = Math.max(1,Math.ceil(width));
+                const available = Math.max(1, viewport);
+                body.style.setProperty('width',Math.ceil(naturalWidth)+'px','important');
+                body.style.setProperty('zoom',String(available/Math.ceil(naturalWidth)),'important');
+                return true;
             }
         }
         const available = Math.max(1, viewport);
