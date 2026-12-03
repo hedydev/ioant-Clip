@@ -10,7 +10,7 @@ import re
 import subprocess
 
 IDS = {
-    "macos": ("com.ioant.clip", "com.ioant.clip.store.macos.safari"),
+    "macos": ("com.ioant.clip", "com.ioant.clip.store.macos.safari", "com.ioant.clip.store.macos.share"),
     "ios": ("com.ioant.clip", "com.ioant.clip.store.ios.safari", "com.ioant.clip.store.ios.share"),
 }
 GROUP = "group.com.ioant.clip"

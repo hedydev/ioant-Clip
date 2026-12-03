@@ -152,8 +152,7 @@ def check(mode, app, team, version, build, identity):
 
     prefix = "com.ioant.clip.store." + ("macos" if mac else "ios") if store else bundle
     expected = {prefix + ".safari": "com.apple.Safari.web-extension"}
-    if not mac:
-        expected[prefix + ".share"] = "com.apple.share-services"
+    expected[prefix + ".share"] = "com.apple.share-services"
     plug_ins = base / "PlugIns"
     found = {}
     for ext in plug_ins.glob("*.appex"):
@@ -184,7 +183,7 @@ def check(mode, app, team, version, build, identity):
         if ext_id.endswith(".share"):
             attrs = ext_info["NSExtension"]["NSExtensionAttributes"]
             script = attrs["NSExtensionJavaScriptPreprocessingFile"] + ".js"
-            require((ebase / script).is_file(), "Share extension preprocessor missing")
+            require(((ebase/"Resources" if mac else ebase) / script).is_file(), "Share extension preprocessor missing")
         found[ext_id] = True
     require(set(found) == set(expected), "Missing Clip Safari/Share extensions")
 

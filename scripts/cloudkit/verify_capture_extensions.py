@@ -63,7 +63,7 @@ if production:
     assert main_info["CFBundleIdentifier"] == "com.ioant.clip" and main_authorized
 prefix = ("com.ioant.clip.store." if production else "com.ioant.clip.") + ("macos" if mac else "ios")
 expected = {prefix+".safari":"com.apple.Safari.web-extension"}
-if not mac: expected[prefix+".share"]="com.apple.share-services"
+expected[prefix+".share"]="com.apple.share-services"
 seen = set()
 for extension in (base/"PlugIns").glob("*.appex"):
     extbase = extension/"Contents" if mac else extension
@@ -81,7 +81,7 @@ for extension in (base/"PlugIns").glob("*.appex"):
     if bundle.endswith(".share"):
         attributes = info["NSExtension"]["NSExtensionAttributes"]
         assert attributes["NSExtensionActivationRule"]["NSExtensionActivationSupportsWebPageWithMaxCount"] == 1
-        script = extbase / (attributes["NSExtensionJavaScriptPreprocessingFile"] + ".js")
+        script = (extbase/"Resources" if mac else extbase) / (attributes["NSExtensionJavaScriptPreprocessingFile"] + ".js")
         assert "var ExtensionPreprocessingJS" in script.read_text()
         print("PASS: Share extension bundles Safari page preprocessing")
     seen.add(bundle)

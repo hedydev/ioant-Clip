@@ -17,7 +17,7 @@ def inspect(platform, app):
     assert info.get("ClipCloudKitSmoke")=="NO"
     assert info.get("ClipCloudKitUIReview")=="NO"
     expected = {bundle+".safari":"com.apple.Safari.web-extension"}
-    if not mac: expected[bundle+".share"]="com.apple.share-services"
+    expected[bundle+".share"]="com.apple.share-services"
     seen = set()
     for ext in (base/"PlugIns").glob("*.appex"):
         extbase = ext/"Contents" if mac else ext
@@ -37,7 +37,7 @@ def inspect(platform, app):
             assert (resources/"CaptureEngine/injected.js").is_file()
         else:
             attrs=data["NSExtension"]["NSExtensionAttributes"]
-            assert (extbase/(attrs["NSExtensionJavaScriptPreprocessingFile"]+".js")).is_file()
+            assert ((extbase/"Resources" if mac else extbase)/(attrs["NSExtensionJavaScriptPreprocessingFile"]+".js")).is_file()
         print("PASS: embedded extension",identifier,flush=True)
         seen.add(identifier)
     assert seen==set(expected), "extension set incomplete"

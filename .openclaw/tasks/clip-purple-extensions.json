@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "title": "Validate purple default and three capture channels; activate iOS and Mac",
+  "steps": [
+    {
+      "name": "theme_extension_contract",
+      "runtime": "bash",
+      "script": "scripts/test_purple_extension_contract.sh",
+      "timeoutSeconds": 180
+    },
+    {
+      "name": "build_ios",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/build_capture_extensions_simulator.sh",
+      "timeoutSeconds": 900
+    },
+    {
+      "name": "activate_iphone_ipad",
+      "runtime": "python",
+      "script": "scripts/relaunch_daily_simulators.py",
+      "timeoutSeconds": 720
+    },
+    {
+      "name": "build_mac",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/build_capture_extensions_mac.sh",
+      "timeoutSeconds": 900
+    },
+    {
+      "name": "activate_mac",
+      "runtime": "bash",
+      "script": "scripts/relaunch_v2_mac.sh",
+      "timeoutSeconds": 120
+    }
+  ],
+  "artifacts": []
+}

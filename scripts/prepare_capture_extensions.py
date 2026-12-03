@@ -73,6 +73,16 @@ for platform, suffix in (("macOS","macos"), ("iOS","ios")):
         share_sources.append({"path":"App/Resources/Brand.xcassets", "buildPhase":"resources"})
         targets[share] = {"type":"app-extension","platform":"iOS","sources":share_sources,"settings":{"base":{"PRODUCT_BUNDLE_IDENTIFIER":extension_prefix+".share","INFOPLIST_FILE":"Config/ShareExtension-Info.plist","CODE_SIGN_ENTITLEMENTS":"Config/CaptureExtension.entitlements","APPLICATION_EXTENSION_API_ONLY":"YES","SKIP_INSTALL":"YES","TARGETED_DEVICE_FAMILY":"1,2"}}}
         deps.append({"target":share,"embed":True})
+    else:
+        share = target + "-Share"
+        share_resources = generated / "macOSShareResources"
+        share_resources.mkdir(exist_ok=True)
+        preprocessor = share_resources / "ClipPageCapture.js"
+        preprocessor.write_text((source / "CaptureEngine/injected.js").read_text() + "\n" + (root / "Extensions/Share/PageCaptureBridge.js").read_text())
+        share_sources = extension_sources("macOSShareSources","Extensions/Share/MacShareViewController.swift",localized=True)
+        share_sources += [{"path":str(preprocessor.relative_to(root)),"buildPhase":"resources"},{"path":"App/Resources/Brand.xcassets","buildPhase":"resources"}]
+        targets[share] = {"type":"app-extension","platform":"macOS","sources":share_sources,"settings":{"base":{"PRODUCT_BUNDLE_IDENTIFIER":extension_prefix+".share","INFOPLIST_FILE":"Config/MacShareExtension-Info.plist","CODE_SIGN_ENTITLEMENTS":"Config/MacSafariExtension.entitlements","APPLICATION_EXTENSION_API_ONLY":"YES","SKIP_INSTALL":"YES","ENABLE_HARDENED_RUNTIME":"YES"}}}
+        deps.append({"target":share,"embed":True})
     if production:
         for dep in deps:
             targets[dep["target"]]["settings"]["base"]["SWIFT_ACTIVE_COMPILATION_CONDITIONS"] = "$(inherited) CLIP_CLOUDKIT_PRODUCTION"
