@@ -27,6 +27,7 @@ struct PurchasePaywallSheet: View {
 
 private struct PurchasePaywallView: View {
     @EnvironmentObject private var purchase: ClipPurchaseController
+    @EnvironmentObject private var store: LocalLibraryStore
     @EnvironmentObject private var language: LanguagePreferences
     @Environment(\.clipTheme) private var theme
     @Environment(\.dismiss) private var dismiss
@@ -73,8 +74,8 @@ private struct PurchasePaywallView: View {
         VStack(spacing: 0) {
             HStack(spacing: LayoutMetrics.small) {
                 Spacer(minLength: 0)
-                planHeader("settings.purchase.planFree", active: purchase.access == .free)
-                planHeader("settings.purchase.planPro", active: purchase.access == .pro)
+                planHeader("settings.purchase.planFree", active: store.purchaseAccess == .free)
+                planHeader("settings.purchase.planPro", active: store.purchaseAccess == .pro)
             }
             .padding(.bottom, LayoutMetrics.small)
             Divider()
@@ -142,8 +143,8 @@ private struct PurchasePaywallView: View {
         VStack(spacing: LayoutMetrics.medium) {
             Text(verbatim: language.localized("settings.purchase.planLifetime"))
                 .font(.caption).foregroundStyle(.secondary)
-            if purchase.access == .pro {
-                Label { Text(verbatim: language.localized("settings.purchase.restored")) } icon: { Image(systemName:"checkmark.circle") }
+            if store.purchaseAccess == .pro {
+                Label { Text(verbatim: language.localized(store.localProTestEnabled && purchase.access != .pro ? "settings.purchase.localTestPro" : "settings.purchase.pro")) } icon: { Image(systemName:"checkmark.circle") }
                     .foregroundStyle(theme.success)
                 Button(language.localized("common.done")) { dismiss() }
                     .buttonStyle(.borderedProminent)

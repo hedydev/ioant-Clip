@@ -25,6 +25,11 @@ import Combine
             }
                 .defaultAppStorage(ClipPreferencesScope.defaults)
                 .onReceive(purchase.$access) { store.updatePurchaseAccess($0) }
+                .task(id: store.permitsCloudActivation) {
+                    if store.permitsCloudActivation, let account = store.activeCloudAccount {
+                        _ = await store.verifyV2CloudAccount(account)
+                    }
+                }
                 .task { await purchase.observeTransactions() }
                 .task { await purchase.recoverUnfinishedTransactions() }
                 .task(id: scenePhase) {

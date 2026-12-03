@@ -9,7 +9,8 @@ struct PurchaseSettingsSection: View {
     @State private var showingPaywall = false
 
     private var statusKey: String {
-        switch purchase.access {
+        if store.localProTestEnabled && purchase.access != .pro { return "settings.purchase.localTestPro" }
+        switch store.purchaseAccess {
         case .notConfigured: "settings.purchase.preview"
         case .unverified: "settings.purchase.unverified"
         case .free: "settings.purchase.free"

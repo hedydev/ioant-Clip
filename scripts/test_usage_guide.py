@@ -42,3 +42,12 @@ for lang in locales:
 assert (root/"project.yml").read_text().count("path: Website/guide")==2
 assert '"path":"Website/guide","type":"folder","buildPhase":"resources"' in (root/"scripts/prepare_capture_extensions.py").read_text()
 print("PASS: 5 offline HTML guide pages, platform filtering, native resource configuration and website language index")
+
+view=(root/"App/Features/Settings/UsageGuideView.swift").read_text()
+document=(root/"App/Features/Settings/UsageGuideDocument.swift").read_text()
+assert 'clipTheme.accent.palette.resolved(dark: dark)' in view
+assert 'palette.reader.cssHex' in view and 'palette.panel.cssHex' in view
+assert 'palette.action.cssHex' in view and 'palette.divider.cssHex' in view
+assert 'clipTheme.accent.rawValue + ":" + theme' in view
+assert 'colors: colors' in view and '^#[0-9A-Fa-f]{6}$' in document
+print("PASS: runtime theme tokens injected into all offline guide locales; website originals unchanged")

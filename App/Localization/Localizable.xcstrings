@@ -7071,6 +7071,41 @@
         }
       }
     },
+    "settings.purchase.localTestPro": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro · local test access"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro · 本地测试权益"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro · 本機測試權益"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro・ローカルテスト権限"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro · 로컬 테스트 권한"
+          }
+        }
+      }
+    },
     "settings.purchase.pending": {
       "extractionState": "manual",
       "localizations": {

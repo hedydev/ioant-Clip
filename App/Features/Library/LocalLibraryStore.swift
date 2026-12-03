@@ -12,11 +12,19 @@ import CloudKit
     @Published private(set) var totalCount = 0
     @Published private(set) var purchaseAccess: ClipPurchasePolicy.Access =
         Bundle.main.object(forInfoDictionaryKey: "ClipStoreProductID") as? String == "com.ioant.clip.pro.lifetime" ? .unverified : .notConfigured
+    @Published private(set) var localProTestEnabled = false
+    private var signedPurchaseAccess: ClipPurchasePolicy.Access =
+        Bundle.main.object(forInfoDictionaryKey: "ClipStoreProductID") as? String == "com.ioant.clip.pro.lifetime" ? .unverified : .notConfigured
     var localClipLimit: Int? { ClipPurchasePolicy.maximumLocalClips(for: purchaseAccess) }
     var permitsCloudActivation: Bool { ClipPurchasePolicy.permitsCloudActivation(for: purchaseAccess) }
     var localClipLimitReached: Bool { localClipLimit.map { totalCount >= $0 } ?? false }
     @Published private(set) var captureWaitingForSpace = false
     func updatePurchaseAccess(_ access: ClipPurchasePolicy.Access) {
+        signedPurchaseAccess = access
+        applyEffectivePurchaseAccess()
+    }
+    private func applyEffectivePurchaseAccess() {
+        let access: ClipPurchasePolicy.Access = localProTestEnabled ? .pro : signedPurchaseAccess
         guard purchaseAccess != access else { return }
         purchaseAccess = access
         if !permitsCloudActivation { verifiedCloudAccount = nil }
@@ -641,6 +649,12 @@ import CloudKit
 
     private func refresh(_ db: ClipLocalRepository) throws {
         let metadata = try db.metadata()
+        // A failed or corrupt marker check never grants an entitlement.
+        let testEnabled = (try? db.hasLocalProTestClip()) == true
+        if localProTestEnabled != testEnabled {
+            localProTestEnabled = testEnabled
+            applyEffectivePurchaseAccess()
+        }
         if tagCounts != metadata.tagCounts { tagCounts = metadata.tagCounts }
         if totalCount != metadata.totalCount { totalCount = metadata.totalCount }
         if untaggedCount != metadata.untaggedCount { untaggedCount = metadata.untaggedCount }

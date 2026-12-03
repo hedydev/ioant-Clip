@@ -6,6 +6,7 @@
 <key>ClipCloudKitSmoke</key><string>$(CLIP_CLOUDKIT_SMOKE)</string>
 <key>ClipCloudKitUIReview</key><string>$(CLIP_CLOUDKIT_UI_REVIEW)</string>
 <key>ClipCloudKitDevelopment</key><string>$(CLIP_CLOUDKIT_DEVELOPMENT)</string>
+<key>ClipStoreProductID</key><string>com.ioant.clip.pro.lifetime</string>
 <key>ClipUpdateChannel</key><string>$(CLIP_UPDATE_CHANNEL)</string>
 <key>ClipUpdateFeedURL</key><string>$(CLIP_UPDATE_FEED_URL)</string>
 </dict></plist>

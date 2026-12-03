@@ -83,6 +83,9 @@ struct ThemeRGB: Equatable, Sendable {
                  blue: blue + (other.blue - blue) * amount)
     }
     var color: Color { Color(red: red, green: green, blue: blue) }
+    var cssHex: String {
+        String(format: "#%02X%02X%02X", Int((red * 255).rounded()), Int((green * 255).rounded()), Int((blue * 255).rounded()))
+    }
     private var luminance: Double {
         func linear(_ n: Double) -> Double { n <= 0.04045 ? n / 12.92 : pow((n + 0.055) / 1.055, 2.4) }
         return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)

@@ -18,7 +18,8 @@ import CryptoKit
     private var observing = false
 
     init(bundle: Bundle = .main) {
-        // Existing build lanes omit this key: no requests, purchase prompts or feature locks.
+        // Normal application bundles configure the lifetime StoreKit product.
+        // Local test access is evaluated separately by the library, not here.
         let configured = bundle.object(forInfoDictionaryKey: "ClipStoreProductID") as? String
         productID = configured == Self.proposedProductID ? configured : nil
         access = productID == nil ? .notConfigured : .unverified

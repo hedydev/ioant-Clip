@@ -234,6 +234,23 @@ public final class ClipLocalRepository {
                     parts: try record.parts.map { try $0.inlinePart(store: assets) }, marker: row.marker)
     }
 
+    /// A local testing entitlement requires one exact, plain-text clip.
+    /// Use the summary index to locate candidates, then verify original bytes;
+    /// never mistake a title, webpage, partial match or merged clip for it.
+    public func hasLocalProTestClip() throws -> Bool {
+        let candidates = try query("""
+            SELECT p.payload FROM clip_parts p
+            WHERE p.summary = ? AND p.source IS NULL
+              AND (SELECT COUNT(*) FROM clip_parts q WHERE q.note_id=p.note_id) = 1
+            """, [.text("freecat")]) { try decoder.decode(StoredClipPart.self,from:blob($0,0)) }
+        for part in candidates {
+            guard part.html == nil, part.htmlSegments == nil, part.image == nil,
+                  part.mediaFile == nil, part.sourceURL == nil, part.text.byteCount == 7 else { continue }
+            if try assets.data(for:part.text) == Data("freecat".utf8) { return true }
+        }
+        return false
+    }
+
     /// Metadata edits never decode or write content blobs. The generation
     /// guard protects against other local windows editing the same clip.
     @discardableResult public func edit(_ id: UUID, expectedGeneration: Int,

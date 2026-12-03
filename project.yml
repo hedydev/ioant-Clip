@@ -14,6 +14,7 @@ settings:
     CODE_SIGN_STYLE: Automatic
     CLIP_UPDATE_CHANNEL: ''
     CLIP_UPDATE_FEED_URL: ''
+    INFOPLIST_KEY_ClipStoreProductID: com.ioant.clip.pro.lifetime
     INFOPLIST_KEY_ClipUpdateChannel: $(CLIP_UPDATE_CHANNEL)
     INFOPLIST_KEY_ClipUpdateFeedURL: $(CLIP_UPDATE_FEED_URL)
 targets:
