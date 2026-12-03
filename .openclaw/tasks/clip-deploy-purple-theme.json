@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "title": "Verify palette-only source diff and apply theme to exact current public website",
+  "steps": [
+    {
+      "name": "website_theme_contract",
+      "runtime": "python",
+      "script": "scripts/test_website_theme_only.py",
+      "timeoutSeconds": 90
+    },
+    {
+      "name": "apply_live_theme_only",
+      "runtime": "python",
+      "script": "scripts/deploy-clip-theme-only.py",
+      "timeoutSeconds": 240
+    }
+  ],
+  "artifacts": []
+}
