@@ -1,0 +1,31 @@
+{
+  "schema_version": 2,
+  "task_id": "8d23e604-e039-46de-898d-d4045b6c70e2",
+  "created_at": "2026-12-03T08:27:00Z",
+  "created_by": {
+    "actor_type": "ai",
+    "ai_name": "ChatGPT",
+    "ai_session_id": "b97b7845-baa7-4392-9fb4-7a99043480c3"
+  },
+  "ledger_branch": "main",
+  "development_branch": "main",
+  "objective": "Add official Clip logo, product name and localized short description above Settings language section",
+  "scope": [
+    "App/Features/Settings",
+    "App/Resources/Brand.xcassets",
+    "App/Localization",
+    "scripts/test_brand_assets.py"
+  ],
+  "target_ids": [
+    "macos-client",
+    "ios-client"
+  ],
+  "acceptance_criteria": [
+    "Official lavender logo, product name and description appear first on Settings",
+    "Five locales, native light/dark appearance and wrapping on compact widths",
+    "Mac and iOS builds pass and existing daily clients refresh without data deletion"
+  ],
+  "deduplication_key": "settings-official-brand-header",
+  "parent_task_id": null,
+  "relations": []
+}

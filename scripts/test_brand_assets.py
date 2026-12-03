@@ -44,3 +44,12 @@ for loc in ("en","zh-Hans","zh-Hant","ja","ko"):
     assert 'class="guide-brand-mark"' in guide and '#BC90FD' in guide
 assert 'image: "ClipMenuBarMark"' in (root/"App/Bootstrap/ClipApp.swift").read_text()
 print("BRAND_ASSETS_PASS 12 PNGs, native menu bar mark, website SVG, 5 offline guides and inline popup")
+
+# Settings uses the actual approved icon, not a substitute or theme-tinted symbol.
+brand=root/"App/Resources/Brand.xcassets/ClipBrandLogo.imageset/ClipBrandLogo.png"
+assert brand.read_bytes()==(assets/"iOS.xcassets/AppIcon.appiconset/AppIcon-1024.png").read_bytes()
+settings=(root/"App/Features/Settings/AppSettingsView.swift").read_text()
+assert settings.index("SettingsBrandHeader()") < settings.index('ModalSection(title: "settings.language")')
+header=(root/"App/Features/Settings/SettingsBrandHeader.swift").read_text()
+assert 'Image("ClipBrandLogo")' in header and '.renderingMode(.original)' in header
+print("SETTINGS_BRAND_PASS exact approved artwork and header placement")

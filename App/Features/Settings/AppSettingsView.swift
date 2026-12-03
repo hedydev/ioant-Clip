@@ -4,6 +4,8 @@ struct AppSettingsView: View {
     @EnvironmentObject private var preferences: LanguagePreferences
     var body: some View {
         ModalScrollPage {
+            SettingsBrandHeader()
+            Divider()
             ModalSection(title: "settings.language") {
                 Picker(selection: $preferences.selection) {
                     ForEach(AppLanguage.allCases) { language in

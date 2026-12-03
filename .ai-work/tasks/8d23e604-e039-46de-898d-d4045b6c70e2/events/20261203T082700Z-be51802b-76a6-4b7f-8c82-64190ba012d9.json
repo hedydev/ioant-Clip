@@ -1,0 +1,49 @@
+{
+  "schema_version": 2,
+  "event_id": "be51802b-76a6-4b7f-8c82-64190ba012d9",
+  "task_id": "8d23e604-e039-46de-898d-d4045b6c70e2",
+  "event_type": "task_created",
+  "occurred_at": "2026-12-03T08:27:00Z",
+  "actor": {
+    "actor_type": "ai",
+    "ai_name": "ChatGPT",
+    "ai_session_id": "b97b7845-baa7-4392-9fb4-7a99043480c3"
+  },
+  "ledger_branch": "main",
+  "development_branch": "main",
+  "observed_commit": "d0aecd2937f0b599e823c76690f2b50923766f9e",
+  "message": "Owner requested actual SwiftUI Settings header with official logo.",
+  "changes": {
+    "display_id": {
+      "to": "CLIP-SETTINGS-BRAND"
+    },
+    "task_type": {
+      "to": "improvement"
+    },
+    "module": {
+      "to": "Settings"
+    },
+    "status": {
+      "to": "awaiting_automated_validation"
+    },
+    "priority": {
+      "to": "P2"
+    },
+    "current_ai_session_id": {
+      "to": "b97b7845-baa7-4392-9fb4-7a99043480c3"
+    },
+    "verification_methods": {
+      "to": [
+        "static",
+        "mac",
+        "simulator",
+        "user-experience"
+      ]
+    },
+    "next_action": {
+      "to": "Validate exact artwork and five locales; build and activate daily clients; owner visual acceptance"
+    }
+  },
+  "evidence": [],
+  "supersedes_event_id": null
+}
