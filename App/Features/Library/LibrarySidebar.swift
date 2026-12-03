@@ -115,10 +115,19 @@ struct LibrarySidebar: View {
 
     @ViewBuilder private var guideEntryIcon: some View {
         if guideViewed {
+            #if os(macOS)
+            Image("ClipBrandLogo")
+                .renderingMode(.original)
+                .resizable().interpolation(.high).antialiased(true)
+                .scaledToFit()
+                .frame(width: 36, height: 36)
+                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+            #else
             Image("ClipBrandLogo")
                 .renderingMode(.original).resizable().scaledToFit()
                 .frame(width: 23, height: 23)
                 .clipShape(RoundedRectangle(cornerRadius: 5))
+            #endif
         } else {
             Image(systemName: "lightbulb")
                 .font(.system(size: ClipControlMetrics.actionSymbol, weight: .regular))
@@ -135,18 +144,26 @@ struct LibrarySidebar: View {
         VStack(spacing: 0) {
             #if os(macOS)
             Button(action: openGuideEntry) {
-                HStack(spacing: LayoutMetrics.small) {
-                    Label { Text(verbatim: guideEntryTitle) } icon: { guideEntryIcon }
-                        .font(.subheadline.weight(.medium))
+                HStack(spacing: LayoutMetrics.medium) {
+                    guideEntryIcon
+                    if guideViewed {
+                        Text(verbatim: "ioant Clip")
+                            .font(.title3.weight(.medium))
+                            .foregroundStyle(theme.primaryText)
+                    } else {
+                        Text(verbatim: guideEntryTitle)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(theme.action)
+                    }
                     Spacer(minLength: 0)
-                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
                 }
-                .foregroundStyle(theme.action)
-                .padding(.horizontal, LayoutMetrics.medium)
-                .padding(.vertical, LayoutMetrics.medium)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, LibraryLayoutMetrics.contentInset)
+                .padding(.vertical, LayoutMetrics.small)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(Text(verbatim: guideEntryTitle))
             .accessibilityIdentifier(guideViewed ? "clip-brand-settings" : "clip-usage-guide")
             ExtensionStatusEntry(showingDetails: $extensionDetails)
             ClipThemeDivider()
@@ -248,7 +265,12 @@ struct LibrarySidebar: View {
         .background(theme.sidebarSurface)
         .task(id: request) { [key = request] in await reload(key) }
         .onDisappear { cancelPagination() }
+        #if os(macOS)
+        // The sidebar owns the visible brand; the main titlebar need not repeat it.
+        .navigationTitle("")
+        #else
         .navigationTitle(ClipPreferencesScope.windowTitle)
+        #endif
         .searchable(text: $query, prompt: Text("library.search"))
         .autocorrectionDisabled()
         #if os(iOS)

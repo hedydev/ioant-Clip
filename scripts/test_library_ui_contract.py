@@ -58,3 +58,20 @@ assert 'ForEach(filters, id: \\.self)' in filters
 assert 'title(selection).font(.body).lineLimit(1)' in filters
 assert '.menuStyle(.borderlessButton)' in filters
 print("PASS: shared iOS/macOS filter header, always available menu and unchanged desktop vertical rows")
+
+brand=sidebar.split('Button(action: openGuideEntry) {',1)[1].split('ExtensionStatusEntry',1)[0]
+assert 'Text(verbatim: "ioant Clip")' in brand and 'chevron.right' not in brand
+assert 'guideEntryIcon' in brand and 'guideEntryTitle' in brand
+assert '.frame(width: 36, height: 36)' in sidebar
+assert '.resizable().interpolation(.high).antialiased(true)' in sidebar
+assert '.frame(width: 23, height: 23)' in sidebar
+assert '.navigationTitle("")' in sidebar and '.navigationTitle(ClipPreferencesScope.windowTitle)' in sidebar
+window=(root/"App/Platform/Window/MainWindowSizing.swift").read_text()
+assert 'window.titleVisibility = .hidden' in window
+assert window.index('window.titleVisibility = .hidden') < window.index('guard !ClipPreferencesScope.defaults.bool')
+import struct
+asset=root/"App/Resources/Brand.xcassets/ClipBrandLogo.imageset/ClipBrandLogo.png"
+with asset.open("rb") as stream:
+    header=stream.read(24)
+assert header[:8]==b"\x89PNG\r\n\x1a\n" and struct.unpack_from(">II",header,16)==(1024,1024)
+print("PASS: Mac brand row uses full-resolution asset, 36pt image and product wordmark without chevron; title text hidden independently of sizing migration")

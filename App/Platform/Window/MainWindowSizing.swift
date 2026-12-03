@@ -12,7 +12,11 @@ struct MainWindowSizing: NSViewRepresentable {
         private static let migrationKey = "ioant.clip.window.initialSize.v2"
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
-            guard let window, !ClipPreferencesScope.defaults.bool(forKey: Self.migrationKey) else { return }
+            guard let window else { return }
+            // Keep the standard titlebar, traffic lights, native toolbar and
+            // window identity. Suppress only its redundant visible title.
+            window.titleVisibility = .hidden
+            guard !ClipPreferencesScope.defaults.bool(forKey: Self.migrationKey) else { return }
             DispatchQueue.main.async { [weak window] in
                 guard let window, !ClipPreferencesScope.defaults.bool(forKey: Self.migrationKey),
                       let screen = window.screen ?? NSScreen.main else { return }

@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "title": "Validate Mac brand entry and hidden duplicate window title, reinstall Mac client",
+  "steps": [
+    {
+      "name": "library_ui",
+      "runtime": "python",
+      "script": "scripts/test_library_ui_contract.py",
+      "timeoutSeconds": 60
+    },
+    {
+      "name": "guide_contract",
+      "runtime": "bash",
+      "script": "scripts/test_guide_presentation.sh",
+      "timeoutSeconds": 120
+    },
+    {
+      "name": "build_mac",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/build_capture_extensions_mac.sh",
+      "timeoutSeconds": 900
+    },
+    {
+      "name": "activate_mac",
+      "runtime": "bash",
+      "script": "scripts/relaunch_v2_mac.sh",
+      "timeoutSeconds": 120
+    }
+  ],
+  "artifacts": []
+}
