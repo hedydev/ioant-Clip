@@ -12,6 +12,15 @@ function localizePopup(doc) {
   let browserLanguage = 'en';
   try { browserLanguage = chrome.i18n.getUILanguage() || 'en'; } catch {}
   doc.documentElement.lang = clipLanguage || browserLanguage;
+  const refreshLabels={'en':'Check connection','zh-Hans':'检查连接','zh-Hant':'檢查連線','ja':'接続を確認','ko':'연결 확인'};
+  for (const el of doc.querySelectorAll('[data-i18n-label]')) {
+    if(el.dataset.i18nLabel!=='popup_check_connection')continue;
+    const code=String(clipLanguage||browserLanguage).replace('_','-');
+    const locale=/^zh-(TW|HK|Hant)/i.test(code)?'zh-Hant':/^zh/i.test(code)?'zh-Hans':code.split('-')[0];
+    const label=refreshLabels[locale]||refreshLabels.en;
+    el.setAttribute('aria-label',label);
+    el.title=label;
+  }
   for (const el of doc.querySelectorAll('[data-i18n]')) {
     const key = el.dataset.i18n;
     const text = message(key);

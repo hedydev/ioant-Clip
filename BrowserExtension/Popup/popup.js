@@ -1,8 +1,12 @@
 if (typeof document !== 'undefined') {
   const status = document.querySelector('#status');
-  const buttons = Array.from(document.querySelectorAll('button'));
+  const buttons = Array.from(document.querySelectorAll('.actions button'));
   const viewportButton = document.querySelector('#viewport');
   const connection = document.querySelector('#connection');
+  const refresh = document.querySelector('#refresh-connection');
+  const safari = document.documentElement.dataset.transport === 'safari';
+  let connectionRequest = 0;
+  let checking = false;
   let busy = false;
   function connectionStatus(key, state = '') {
     connection.dataset.i18n = key;
@@ -18,7 +22,8 @@ if (typeof document !== 'undefined') {
   }
   function showStatus(text, state = '') { status.textContent = text; status.dataset.state = state; }
   function updateCapabilities(localize = true) {
-    const canScreenshot = typeof chrome.tabs?.captureVisibleTab === 'function';
+    let canScreenshot = false;
+    try { canScreenshot = typeof chrome.tabs?.captureVisibleTab === 'function'; } catch {}
     buttons.forEach(button => button.disabled = busy);
     viewportButton.disabled = busy || !canScreenshot;
     if (localize) viewportButton.title = canScreenshot ? '' : message('error_viewport_unavailable');
@@ -77,8 +82,10 @@ if (typeof document !== 'undefined') {
         const reply = await chrome.runtime.sendNativeMessage('com.ioant.clip.capture', {version:1, action:'capture', capture:data});
         if (!reply?.ok || reply.state !== 'queued') throw new Error(reply?.error || 'error_native');
         resultMessage = reply.opened ? message('status_sent') : message('status_queued');
+        applyConnection({ok:true,state:'reachable',appState:reply.opened?'available':'unknown'});
       } catch(error) {
         state = 'error';
+        connectionStatus('status_bridge_unavailable','error');
         resultMessage = [message('status_import_unconfirmed'), localizedError(error, 'error_native')].join('\n');
       }
       showStatus([resultMessage, data.truncated ? message('status_partial') : ''].filter(Boolean).join('\n'), state === 'success' && data.truncated ? '' : state);
@@ -94,41 +101,58 @@ if (typeof document !== 'undefined') {
   // locale lookup, animation frame or timer gates menu readiness.
   document.documentElement.dataset.ready = 'ready';
   if (typeof performance !== 'undefined') performance.mark('clip-menu-ready');
-  let initialized = false;
-  const initialize = () => {
-    if (initialized) return;
-    initialized = true;
-    clearTimeout(fallback);
-    // Optional enhancement only. The menu is already ready even if a
-    // browser API initializes slowly or a local language catalog fails.
-    if (typeof performance !== 'undefined') performance.mark('clip-optional-init');
-    try { localizePopup(document); } catch {}
+  // Chromium popup open is a cache read, not a worker wake-up or native probe.
+  async function applyCached(entry) {
+    const request=++connectionRequest;
+    const age=Date.now()-Number(entry?.at);
+    if(age>=0&&age<=90000&&entry?.reply)applyConnection(entry.reply);
+    else connectionStatus('status_bridge_unavailable');
+    if(entry?.reply?.language&&request===connectionRequest)await applyAppLanguage(entry.reply.language,document);
+  }
+  async function readCache() {
+    try {
+      const values=await chrome.storage.local.get('clip.connection.v1');
+      if(!connectionRequest)await applyCached(values['clip.connection.v1']);
+    } catch { if(!connectionRequest)connectionStatus('status_bridge_unavailable'); }
+  }
+  async function checkConnection() {
+    if(checking)return;
+    checking=true;
+    const request=++connectionRequest;
+    refresh.disabled=true;
     connectionStatus('status_bridge_checking');
+    let timeout;
+    try {
+      const reply=await Promise.race([
+        Promise.resolve().then(()=>safari
+          ?chrome.runtime.sendNativeMessage('com.ioant.clip.capture',{version:1,action:'ping'})
+          :chrome.runtime.sendMessage({type:'clip-check-connection',version:1})),
+        new Promise(resolve=>{timeout=setTimeout(()=>resolve(null),3000);})
+      ]);
+      if(request!==connectionRequest)return;
+      applyConnection(reply);
+      if(reply?.ok&&reply.language)await applyAppLanguage(reply.language,document);
+    } catch {if(request===connectionRequest)connectionStatus('status_bridge_unavailable','error');}
+    finally {clearTimeout(timeout);checking=false;refresh.disabled=false;}
+  }
+  refresh.addEventListener('click',()=>{void checkConnection();});
+  let initialized=false;
+  const initialize=()=>{
+    if(initialized)return;
+    initialized=true;
+    clearTimeout(fallback);
+    if(typeof performance!=='undefined')performance.mark('clip-optional-init');
+    try{localizePopup(document);}catch{}
     updateCapabilities();
-    // Do not start a native process directly in a Chromium popup. Reuse the
-    // worker's recent result or its in-flight probe. Safari has no worker.
-    const safari = document.documentElement.dataset.transport === 'safari';
-    let expired = false;
-    const timeout = setTimeout(() => {
-      expired = true;
-      connectionStatus('status_bridge_unavailable', 'error');
-    }, 3000);
-    Promise.resolve().then(() => safari
-      ? chrome.runtime.sendNativeMessage('com.ioant.clip.capture', {version:1, action:'ping'})
-      : chrome.runtime.sendMessage({type:'clip-connection-status', version:1}))
-      .then(async reply => {
-        if (expired) return;
-        clearTimeout(timeout);
-        applyConnection(reply);
-        if (reply?.ok && reply.language) await applyAppLanguage(reply.language, document);
-      })
-      .catch(() => {
-        if (expired) return;
-        clearTimeout(timeout);
-        connectionStatus('status_bridge_unavailable', 'error');
-      })
-      .then(() => updateCapabilities());
+    if(safari){if(!connectionRequest)void checkConnection();return;}
+    void readCache();
+    try {
+      chrome.storage.onChanged.addListener((changes,area)=>{
+        if(area==='local'&&changes['clip.connection.v1']&&!checking)void applyCached(changes['clip.connection.v1'].newValue);
+      });
+    }catch{}
   };
-  const fallback = setTimeout(initialize, 250);
-  requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(initialize, 0)));
+  const fallback=setTimeout(initialize,250);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(initialize,0)));
+
 }

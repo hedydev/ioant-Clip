@@ -1,13 +1,14 @@
 {
   "manifest_version": 3,
   "name": "__MSG_extension_name__",
-  "version": "0.4.16",
+  "version": "0.4.17",
   "description": "__MSG_extension_description__",
   "permissions": [
     "activeTab",
     "scripting",
     "nativeMessaging",
-    "alarms"
+    "alarms",
+    "storage"
   ],
   "action": {
     "default_popup": "Popup/popup.html",

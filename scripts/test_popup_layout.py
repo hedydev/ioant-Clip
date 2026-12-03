@@ -34,7 +34,7 @@ window.addEventListener('load',()=>{
    if(getComputedStyle(d.querySelector('.action-title')).fontWeight!=='400')throw Error('title weight');
    if(d.querySelector('.actions').getBoundingClientRect().height<160)throw Error('menu geometry');
    if(heading.getBoundingClientRect().height>30 || heading.scrollWidth>heading.clientWidth+1)throw Error('brand wraps');
-   for(const b of d.querySelectorAll('button')){
+   for(const b of d.querySelectorAll('.actions button')){
     const title=b.querySelector('.action-title'), copy=b.querySelector('.action-copy');
     if(b.getBoundingClientRect().height>100 || copy.getBoundingClientRect().width<140 || title.scrollWidth>title.clientWidth+1)throw Error('action collapsed '+b.id+' '+b.getBoundingClientRect().height);
    }

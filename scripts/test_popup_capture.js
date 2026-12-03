@@ -8,11 +8,12 @@ const buttons = Object.fromEntries(['viewport','page','selection'].map(name => [
 ]));
 const status = {dataset:{}};
 const connection = {dataset:{}};
-const elements = {...buttons,status,connection};
+const refresh={disabled:false,addEventListener(event,handler){this[event]=handler;}};
+const elements={...buttons,status,connection,'refresh-connection':refresh};
 const sample = {version:1,html:'<p>Fixture</p>',text:'Fixture',mode:'page'};
 const tab = {id:7,windowId:1,url:'https://example.com/'};
 let injectedResult, browserFailure = false, nativeFailure = false, queued, expectedMode = 'page', sent = 0;
-let pingCount = 0, frames = [], timers = new Map(), timerID = 0, engineLoads = [], localeCalls = 0;
+let pingCount = 0, storageReads = 0, frames = [], timers = new Map(), timerID = 0, engineLoads = [], localeCalls = 0;
 let screenshot = {version:1,html:'<img>',text:'Screenshot',mode:'viewport'};
 const context = vm.createContext({
   document:{
@@ -20,7 +21,7 @@ const context = vm.createContext({
     createElement: tag => { assert.equal(tag,'script'); return {}; },
     head:{appendChild: script => { engineLoads.push(script.src); script.onload(); }},
     querySelector: selector => {assert.ok(elements[selector.slice(1)], selector);return elements[selector.slice(1)];},
-    querySelectorAll: selector => selector === 'button' ? Object.values(buttons) : []
+    querySelectorAll: selector => selector === '.actions button' ? Object.values(buttons) : []
   },
   chrome:{
     tabs:{query:async()=>[tab],captureVisibleTab:async()=> 'data:image/png;base64,fixture'},
@@ -33,7 +34,8 @@ const context = vm.createContext({
       if (browserFailure) throw Error('Synthetic tab unavailable');
       return [{result:injectedResult}];
     }},
-    runtime:{sendMessage:async message=>{assert.equal(message.type,'clip-connection-status');pingCount++;return new Promise(()=>{});},sendNativeMessage:async(_,message)=>{
+    storage:{local:{get:async key=>{assert.equal(key,'clip.connection.v1');storageReads++;return {};}},onChanged:{addListener:()=>{}}},
+    runtime:{sendMessage:async message=>{assert.equal(message.type,'clip-check-connection');pingCount++;return new Promise(()=>{});},sendNativeMessage:async(_,message)=>{
       if(message.action==='ping') throw Error('Chromium popup must not launch native ping');
       assert.equal(message.action,'capture');
       sent++;
@@ -68,9 +70,13 @@ async function check(){
   const initial=Array.from(timers).find(([,t])=>t.delay===0);
   assert.ok(initial);timers.delete(initial[0]);initial[1].cb();
   await Promise.resolve();await Promise.resolve();
-  assert.equal(pingCount,1); // Deliberately never resolves.
+  assert.equal(pingCount,0); // Popup open never sends a worker message.
+  assert.equal(storageReads,1);
   assert.equal(localeCalls,1);
   assert.equal(context.document.documentElement.dataset.ready,'ready');
+  assert.equal(connection.textContent,'status_bridge_unavailable fixture');
+  refresh.click();await Promise.resolve();await Promise.resolve();
+  assert.equal(pingCount,1); // Explicit refresh only.
   assert.equal(connection.textContent,'status_bridge_checking fixture');
   assert.ok(!Array.from(timers.values()).some(t=>t.delay===250));
   injectedResult={error:'error_empty'};
@@ -107,9 +113,10 @@ async function check(){
   assert.equal(sent,4);
   const timeout=Array.from(timers.values()).find(t=>t.delay===3000);
   assert.ok(timeout);timeout.cb();
+  await Promise.resolve();await Promise.resolve();await Promise.resolve();
   assert.equal(connection.textContent,'status_bridge_unavailable fixture');
   assert.ok(Object.values(buttons).every(button=>!button.disabled));
   assert.deepEqual(engineLoads,['../CaptureEngine/injected.js','../CaptureEngine/viewport.js']);
-  console.log('PASS: deferred bridge ping, lazy engines; all three modes queue directly; errors, partial capture and duplicate-click guard verified');
+  console.log('PASS: zero startup native/worker calls, explicit refresh, lazy engines; all three modes queue directly; errors, partial capture and duplicate-click guard verified');
 }
 check().catch(error=>{console.error(error);process.exitCode=1;});

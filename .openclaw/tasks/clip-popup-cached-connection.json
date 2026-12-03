@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "title": "Verify cached-only Chromium popup startup and all capture paths",
+  "steps": [
+    {
+      "name": "popup_contract",
+      "runtime": "bash",
+      "script": "scripts/test_extension_popup.sh",
+      "timeoutSeconds": 120
+    },
+    {
+      "name": "native_host",
+      "runtime": "python",
+      "script": "scripts/test_native_host.py",
+      "timeoutSeconds": 60
+    },
+    {
+      "name": "ils_packaging",
+      "runtime": "python",
+      "script": "scripts/test_ils_integration.py",
+      "timeoutSeconds": 90
+    }
+  ],
+  "artifacts": []
+}

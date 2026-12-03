@@ -43,7 +43,7 @@ for platform, suffix in (("macOS","macos"), ("iOS","ios")):
     manifest = json.loads((dest/"manifest.json").read_text())
     manifest.pop("key",None)
     manifest.pop("background",None)
-    manifest["permissions"] = [p for p in manifest["permissions"] if p != "alarms"]
+    manifest["permissions"] = [p for p in manifest["permissions"] if p not in ("alarms","storage")]
     if (dest/"Background").is_dir(): shutil.rmtree(dest/"Background")
     (dest/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
     for name in ("popup.js","localization.js","popup-entry.js"):
