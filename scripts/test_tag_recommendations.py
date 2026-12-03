@@ -15,3 +15,13 @@ assert 'Color.clear.frame(height:0)' in row
 assert 'tags.suggestionRetry' in row
 assert '.task(id:request)' in row
 print("PASS: recommendation loader is mounted independently of its candidate list")
+
+header=(root/"App/Features/Reader/ClipReaderHeader.swift").read_text()
+chips=(root/"App/Features/Tags/TagChips.swift").read_text()
+assert 'ClipReaderHeader(note: note)' in reader
+assert 'reader.plain' not in header and 'reader.copy' not in header and 'Button' not in header
+assert 'TagChipSurface(color: color)' in row and 'TagChipSurface(color: color)' in chips
+assert 'TagChipLabel(tag: tag, color: color)' in row and 'TagChipLabel(tag: tag, color: color)' in chips
+assert 'ClipControlMetrics.actionTarget' not in row
+assert '.padding(.horizontal, LayoutMetrics.chipHorizontal)' in chips and '.padding(.vertical, LayoutMetrics.xSmall)' in chips
+print("PASS: compact shared tag surface and uncluttered reader header")

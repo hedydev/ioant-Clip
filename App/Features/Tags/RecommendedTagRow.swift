@@ -42,38 +42,41 @@ struct RecommendedTagRow: View {
                         ForEach(suggestions, id:\.self) { tag in
                             let color = existingTags.contains { TagColor.key($0) == TagColor.key(tag) }
                                 ? store.color(for:tag) : TagSuggestions.color(for:tag)
-                            HStack(spacing:0) {
-                                Button {
-                                    Task {
-                                        if await store.acceptTagSuggestion(tag,for:note.id) {
-                                            suggestions.removeAll { TagColor.key($0) == TagColor.key(tag) }
+                            TagChipSurface(color: color) {
+                                HStack(spacing: LayoutMetrics.small) {
+                                    Button {
+                                        Task {
+                                            if await store.acceptTagSuggestion(tag,for:note.id) {
+                                                suggestions.removeAll { TagColor.key($0) == TagColor.key(tag) }
+                                            }
                                         }
-                                    }
-                                } label: {
-                                    HStack(spacing:4) {
-                                        Image(systemName:"plus").font(.caption2)
-                                        Circle().fill(color.swiftUIColor).frame(width:7,height:7)
-                                        Text(verbatim:tag).font(.caption).lineLimit(1)
-                                    }.padding(.leading,8).padding(.trailing,6)
-                                        .frame(minHeight:ClipControlMetrics.actionTarget)
-                                        .contentShape(Rectangle())
-                                }.buttonStyle(.plain)
-                                Button {
-                                    Task {
-                                        if await store.dismissTagSuggestion(tag,for:note.id) {
-                                            dismissed.insert(TagColor.key(tag))
-                                            suggestions.removeAll { TagColor.key($0) == TagColor.key(tag) }
+                                    } label: {
+                                        HStack(spacing:4) {
+                                            Image(systemName:"plus").font(.caption2)
+                                            TagChipLabel(tag: tag, color: color)
                                         }
-                                    }
-                                } label: {
-                                    Image(systemName:"xmark").font(.system(size:10,weight:.medium))
-                                        .foregroundStyle(.secondary)
-                                        .frame(minWidth:ClipControlMetrics.actionTarget,minHeight:ClipControlMetrics.actionTarget)
                                         .contentShape(Rectangle())
-                                }.buttonStyle(.plain)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityAddTraits(.isButton)
+                                    Button {
+                                        Task {
+                                            if await store.dismissTagSuggestion(tag,for:note.id) {
+                                                dismissed.insert(TagColor.key(tag))
+                                                suggestions.removeAll { TagColor.key($0) == TagColor.key(tag) }
+                                            }
+                                        }
+                                    } label: {
+                                        Image(systemName:"xmark")
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                            .frame(minWidth:14)
+                                            .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
                                     .accessibilityLabel(Text("tags.dismissSuggestion \(tag)"))
+                                }
                             }
-                            .background(color.swiftUIColor.opacity(0.15),in:Capsule())
                             .disabled(store.libraryWriteBusy)
                         }
                     }

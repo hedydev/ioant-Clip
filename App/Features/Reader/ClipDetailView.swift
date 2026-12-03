@@ -42,10 +42,7 @@ struct ClipDetailView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     ReaderCollapsingHeader(progress: scrollOffset / 160) {
                     VStack(alignment: .leading, spacing: 6) {
-                        ClipReaderHeader(note: note, plainPreview: Binding(
-                            get: { plainPreview },
-                            set: { plainPreview = $0; tab = .original }
-                        ), copiedID: $copiedID)
+                        ClipReaderHeader(note: note)
                         if !note.tags.isEmpty { TagChipRow(tags: note.tags, color: store.color(for:)) }
                         RecommendedTagRow(note: note, existingTags: tags)
                             .id(note.id)
