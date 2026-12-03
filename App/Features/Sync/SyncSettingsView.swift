@@ -79,7 +79,7 @@ struct SyncSettingsView: View {
                     } else {
                         ModalDescription(key: "settings.purchase.cloudRequired")
                         Button(language.localized("settings.purchase.upgrade")) { showingPaywall = true }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(ClipProButtonStyle())
                             .accessibilityIdentifier("clip-pro-cloud-entry")
                     }
                 }
@@ -98,7 +98,7 @@ struct SyncSettingsView: View {
         if !store.permitsCloudActivation {
             ModalDescription(key: "settings.purchase.cloudRecoveryOnly")
             Button(language.localized("settings.purchase.upgrade")) { showingPaywall = true }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(ClipProButtonStyle())
         }
         if let usage = store.cloudUsage {
             Text(usage.estimatedUsedBytes, format: .byteCount(style: .file))

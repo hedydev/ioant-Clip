@@ -9,6 +9,8 @@ for path in sorted((root/"Website").rglob("*")):
     old=subprocess.run(["git","show",base+":"+rel],cwd=root,check=True,capture_output=True).stdout.decode()
     expected=(recolor_css if path.suffix==".css" else recolor_html)(old)
     actual=path.read_text()
+    if rel=="Website/assets/site.css":
+        actual=actual.split("\n/* CLIP_PRO_STYLE_V1 */",1)[0]
     if rel=="Website/pricing.html":
         addition="<li>Clip markers (Favorites, Important, and custom colors)</li>"
         assert actual.count(addition)==1

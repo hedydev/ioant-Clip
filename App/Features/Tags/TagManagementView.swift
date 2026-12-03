@@ -40,7 +40,7 @@ struct TagManagementView: View {
                     Button { showTagPaywall = true } label: {
                         HStack(spacing: 4) {
                             Image(systemName: "plus").clipActionLabel()
-                            Text(verbatim: "PRO").font(.caption2).foregroundStyle(.tint)
+                            ClipProBadge()
                         }
                     }
                     .buttonStyle(.plain)

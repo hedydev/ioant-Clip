@@ -100,9 +100,11 @@ private struct PurchasePaywallView: View {
 
     private func planHeader(_ key: String, active: Bool) -> some View {
         VStack(spacing: LayoutMetrics.xSmall) {
-            Text(verbatim: language.localized(key))
-                .font(.headline)
-                .foregroundStyle(key == "settings.purchase.planPro" ? theme.action : .primary)
+            if key == "settings.purchase.planPro" {
+                ClipProBadge()
+            } else {
+                Text(verbatim: language.localized(key)).font(.headline)
+            }
             if active {
                 Text(verbatim: language.localized("settings.purchase.planCurrent"))
                     .font(.caption2).foregroundStyle(.secondary)
@@ -148,16 +150,17 @@ private struct PurchasePaywallView: View {
             Text(verbatim: language.localized("settings.purchase.planLifetime"))
                 .font(.caption).foregroundStyle(.secondary)
             if store.purchaseAccess == .pro {
-                Label { Text(verbatim: language.localized("settings.purchase.pro")) } icon: { Image(systemName:"checkmark.circle") }
-                    .foregroundStyle(theme.success)
+                Text(verbatim: language.localized("settings.purchase.pro"))
+                    .font(.callout.weight(.semibold)).padding(8).clipProSurface()
                 Button(language.localized("common.done")) { dismiss() }
                     .buttonStyle(.borderedProminent)
             } else if !purchase.configured {
                 ModalDescription(key: "settings.purchase.productUnavailable")
                 Text(verbatim: language.localized("settings.purchase.upgrade"))
-                    .font(.headline).foregroundStyle(.secondary)
+                    .font(.headline)
                     .frame(maxWidth: .infinity).padding(LayoutMetrics.medium)
-                    .background(theme.divider,in:RoundedRectangle(cornerRadius: 10))
+                    .clipProSurface().opacity(0.5)
+                    .accessibilityAddTraits(.isStaticText)
             } else if let product = purchase.product {
                 Button { Task { await purchase.purchase() } } label: {
                     HStack {
@@ -166,8 +169,7 @@ private struct PurchasePaywallView: View {
                         Text(verbatim: product.displayPrice)
                     }.frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+                .buttonStyle(ClipProButtonStyle())
                 .disabled(purchase.busy)
                 .accessibilityIdentifier("clip-pro-purchase")
             } else if purchase.loadingProduct {
@@ -202,5 +204,49 @@ private struct PurchasePaywallView: View {
         }
         .font(.caption)
         .frame(maxWidth: .infinity)
+    }
+}
+
+// Pro identity is independent of the user's ordinary theme accent, with
+// opaque high-contrast colors that remain legible in light and dark mode.
+enum ClipProPalette {
+    static let ink = Color(red: 1, green: 0.92, blue: 0.72)
+    static let mutedInk = Color(red: 0.96, green: 0.91, blue: 1)
+    static let edge = Color(red: 0.83, green: 0.68, blue: 0.38)
+    static let background = LinearGradient(
+        colors: [Color(red: 0.23, green: 0.12, blue: 0.40),
+                 Color(red: 0.37, green: 0.22, blue: 0.56)],
+        startPoint: .topLeading, endPoint: .bottomTrailing)
+}
+
+extension View {
+    func clipProSurface(radius: CGFloat = 10) -> some View {
+        foregroundStyle(ClipProPalette.ink)
+            .background(ClipProPalette.background, in: RoundedRectangle(cornerRadius: radius))
+            .overlay { RoundedRectangle(cornerRadius: radius).strokeBorder(ClipProPalette.edge.opacity(0.8), lineWidth: 1).allowsHitTesting(false) }
+    }
+}
+
+struct ClipProBadge: View {
+    var body: some View {
+        Text(verbatim: "💎 PRO")
+            .font(.caption2.weight(.semibold))
+            .fixedSize()
+            .padding(.horizontal, 8).padding(.vertical, 4)
+            .clipProSurface(radius: 9)
+    }
+}
+
+struct ClipProButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.callout.weight(.semibold))
+            .padding(.horizontal, LayoutMetrics.medium)
+            .padding(.vertical, LayoutMetrics.small)
+            .frame(minHeight: ClipControlMetrics.actionTarget)
+            .clipProSurface()
+            .opacity(enabled ? (configuration.isPressed ? 0.82 : 1) : 0.48)
+            .contentShape(Rectangle())
     }
 }

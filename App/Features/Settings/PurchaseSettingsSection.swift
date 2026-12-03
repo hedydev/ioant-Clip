@@ -27,19 +27,18 @@ struct PurchaseSettingsSection: View {
                         .clipShape(RoundedRectangle(cornerRadius: 9))
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: LayoutMetrics.xSmall) {
-                        Text(verbatim: "Clip Pro").font(.headline).foregroundStyle(.primary)
-                        Text(verbatim: language.localized(statusKey)).font(.caption).foregroundStyle(.secondary)
+                        Text(verbatim: "Clip 💎 Pro").font(.headline).foregroundStyle(ClipProPalette.ink)
+                        Text(verbatim: language.localized(statusKey)).font(.caption).foregroundStyle(ClipProPalette.mutedInk)
                         Text(verbatim: language.localized("settings.purchase.paywallDescription"))
-                            .font(.callout).foregroundStyle(.secondary)
+                            .font(.callout).foregroundStyle(ClipProPalette.mutedInk)
                             .fixedSize(horizontal: false,vertical: true)
                     }
                     Spacer(minLength: 0)
-                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(theme.action)
+                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(ClipProPalette.ink)
                 }
                 .padding(LayoutMetrics.medium)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(theme.panelSurface,in: RoundedRectangle(cornerRadius: 12))
-                .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(theme.divider,lineWidth: 1) }
+                .clipProSurface(radius: 12)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

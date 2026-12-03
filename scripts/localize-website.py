@@ -5,6 +5,7 @@ from pathlib import Path
 import json
 import re
 import sys
+from pro_website_style import style_pro_html
 
 source, target = map(Path, sys.argv[1:])
 catalogs = json.loads((source / "i18n/catalog.json").read_text(encoding="utf-8"))
@@ -71,7 +72,7 @@ def localize(html, locale, page):
         alternate += f'\n<link rel="alternate" hreflang="x-default" href="{base}{url("en",page)}">'
     html = html.replace("</head>", alternate + '\n<link rel="stylesheet" href="/assets/locale.css">\n</head>', 1)
     html = html.replace("</header>", "</header>\n" + language_nav(locale,page), 1)
-    return html
+    return style_pro_html(html)
 
 for locale in languages:
     for page in pages:

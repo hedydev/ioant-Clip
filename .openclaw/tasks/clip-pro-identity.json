@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "title": "Validate and deploy consistent Pro visual identity; build and activate daily Mac and iOS clients",
+  "steps": [
+    {
+      "name": "pro_identity",
+      "runtime": "python",
+      "script": "scripts/test_pro_identity.py",
+      "timeoutSeconds": 60
+    },
+    {
+      "name": "website_scope",
+      "runtime": "python",
+      "script": "scripts/test_website_theme_only.py",
+      "timeoutSeconds": 60
+    },
+    {
+      "name": "purchase_contract",
+      "runtime": "python",
+      "script": "scripts/test_purchase_paywall.py",
+      "timeoutSeconds": 60
+    },
+    {
+      "name": "localization",
+      "runtime": "python",
+      "script": "scripts/test_localization.py",
+      "timeoutSeconds": 60
+    },
+    {
+      "name": "deploy_pro_website",
+      "runtime": "python",
+      "script": "scripts/deploy-clip-pro-style.py",
+      "timeoutSeconds": 300
+    },
+    {
+      "name": "build_mac",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/build_capture_extensions_mac.sh",
+      "timeoutSeconds": 900
+    },
+    {
+      "name": "activate_mac",
+      "runtime": "bash",
+      "script": "scripts/relaunch_v2_mac.sh",
+      "timeoutSeconds": 120
+    },
+    {
+      "name": "build_ios",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/build_capture_extensions_simulator.sh",
+      "timeoutSeconds": 900
+    },
+    {
+      "name": "activate_simulators",
+      "runtime": "python",
+      "script": "scripts/relaunch_daily_simulators.py",
+      "timeoutSeconds": 720
+    }
+  ],
+  "artifacts": []
+}

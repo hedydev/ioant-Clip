@@ -83,10 +83,7 @@ struct EditClipView: View {
                 Text("editor.marker").font(.headline)
                 if !store.permitsMarkers {
                     Button { showingMarkerPaywall = true } label: {
-                        Text(verbatim: "PRO").font(.caption2.weight(.semibold))
-                            .foregroundStyle(theme.action)
-                            .padding(.horizontal, 7).padding(.vertical, 3)
-                            .background(theme.action.opacity(0.12), in: Capsule())
+                        ClipProBadge()
                     }.buttonStyle(.plain)
                         .accessibilityLabel(Text("settings.purchase.paywallMarkers"))
                 }

@@ -166,12 +166,14 @@ struct LibrarySidebar: View {
             #endif
             if store.captureWaitingForSpace {
                 Button(action: upgradeForLimit) {
-                    Label { Text(verbatim: language.localized("settings.purchase.captureWaiting")) }
-                          icon: { Image(systemName: "tray") }
-                        .font(.caption).foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(alignment: .leading, spacing: LayoutMetrics.xSmall) {
+                        Text(verbatim: language.localized("settings.purchase.upgrade"))
+                        Text(verbatim: language.localized("settings.purchase.captureWaiting"))
+                            .font(.caption).foregroundStyle(ClipProPalette.mutedInk)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .buttonStyle(.plain).padding(LayoutMetrics.small)
+                .buttonStyle(ClipProButtonStyle()).padding(LayoutMetrics.small)
             }
             if let issue = store.captureInboxIssue {
                 Label { Text(verbatim: language.localized(issue)) }
