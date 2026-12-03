@@ -46,7 +46,7 @@ for platform, suffix in (("macOS","macos"), ("iOS","ios")):
     manifest["permissions"] = [p for p in manifest["permissions"] if p != "alarms"]
     if (dest/"Background").is_dir(): shutil.rmtree(dest/"Background")
     (dest/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
-    for name in ("popup.js","localization.js"):
+    for name in ("popup.js","localization.js","popup-entry.js"):
         path = dest/"Popup"/name
         js = path.read_text().replace("chrome.", "(globalThis.browser ?? globalThis.chrome).")
         js = js.replace("com.ioant.clip.capture",main_id)

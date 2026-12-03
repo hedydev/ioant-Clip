@@ -21,10 +21,11 @@ try{
   // Simulate worker connection delay; run the genuine popup document and JS.
   await writeFile(join(ext,"manifest.json"),JSON.stringify(m));
   const baseline=execFileSync("git",["show","9429007b41bf16f7da86d28897902285b0b2536f:BrowserExtension/Popup/popup.js"],{cwd:root,encoding:"utf8"});
+  const baselineHTML=execFileSync("git",["show","9429007b41bf16f7da86d28897902285b0b2536f:BrowserExtension/Popup/popup.html"],{cwd:root,encoding:"utf8"});
   const html=await readFile(join(ext,"Popup/popup.html"),"utf8");
   // Three matched popup documents: old startup, new startup, static control.
   await writeFile(join(ext,"Popup/baseline.js"),baseline);
-  await writeFile(join(ext,"Popup/baseline.html"),html.replace('src="popup.js"','src="baseline.js"'));
+  await writeFile(join(ext,"Popup/baseline.html"),baselineHTML.replace('src="popup.js"','src="baseline.js"'));
   await writeFile(join(ext,"Popup/static.html"),html.replace(/<script\b[^>]*><\/script>/g,"").replace('data-ready="pending"','data-ready="ready"'));
   await writeFile(join(ext,"Background/connection.js"),'chrome.runtime.onMessage.addListener((m,s,reply)=>{if(m.type!=="clip-connection-status")return false;setTimeout(()=>reply({ok:true,state:"reachable",appState:"available",language:"zh-Hans"}),2500);return true;});\n');
   child=spawn(chrome,["--headless","--no-first-run","--no-default-browser-check","--disable-background-networking","--disable-sync","--disable-component-update","--enable-unsafe-extension-debugging","--remote-debugging-pipe","--user-data-dir="+profile,"about:blank"],{stdio:["ignore","ignore","ignore","pipe","pipe"]});
