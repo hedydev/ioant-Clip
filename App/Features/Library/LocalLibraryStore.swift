@@ -11,7 +11,7 @@ import CloudKit
     @Published private(set) var tagDefinitions: [ClipLocalRepository.TagDefinition] = []
     @Published private(set) var totalCount = 0
     @Published private(set) var purchaseAccess: ClipPurchasePolicy.Access =
-        Bundle.main.object(forInfoDictionaryKey: "ClipStoreProductID") as? String == "com.ioant.clip.pro.lifetime" ? .unverified : .notConfigured
+        Bundle.main.object(forInfoDictionaryKey: "ClipStoreProductID") as? String == "com.ioant.clip.pro.lifetime" ? .unverified : .free
     @Published private(set) var localProTestEnabled = false
     private var signedPurchaseAccess: ClipPurchasePolicy.Access =
         Bundle.main.object(forInfoDictionaryKey: "ClipStoreProductID") as? String == "com.ioant.clip.pro.lifetime" ? .unverified : .notConfigured
@@ -24,7 +24,7 @@ import CloudKit
         applyEffectivePurchaseAccess()
     }
     private func applyEffectivePurchaseAccess() {
-        let access: ClipPurchasePolicy.Access = localProTestEnabled ? .pro : signedPurchaseAccess
+        let access: ClipPurchasePolicy.Access = localProTestEnabled ? .pro : (signedPurchaseAccess == .notConfigured ? .free : signedPurchaseAccess)
         guard purchaseAccess != access else { return }
         purchaseAccess = access
         if !permitsCloudActivation { verifiedCloudAccount = nil }

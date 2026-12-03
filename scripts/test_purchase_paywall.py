@@ -13,5 +13,6 @@ assert 'PurchasePaywallSheet(entry: .cloudStorage' in cloud
 assert 'PurchasePaywallSheet(entry: .clipLimit' in library
 assert 'store.captureWaitingForSpace' in library and 'upgradeForLimit' in sidebar
 assert 'store.error?.key' in library and 'settings.purchase.localLimitReached' in library
-assert 'purchase.configured' in pay and 'settings.purchase.preview' in pay
+assert 'purchase.configured' in pay and 'settings.purchase.productUnavailable' in pay
+assert 'settings.purchase.preview' not in pay+settings and 'settings.purchase.localTestPro' not in pay+settings
 print("PASS: branded lifetime paywall, three entry points, real StoreKit operations and separate cloud consent")

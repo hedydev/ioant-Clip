@@ -7071,41 +7071,6 @@
         }
       }
     },
-    "settings.purchase.localTestPro": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pro · local test access"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pro · 本地测试权益"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pro · 本機測試權益"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pro・ローカルテスト権限"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pro · 로컬 테스트 권한"
-          }
-        }
-      }
-    },
     "settings.purchase.pending": {
       "extractionState": "manual",
       "localizations": {
@@ -7137,41 +7102,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "구매 승인 대기 중입니다."
-          }
-        }
-      }
-    },
-    "settings.purchase.preview": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Test version · purchases disabled"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "测试版 · 暂未启用收费"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "測試版 · 尚未啟用收費"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "テスト版・購入無効"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "테스트 버전 · 구매 비활성"
           }
         }
       }

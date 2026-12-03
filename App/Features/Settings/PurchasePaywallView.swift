@@ -144,12 +144,12 @@ private struct PurchasePaywallView: View {
             Text(verbatim: language.localized("settings.purchase.planLifetime"))
                 .font(.caption).foregroundStyle(.secondary)
             if store.purchaseAccess == .pro {
-                Label { Text(verbatim: language.localized(store.localProTestEnabled && purchase.access != .pro ? "settings.purchase.localTestPro" : "settings.purchase.pro")) } icon: { Image(systemName:"checkmark.circle") }
+                Label { Text(verbatim: language.localized("settings.purchase.pro")) } icon: { Image(systemName:"checkmark.circle") }
                     .foregroundStyle(theme.success)
                 Button(language.localized("common.done")) { dismiss() }
                     .buttonStyle(.borderedProminent)
             } else if !purchase.configured {
-                ModalDescription(key: "settings.purchase.preview")
+                ModalDescription(key: "settings.purchase.productUnavailable")
                 Text(verbatim: language.localized("settings.purchase.upgrade"))
                     .font(.headline).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity).padding(LayoutMetrics.medium)
