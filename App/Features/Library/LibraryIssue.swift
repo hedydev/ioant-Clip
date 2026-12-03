@@ -8,6 +8,7 @@ struct LibraryIssue {
     init(_ error: Error) {
         switch error {
         case ClipPurchasePolicy.LimitError.localClipLimit: self.init("settings.purchase.localLimitReached")
+        case ClipPurchasePolicy.LimitError.customTagLimit: self.init("settings.purchase.tagLimitReached")
         case WebCapture.ImportError.tooLarge: self.init("error.capture.large")
         case WebCapture.ImportError.unsupported: self.init("error.capture.format")
         case WebCapture.ImportError.empty: self.init("error.capture.empty")

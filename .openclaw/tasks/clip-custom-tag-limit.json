@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "title": "Validate free custom-tag entitlement, build and activate Mac and iOS test clients",
+  "steps": [
+    {
+      "name": "commerce",
+      "runtime": "bash",
+      "script": "scripts/test_clip_marker_reader_filter.sh",
+      "timeoutSeconds": 600
+    },
+    {
+      "name": "build_mac",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/build_capture_extensions_mac.sh",
+      "timeoutSeconds": 900
+    },
+    {
+      "name": "build_simulators",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/build_capture_extensions_simulator.sh",
+      "timeoutSeconds": 900
+    },
+    {
+      "name": "activate_mac",
+      "runtime": "bash",
+      "script": "scripts/relaunch_v2_mac.sh",
+      "timeoutSeconds": 120
+    },
+    {
+      "name": "activate_simulators",
+      "runtime": "python",
+      "script": "scripts/relaunch_daily_simulators.py",
+      "timeoutSeconds": 720
+    }
+  ],
+  "artifacts": []
+}

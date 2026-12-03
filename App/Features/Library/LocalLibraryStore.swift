@@ -16,6 +16,8 @@ import CloudKit
     private var signedPurchaseAccess: ClipPurchasePolicy.Access =
         Bundle.main.object(forInfoDictionaryKey: "ClipStoreProductID") as? String == "com.ioant.clip.pro.lifetime" ? .unverified : .notConfigured
     var localClipLimit: Int? { ClipPurchasePolicy.maximumLocalClips(for: purchaseAccess) }
+    var customTagLimit: Int? { ClipPurchasePolicy.maximumCustomTags(for: purchaseAccess) }
+    var customTagLimitReached: Bool { customTagLimit.map { tagDefinitions.count >= $0 } ?? false }
     var permitsMarkers: Bool { ClipPurchasePolicy.permitsMarkers(for: purchaseAccess) }
     var permitsCloudActivation: Bool { ClipPurchasePolicy.permitsCloudActivation(for: purchaseAccess) }
     var localClipLimitReached: Bool { localClipLimit.map { totalCount >= $0 } ?? false }
@@ -699,8 +701,9 @@ import CloudKit
         do {
             let root = root
             let limit = localClipLimit
+        let tagLimit = customTagLimit
             let result = try await Task.detached(priority: .userInitiated) {
-                try work(ClipLocalRepository(root: root, create: false, maximumLocalClips: limit))
+                try work(ClipLocalRepository(root: root, create: false, maximumLocalClips: limit, maximumCustomTags: tagLimit))
             }.value
             if let repository {
                 do { try refresh(repository) }
@@ -848,12 +851,13 @@ import CloudKit
         let defaultTag = captureDefaultTag
         let root = root
         let limit = localClipLimit
+        let tagLimit = customTagLimit
         Task {
             defer { captureDrainRunning = false }
             let outcomes = await Task.detached(priority: .utility) {
                 directories.map { directory, source -> CaptureDrainOutcome in
                     do {
-                        let result = try ClipLocalRepository(root: root, create: false, maximumLocalClips: limit).drainInbox(directory, defaultTag: defaultTag)
+                        let result = try ClipLocalRepository(root: root, create: false, maximumLocalClips: limit, maximumCustomTags: tagLimit).drainInbox(directory, defaultTag: defaultTag)
                         return CaptureDrainOutcome(source: source, state: result.failures.isEmpty ? .healthy : .partial(result.failures.count), imported: result.imported, blockedByLimit: result.blockedByLocalLimit)
                     } catch {
                         let failure = error as NSError

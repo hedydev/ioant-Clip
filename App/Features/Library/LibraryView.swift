@@ -37,6 +37,7 @@ struct LibraryView: View {
     @State private var storageSettings = false
     @State private var limitPaywallRequested = false
     @State private var limitPaywall = false
+    @State private var tagLimitPaywall = false
     @State private var cloudPaywall = false
     @State private var routingCloud = false
     @State private var editingVisibleTags = false
@@ -255,10 +256,16 @@ struct LibraryView: View {
         .onChange(of: store.captureWaitingForSpace) { _, waiting in
             if waiting { requestLimitPaywall() }
         }
+        .sheet(isPresented: $tagLimitPaywall) {
+            PurchasePaywallSheet(entry: .tagLimit, parentSize: sheetParentSize)
+        }
         .onChange(of: store.error?.key) { _, key in
             if key == "settings.purchase.localLimitReached" {
                 store.error = nil
                 requestLimitPaywall()
+            } else if key == "settings.purchase.tagLimitReached", !editingVisibleTags, editing == nil {
+                store.error = nil
+                tagLimitPaywall = true
             }
         }
         .sheet(isPresented: $editingVisibleTags) {
@@ -293,7 +300,7 @@ struct LibraryView: View {
             if case .cloud(let exact) = action { Text(verbatim: language.localized(exact.restores ? "sync.v2.restoreConsent" : "sync.v2.clipActionConsent")) }
         }
         .alert(Text(verbatim: store.error == nil ? language.localized("sync.v2.resultTitle") : "ioant-Clip"),
-               isPresented: Binding(get: { (store.error != nil && store.error?.key != "settings.purchase.localLimitReached") || store.cloudBatchSummary != nil },
+               isPresented: Binding(get: { (store.error != nil && store.error?.key != "settings.purchase.localLimitReached" && store.error?.key != "settings.purchase.tagLimitReached") || store.cloudBatchSummary != nil },
                                     set: { if !$0 { dismissResult() } })) {
             Button { dismissResult() } label: { Text(verbatim: language.localized("common.ok")) }
         } message: {

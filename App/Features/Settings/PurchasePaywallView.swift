@@ -2,7 +2,7 @@ import SwiftUI
 import StoreKit
 
 enum PurchaseEntryPoint: Equatable {
-    case settings, cloudStorage, clipLimit, markers
+    case settings, cloudStorage, clipLimit, markers, tagLimit
 
     var titleKey: String {
         switch self {
@@ -10,6 +10,7 @@ enum PurchaseEntryPoint: Equatable {
         case .cloudStorage: "settings.purchase.paywallCloud"
         case .clipLimit: "settings.purchase.paywallLimit"
         case .markers: "settings.purchase.paywallMarkers"
+        case .tagLimit: "settings.purchase.paywallTagLimit"
         }
     }
 }
@@ -84,7 +85,7 @@ private struct PurchasePaywallView: View {
             Divider()
             feature("settings.purchase.planCapture", included: true)
             Divider()
-            feature("settings.purchase.planTags", included: true)
+            feature("settings.purchase.planTags", free: "settings.purchase.planTagLimit", pro: "settings.purchase.planUnlimited")
             Divider()
             feature("settings.purchase.planMarkers", included: false)
             Divider()

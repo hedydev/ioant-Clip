@@ -54,16 +54,18 @@ public final class ClipLocalRepository {
     public let assets: ClipAssetStore
     private let db: OpaquePointer
     private let maximumLocalClips: Int?
+    private let maximumCustomTags: Int?
     private let lease: ClipLibraryLease
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
 
-    public convenience init(root: URL, create: Bool = true, maximumLocalClips: Int? = nil) throws {
-        try self.init(root: root, create: create, exclusive: false, maximumLocalClips: maximumLocalClips)
+    public convenience init(root: URL, create: Bool = true, maximumLocalClips: Int? = nil, maximumCustomTags: Int? = nil) throws {
+        try self.init(root: root, create: create, exclusive: false, maximumLocalClips: maximumLocalClips, maximumCustomTags: maximumCustomTags)
     }
 
-    private init(root: URL, create: Bool, exclusive: Bool, maximumLocalClips: Int? = nil) throws {
+    private init(root: URL, create: Bool, exclusive: Bool, maximumLocalClips: Int? = nil, maximumCustomTags: Int? = nil) throws {
         self.maximumLocalClips = maximumLocalClips
+        self.maximumCustomTags = maximumCustomTags
         let fm = FileManager.default
         if create { try fm.createDirectory(at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700]) }
         lease = try ClipLibraryLease(root: root, exclusive: exclusive)
@@ -511,6 +513,9 @@ public final class ClipLocalRepository {
     private func ensureTag(_ name: String) throws -> String {
         let key = TagColor.key(name)
         if let existing = try tagDefinition(key:key) { return existing.name }
+        if let maximumCustomTags, try tagDefinitions().count >= maximumCustomTags {
+            throw ClipPurchasePolicy.LimitError.customTagLimit
+        }
         try execute("INSERT INTO tag_definitions VALUES (?,?,?)", [.text(UUID().uuidString),.text(key),.text(name)])
         return name
     }

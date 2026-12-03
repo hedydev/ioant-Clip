@@ -2,7 +2,9 @@ import Foundation
 public enum ClipPurchasePolicy {
     public enum Access: Equatable, Sendable { case notConfigured, free, pro, unverified }
     public static let freeLocalClipLimit = 15
-    public enum LimitError: Swift.Error, Equatable, Sendable { case localClipLimit }
+    public static let freeCustomTagLimit = 3
+    public static func maximumCustomTags(for access: Access) -> Int? { access == .pro ? nil : freeCustomTagLimit }
+    public enum LimitError: Swift.Error, Equatable, Sendable { case localClipLimit, customTagLimit }
     public static func maximumLocalClips(for access: Access) -> Int? {
         // Existing unpaid development/preview lanes are deliberately unrestricted.
         switch access {

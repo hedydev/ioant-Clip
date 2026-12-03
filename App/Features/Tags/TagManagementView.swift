@@ -6,6 +6,7 @@ struct TagManagementView: View {
     @AppStorage("ioant.clip.library.visibleTags.v1") private var storedPreference = ""
     var visiblePreference: Binding<String>? = nil
     @State private var query = ""
+    @State private var showTagPaywall = false
 
     private var preference: Binding<String> { visiblePreference ?? $storedPreference }
     private var visible: [String] { VisibleLibraryTags.resolve(preference.wrappedValue, available: store.allTags) }
@@ -35,11 +36,25 @@ struct TagManagementView: View {
             }
             HStack {
                 TextField("tags.display.search", text: $query).textFieldStyle(.roundedBorder).autocorrectionDisabled()
-                NavigationLink {
-                    ModalScrollPage { TagDefinitionEditor(original:nil, visiblePreference:preference) }
-                        .navigationTitle(Text("tags.new"))
-                } label: { Label("tags.new", systemImage:"plus").labelStyle(.iconOnly).clipActionLabel() }
-                .accessibilityLabel(Text("tags.new"))
+                if store.customTagLimitReached {
+                    Button { showTagPaywall = true } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "plus").clipActionLabel()
+                            Text(verbatim: "PRO").font(.caption2).foregroundStyle(.tint)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("settings.purchase.paywallTagLimit"))
+                } else {
+                    NavigationLink {
+                        ModalScrollPage { TagDefinitionEditor(original:nil, visiblePreference:preference) }
+                            .navigationTitle(Text("tags.new"))
+                    } label: { Label("tags.new", systemImage:"plus").labelStyle(.iconOnly).clipActionLabel() }
+                    .accessibilityLabel(Text("tags.new"))
+                }
+            }
+            if let limit = store.customTagLimit {
+                Text("\(store.tagDefinitions.count)/\(limit)").font(.caption).foregroundStyle(.secondary)
             }
             if matches.isEmpty {
                 Text(LocalizedStringKey(store.tagDefinitions.isEmpty ? "tags.empty" : "tags.display.noResults"))
@@ -64,6 +79,9 @@ struct TagManagementView: View {
                 Divider()
             }
         }
+        .sheet(isPresented: $showTagPaywall) {
+            PurchasePaywallSheet(entry: .tagLimit, parentSize: PresentationMetrics.mainDefault)
+        }
     }
 }
 
@@ -78,6 +96,7 @@ private struct TagDefinitionEditor: View {
     @State private var confirmDelete = false
     @State private var saving = false
     @State private var issue: String?
+    @State private var showTagPaywall = false
 
     init(original: ClipLocalRepository.TagDefinition?, visiblePreference: Binding<String>) {
         self.original = original
@@ -116,6 +135,9 @@ private struct TagDefinitionEditor: View {
             .task {
                 pinned = original.map { visibleKeys.contains(TagColor.key($0.name)) } ?? false
             }
+            .sheet(isPresented: $showTagPaywall) {
+                PurchasePaywallSheet(entry: .tagLimit, parentSize: PresentationMetrics.mainDefault)
+            }
             .confirmationDialog(Text("tags.deleteConfirm"),isPresented:$confirmDelete,titleVisibility:.visible) {
                 Button("common.delete",role:.destructive) { Task { await delete() } }
                 Button("common.cancel",role:.cancel) {}
@@ -130,7 +152,13 @@ private struct TagDefinitionEditor: View {
         if let original {
             keys.remove(TagColor.key(original.name))
             ok = await store.updateTag(original,name:newName,color:newColor)
-        } else { ok = await store.createTag(name:newName,color:newColor) }
+        } else {
+            if store.customTagLimitReached { showTagPaywall = true; return }
+            ok = await store.createTag(name:newName,color:newColor)
+            if store.error?.key == "settings.purchase.tagLimitReached" {
+                store.error = nil; showTagPaywall = true; return
+            }
+        }
         guard ok else { issue = "tags.saveFailed"; return }
         if pinned && keys.count < VisibleLibraryTags.limit { keys.insert(TagColor.key(newName)) }
         visiblePreference = VisibleLibraryTags.preference(for:keys)

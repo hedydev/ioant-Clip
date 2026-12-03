@@ -53,6 +53,35 @@ final class ClipCommerceTests: XCTestCase {
         XCTAssertEqual(try db.tagDefinitions().map(\.name),["Research"])
     }
 
+    func testCustomTagLimitAndExistingTags() throws {
+        let root=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at:root) }
+        for access in [ClipPurchasePolicy.Access.free,.unverified,.notConfigured] {
+            XCTAssertEqual(ClipPurchasePolicy.maximumCustomTags(for:access),3)
+        }
+        XCTAssertNil(ClipPurchasePolicy.maximumCustomTags(for:.pro))
+        let db=try ClipLocalRepository(root:root,maximumCustomTags:3)
+        for tag in ["A","B","C"] { XCTAssertTrue(try db.createTag(name:tag,color:.gray)) }
+        let note=Note(title:"clip",parts:[.init(text:"fixture")])
+        try db.insert(note)
+        XCTAssertThrowsError(try db.createTag(name:"D",color:.gray)) { XCTAssertEqual($0 as? ClipPurchasePolicy.LimitError,.customTagLimit) }
+        XCTAssertThrowsError(try db.acceptTagSuggestion("D",for:note.id,color:.gray))
+        XCTAssertTrue(try db.acceptTagSuggestion("A",for:note.id,color:.gray))
+        let pro=try ClipLocalRepository(root:root,create:false)
+        XCTAssertTrue(try pro.createTag(name:"D",color:.gray))
+        XCTAssertEqual(try db.tagDefinitions().count,4)
+        XCTAssertTrue(try db.acceptTagSuggestion("D",for:note.id,color:.gray))
+        XCTAssertThrowsError(try db.createTag(name:"E",color:.gray))
+        let existing=try XCTUnwrap(db.tagDefinitions().first { $0.name=="D" })
+        XCTAssertTrue(try db.updateTag(existing,name:"Renamed",color:.gray))
+        XCTAssertEqual(try db.tagDefinitions().count,4)
+        for tag in try db.tagDefinitions().filter({["B","C"].contains($0.name)}) {
+            XCTAssertTrue(try db.deleteTag(tag))
+        }
+        XCTAssertTrue(try db.createTag(name:"E",color:.gray))
+        XCTAssertEqual(try db.tagDefinitions().count,3)
+    }
+
     func testPurchaseEvidence() {
         let id = "com.ioant.clip.pro.lifetime"
         func e(_ product: String, _ verified: Bool, _ kind: Bool, _ revoked: Bool) -> ClipPurchasePolicy.Evidence {
