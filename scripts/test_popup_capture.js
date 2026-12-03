@@ -12,10 +12,11 @@ const elements = {...buttons,status,connection};
 const sample = {version:1,html:'<p>Fixture</p>',text:'Fixture',mode:'page'};
 const tab = {id:7,windowId:1,url:'https://example.com/'};
 let injectedResult, browserFailure = false, nativeFailure = false, queued, expectedMode = 'page', sent = 0;
-let pingCount = 0, afterFrame, deferred, engineLoads = [];
+let pingCount = 0, frames = [], timers = new Map(), timerID = 0, engineLoads = [], localeCalls = 0;
 let screenshot = {version:1,html:'<img>',text:'Screenshot',mode:'viewport'};
 const context = vm.createContext({
   document:{
+    documentElement:{dataset:{transport:'chromium'}},
     createElement: tag => { assert.equal(tag,'script'); return {}; },
     head:{appendChild: script => { engineLoads.push(script.src); script.onload(); }},
     querySelector: selector => {assert.ok(elements[selector.slice(1)], selector);return elements[selector.slice(1)];},
@@ -32,8 +33,8 @@ const context = vm.createContext({
       if (browserFailure) throw Error('Synthetic tab unavailable');
       return [{result:injectedResult}];
     }},
-    runtime:{sendNativeMessage:async(_,message)=>{
-      if(message.action==='ping') { pingCount++; return new Promise(()=>{}); }
+    runtime:{sendMessage:async message=>{assert.equal(message.type,'clip-connection-status');pingCount++;return new Promise(()=>{});},sendNativeMessage:async(_,message)=>{
+      if(message.action==='ping') throw Error('Chromium popup must not launch native ping');
       assert.equal(message.action,'capture');
       sent++;
       if(nativeFailure) throw Error('error_native');
@@ -42,18 +43,28 @@ const context = vm.createContext({
     }}
   },
   capture(){},viewportCapture(meta,image){assert.equal(meta.sourceURL,tab.url);assert.ok(image.startsWith('data:image/png'));return screenshot;},
-  localizePopup(){throw Error('simulated locale initialization failure');},message:key=>key==='status_bridge_checking'?'status_bridge_checking fixture':key==='status_bridge_unavailable'?'status_bridge_unavailable fixture':key,localizedError:error=>error.message,
-  requestAnimationFrame: cb => { afterFrame = cb; },
-  setTimeout: cb => { deferred = cb; return 1; }, clearTimeout:()=>{}
+  localizePopup(){localeCalls++;throw Error('simulated locale initialization failure');},message:key=>key==='status_bridge_checking'?'status_bridge_checking fixture':key==='status_bridge_unavailable'?'status_bridge_unavailable fixture':key,localizedError:error=>error.message,
+  requestAnimationFrame: cb => { frames.push(cb); },
+  setTimeout: (cb,delay) => {const id=++timerID;timers.set(id,{cb,delay});return id;}, clearTimeout:id=>timers.delete(id)
 });
 vm.runInContext(fs.readFileSync(path.join(base,'Popup/popup.js'),'utf8'),context);
 async function check(){
-  assert.equal(connection.textContent,'status_bridge_checking fixture');
+  assert.equal(connection.textContent,undefined);
+  assert.equal(localeCalls,0);
   assert.equal(pingCount,0);
   assert.deepEqual(engineLoads,[]);
   assert.ok(Object.values(buttons).every(button=>!button.disabled));
-  afterFrame(); deferred();
+  frames.shift()(); // first frame: still no native work or localization
+  assert.equal(pingCount,0);assert.equal(localeCalls,0);
+  frames.shift()();
+  assert.equal(pingCount,0);
+  const initial=Array.from(timers).find(([,t])=>t.delay===0);
+  assert.ok(initial);timers.delete(initial[0]);initial[1].cb();
+  await Promise.resolve();await Promise.resolve();
   assert.equal(pingCount,1); // Deliberately never resolves.
+  assert.equal(localeCalls,1);
+  assert.equal(connection.textContent,'status_bridge_checking fixture');
+  assert.ok(!Array.from(timers.values()).some(t=>t.delay===250));
   injectedResult={error:'error_empty'};
   await buttons.page.click();
   assert.equal(status.textContent,'error_empty');
@@ -86,7 +97,8 @@ async function check(){
   assert.equal(status.textContent,'status_import_unconfirmed\nerror_native');
   assert.equal(status.dataset.state,'error');
   assert.equal(sent,4);
-  deferred();
+  const timeout=Array.from(timers.values()).find(t=>t.delay===3000);
+  assert.ok(timeout);timeout.cb();
   assert.equal(connection.textContent,'status_bridge_unavailable fixture');
   assert.ok(Object.values(buttons).every(button=>!button.disabled));
   assert.deepEqual(engineLoads,['../CaptureEngine/injected.js','../CaptureEngine/viewport.js']);

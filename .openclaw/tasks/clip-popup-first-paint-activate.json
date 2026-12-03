@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "title": "Verify nonblocking popup startup and update daily Safari extensions",
+  "steps": [
+    {
+      "name": "popup_contract",
+      "runtime": "bash",
+      "script": "scripts/test_extension_popup.sh",
+      "timeoutSeconds": 120
+    },
+    {
+      "name": "native_host",
+      "runtime": "python",
+      "script": "scripts/test_native_host.py",
+      "timeoutSeconds": 60
+    },
+    {
+      "name": "build_mac",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/build_capture_extensions_mac.sh",
+      "timeoutSeconds": 900
+    },
+    {
+      "name": "activate_mac",
+      "runtime": "bash",
+      "script": "scripts/relaunch_v2_mac.sh",
+      "timeoutSeconds": 120
+    },
+    {
+      "name": "build_ios",
+      "runtime": "bash",
+      "script": "scripts/cloudkit/build_capture_extensions_simulator.sh",
+      "timeoutSeconds": 900
+    },
+    {
+      "name": "activate_iphone_ipad",
+      "runtime": "python",
+      "script": "scripts/relaunch_daily_simulators.py",
+      "timeoutSeconds": 720
+    }
+  ],
+  "artifacts": []
+}

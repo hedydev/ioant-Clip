@@ -15,6 +15,9 @@ assert len(re.findall(r"<img\b",html))==1
 assert 'src="../Icons/icon-48.png"' in html
 assert "CaptureEngine/" not in html
 assert 'data-platform="desktop"' in html
+assert 'data-transport="chromium"' in html
+assert '<script defer src="localization.js"></script>' in html
+assert '<script defer src="popup.js"></script>' in html
 assert 'min-width: 320px' in (root/"Popup/popup.css").read_text()
 assert 'max-width: 100vw' not in (root/"Popup/popup.css").read_text()
 for path in [root/"Popup/popup.js",root/"Popup/localization.js",root/"CaptureEngine/capture.js",root/"CaptureEngine/viewport.js"]:
@@ -26,5 +29,5 @@ manifest=json.loads((root/"manifest.json").read_text())
 assert manifest["default_locale"]=="en"
 for key in re.findall(r'__MSG_([a-z_]+)__',json.dumps(manifest)):
     assert key in keys,key
-assert all((root/"Popup"/path).resolve().is_file() for path in re.findall(r'<script src="([^"]+)"',html))
+assert all((root/"Popup"/path).resolve().is_file() for path in re.findall(r'<script (?:defer )?src="([^"]+)"',html))
 print(f"Extension localization coverage: {len(keys)} keys x {len(locales)} locales")

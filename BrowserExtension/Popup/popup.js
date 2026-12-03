@@ -17,11 +17,11 @@ if (typeof document !== 'undefined') {
     connectionStatus('status_bridge_reachable');
   }
   function showStatus(text, state = '') { status.textContent = text; status.dataset.state = state; }
-  function updateCapabilities() {
+  function updateCapabilities(localize = true) {
     const canScreenshot = typeof chrome.tabs?.captureVisibleTab === 'function';
     buttons.forEach(button => button.disabled = busy);
     viewportButton.disabled = busy || !canScreenshot;
-    viewportButton.title = canScreenshot ? '' : message('error_viewport_unavailable');
+    if (localize) viewportButton.title = canScreenshot ? '' : message('error_viewport_unavailable');
   }
   const scripts = new Map();
   function loadEngine(mode) {
@@ -87,23 +87,43 @@ if (typeof document !== 'undefined') {
   document.querySelector('#viewport').addEventListener('click', () => save('viewport'));
   document.querySelector('#page').addEventListener('click', () => save('page'));
   document.querySelector('#selection').addEventListener('click', () => save('selection'));
-  // Bind actions before any optional locale or native bridge initialization.
-  try { localizePopup(document); } catch {}
-  connectionStatus('status_bridge_checking');
-  updateCapabilities();
-  // First render and register click handlers before contacting the native host.
-  // A slow or unavailable host must not block a capture action.
-  requestAnimationFrame(() => setTimeout(() => {
-    try {
-      const timeout = setTimeout(() => connectionStatus('status_bridge_unavailable', 'error'), 1500);
-      Promise.resolve(chrome.runtime.sendNativeMessage('com.ioant.clip.capture', {version:1, action:'ping'}))
-        .then(async reply => {
-          clearTimeout(timeout);
-          applyConnection(reply);
-          if (reply?.ok && reply.language) await applyAppLanguage(reply.language, document);
-        })
-        .catch(() => { clearTimeout(timeout); connectionStatus('status_bridge_unavailable', 'error'); })
-        .then(updateCapabilities);
-    } catch { connectionStatus('status_bridge_unavailable', 'error'); }
-  }, 0));
+  // The static HTML already has complete labels and all three actions.
+  // Do not contact i18n, native messaging, tabs or storage during first paint.
+  // Double RAF allows a visible frame before optional work. A bounded fallback
+  // also handles a browser that suspends RAF until its action popup is shown.
+  updateCapabilities(false);
+  let initialized = false;
+  const initialize = () => {
+    if (initialized) return;
+    initialized = true;
+    clearTimeout(fallback);
+    try { localizePopup(document); } catch {}
+    connectionStatus('status_bridge_checking');
+    updateCapabilities();
+    // Do not start a native process directly in a Chromium popup. Reuse the
+    // worker's recent result or its in-flight probe. Safari has no worker.
+    const safari = document.documentElement.dataset.transport === 'safari';
+    let expired = false;
+    const timeout = setTimeout(() => {
+      expired = true;
+      connectionStatus('status_bridge_unavailable', 'error');
+    }, 3000);
+    Promise.resolve().then(() => safari
+      ? chrome.runtime.sendNativeMessage('com.ioant.clip.capture', {version:1, action:'ping'})
+      : chrome.runtime.sendMessage({type:'clip-connection-status', version:1}))
+      .then(async reply => {
+        if (expired) return;
+        clearTimeout(timeout);
+        applyConnection(reply);
+        if (reply?.ok && reply.language) await applyAppLanguage(reply.language, document);
+      })
+      .catch(() => {
+        if (expired) return;
+        clearTimeout(timeout);
+        connectionStatus('status_bridge_unavailable', 'error');
+      })
+      .then(() => updateCapabilities());
+  };
+  const fallback = setTimeout(initialize, 250);
+  requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(initialize, 0)));
 }
