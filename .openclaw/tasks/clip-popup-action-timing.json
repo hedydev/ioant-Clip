@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "title": "Measure real isolated Chromium action popup startup",
+  "steps": [
+    {
+      "name": "registration",
+      "runtime": "python",
+      "script": "scripts/diagnose-popup-startup.py",
+      "timeoutSeconds": 45
+    },
+    {
+      "name": "action_popup_timing",
+      "runtime": "node",
+      "script": "scripts/measure-action-popup.mjs",
+      "timeoutSeconds": 75
+    }
+  ],
+  "artifacts": []
+}

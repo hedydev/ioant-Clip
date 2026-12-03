@@ -17,7 +17,11 @@ for browser,dir_name,app_name in (("Chrome","Google/Chrome","Google Chrome"),("E
         info=plistlib.loads((app/"Contents/Info.plist").read_bytes())
         print("BROWSER_VERSION",browser,info.get("CFBundleShortVersionString"),flush=True)
     found=0
-    for profile in sorted(folder.iterdir()) if folder.is_dir() else []:
+    try: profiles=sorted(folder.iterdir()) if folder.is_dir() else []
+    except PermissionError:
+        print('REGISTRATION_ACCESS_DENIED',browser,flush=True)
+        continue
+    for profile in profiles:
         if not re.fullmatch(r"Default|Profile [0-9]+",profile.name) or profile.is_symlink():continue
         for name in ("Preferences","Secure Preferences"):
             path=profile/name
