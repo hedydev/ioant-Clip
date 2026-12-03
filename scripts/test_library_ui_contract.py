@@ -58,14 +58,23 @@ assert 'ForEach(filters, id: \\.self)' in filters
 assert 'title(selection).font(.body).lineLimit(1)' in filters
 selector=filters.split("private var filterSelector: some View",1)[1].split("private func isSelected",1)[0]
 mac=selector.split("#if os(macOS)",1)[1].split("#else",1)[0]
-assert "Button { filterPresented.toggle() }" in mac and ".buttonStyle(.plain)" in mac
-assert ".popover(isPresented: $filterPresented" in mac and "Menu {" not in mac
+assert "Button { setFilterPresented(!filterPresented) }" in mac and ".buttonStyle(.plain)" in mac
+assert ".popover(" not in filters and "Menu {" not in mac
+assert "desktopFilterHeader" in filters
+inline=filters.split("private var desktopFilterHeader: some View",1)[1].split("private func isSelected",1)[0]
+assert inline.index("filterHeader") < inline.index("if filterPresented") < inline.index("desktopFilterChoices")
+assert "MacFilterDismissMonitor(active: filterPresented)" in inline
+assert "theme.selectedFilter" in inline and "theme.panelSurface" in inline
+assert "NSEvent.addLocalMonitorForEvents" in filters and "NSEvent.removeMonitor" in filters
+assert "event.keyCode == 53" in filters and "return event" in filters
+assert 'Text(verbatim: language.localized("library.all"))' in filters
+assert 'Text(verbatim: language.localized("library.untagged"))' in filters
 header=filters.split("private var filterHeader: some View",1)[1].split("private var editButton",1)[0]
 assert "filterSelector" in header and "Spacer(minLength: 0)" in header and "editButton" in header
 assert header.index("filterSelector") < header.index("Spacer(minLength: 0)") < header.index("editButton")
 assert ".frame(maxWidth: .infinity, minHeight: ClipControlMetrics.actionTarget, alignment: .leading)" in header
 assert 'Image(systemName: "chevron.down")' in header
-assert "filterPresented = false" in selector and "select(filter)" in selector
+assert "setFilterPresented(false)" in selector and "select(filter)" in selector
 assert "Menu {" in selector.split("#else",1)[1]
 print("PASS: shared iOS/macOS filter header, always available menu and unchanged desktop vertical rows")
 

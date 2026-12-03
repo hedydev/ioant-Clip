@@ -1,12 +1,17 @@
 import SwiftUI
 #if os(iOS)
 import UIKit
+#elseif os(macOS)
+import AppKit
 #endif
 
 struct LibraryFilters: View {
     @Environment(\.clipTheme) private var theme
+    @EnvironmentObject private var language: LanguagePreferences
     #if os(macOS)
     @State private var filterPresented = false
+    @State private var hoveredFilter: TagFilter?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     #endif
     let store: LocalLibraryStore
     let selection: TagFilter
@@ -46,9 +51,13 @@ struct LibraryFilters: View {
             .padding(.vertical, LayoutMetrics.xSmall)
         } else {
             VStack(spacing: 0) {
+                #if os(macOS)
+                desktopFilterHeader
+                #else
                 filterHeader
                     .padding(.horizontal, LibraryLayoutMetrics.contentInset)
                     .padding(.vertical, LayoutMetrics.xSmall)
+                #endif
                 // Preserve the desktop vertical rows, counts, selected state
                 // and visibility shortcuts. Only the selector header changes.
                 ForEach(desktopRows, id: \.self) { filter in
@@ -84,9 +93,15 @@ struct LibraryFilters: View {
             Image(systemName: icon(selection))
                 .fixedSize()
             title(selection).font(.body).lineLimit(1)
+            #if os(macOS)
+            Spacer(minLength: 0)
+            #endif
             Image(systemName: "chevron.down")
                 .font(.system(size: 10, weight: .medium))
                 .fixedSize()
+                #if os(macOS)
+                .rotationEffect(.degrees(filterPresented ? 180 : 0))
+                #endif
                 .accessibilityHidden(true)
         }
         .foregroundStyle(theme.action)
@@ -95,26 +110,32 @@ struct LibraryFilters: View {
     }
 
     private var editButton: some View {
-        Button(action: edit) {
-            Label("tags.manage", systemImage: "tag").labelStyle(.iconOnly)
+        Button {
+            #if os(macOS)
+            setFilterPresented(false)
+            #endif
+            edit()
+        } label: {
+            Label { Text(verbatim: language.localized("tags.manage")) } icon: { Image(systemName: "tag") }
+                .labelStyle(.iconOnly)
                 .foregroundStyle(theme.action)
                 .clipActionLabel()
         }
         .buttonStyle(.plain)
-        .help(Text("tags.manage"))
+        .help(Text(verbatim: language.localized("tags.manage")))
         .accessibilityIdentifier("clip-edit-visible-tags")
     }
 
     private var filterSelector: some View {
         #if os(macOS)
-        Button { filterPresented.toggle() } label: {
+        Button { setFilterPresented(!filterPresented) } label: {
             filterLabel
+                .padding(.horizontal, LayoutMetrics.small)
+                .background(filterPresented ? theme.selectedFilter : theme.panelSurface,
+                            in: RoundedRectangle(cornerRadius: 7))
         }
         .buttonStyle(.plain)
-        .popover(isPresented: $filterPresented, arrowEdge: .top) {
-            desktopFilterChoices
-        }
-        .accessibilityLabel(Text("library.filter"))
+        .accessibilityLabel(Text(verbatim: language.localized("library.filter")))
         .accessibilityValue(title(selection))
         .accessibilityIdentifier("clip-filter")
         #else
@@ -128,43 +149,86 @@ struct LibraryFilters: View {
             filterLabel
         }
         .menuIndicator(.hidden)
-        .accessibilityLabel(Text("library.filter"))
+        .accessibilityLabel(Text(verbatim: language.localized("library.filter")))
         .accessibilityValue(title(selection))
         .accessibilityIdentifier("clip-filter")
         #endif
     }
 
     #if os(macOS)
+    private func setFilterPresented(_ presented: Bool) {
+        guard presented != filterPresented else { return }
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.16)) {
+            filterPresented = presented
+            if !presented { hoveredFilter = nil }
+        }
+    }
+
+    // Inline disclosure rather than an NSPopover: it always opens below the
+    // selector, cannot cover the brand/toolbar, and keeps the vertical rows.
+    private var desktopFilterHeader: some View {
+        VStack(alignment: .leading, spacing: LayoutMetrics.xSmall) {
+            filterHeader
+            if filterPresented {
+                desktopFilterChoices
+                    .transition(.opacity)
+            }
+        }
+        .padding(.horizontal, LibraryLayoutMetrics.contentInset)
+        .padding(.vertical, LayoutMetrics.xSmall)
+        .background {
+            MacFilterDismissMonitor(active: filterPresented) {
+                setFilterPresented(false)
+            }
+        }
+        .onChange(of: selection) { _, _ in setFilterPresented(false) }
+        .onDisappear { filterPresented = false }
+    }
+
     private var desktopFilterChoices: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: LayoutMetrics.xSmall) {
+        let rowHeight = ClipControlMetrics.actionTarget
+        let height = min(CGFloat(188), CGFloat(filters.count) * rowHeight + 2 * LayoutMetrics.xSmall)
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
                 ForEach(filters, id: \.self) { filter in
                     Button {
-                        filterPresented = false
+                        setFilterPresented(false)
                         select(filter)
                     } label: {
                         HStack(spacing: LayoutMetrics.small) {
                             Image(systemName: icon(filter))
                                 .foregroundStyle(isSelected(filter) ? theme.action : color(filter))
                             title(filter).lineLimit(1)
-                                .foregroundStyle(theme.primaryText)
+                                .foregroundStyle(isSelected(filter) ? theme.action : theme.primaryText)
                             Spacer(minLength: 0)
                             if isSelected(filter) {
                                 Image(systemName: "checkmark")
+                                    .font(.caption)
                                     .foregroundStyle(theme.action)
                             }
                         }
                         .padding(.horizontal, LayoutMetrics.small)
-                        .frame(minHeight: ClipControlMetrics.actionTarget)
+                        .frame(height: rowHeight)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(isSelected(filter) ? theme.selectedFilter :
+                                    (hoveredFilter == filter ? theme.selectedRow : Color.clear),
+                                    in: RoundedRectangle(cornerRadius: 5))
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .onHover { hovering in
+                        if hovering { hoveredFilter = filter }
+                        else if hoveredFilter == filter { hoveredFilter = nil }
+                    }
                     .accessibilityAddTraits(isSelected(filter) ? [.isSelected] : [])
                 }
             }
-            .padding(LayoutMetrics.small)
+            .padding(LayoutMetrics.xSmall)
         }
-        .frame(width: 224, height: min(320, CGFloat(filters.count) * (ClipControlMetrics.actionTarget + LayoutMetrics.xSmall) + LayoutMetrics.small * 2))
+        .frame(height: height)
+        .background(theme.panelSurface, in: RoundedRectangle(cornerRadius: 8))
+        .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(theme.divider, lineWidth: 1).allowsHitTesting(false) }
+        .accessibilityIdentifier("clip-filter-choices")
     }
     #endif
 
@@ -185,8 +249,8 @@ struct LibraryFilters: View {
 
     private func title(_ filter: TagFilter) -> Text {
         switch filter {
-        case .all: Text("library.all")
-        case .untagged: Text("library.untagged")
+        case .all: Text(verbatim: language.localized("library.all"))
+        case .untagged: Text(verbatim: language.localized("library.untagged"))
         case .tag(let name): Text(verbatim: name)
         }
     }
@@ -235,3 +299,58 @@ struct LibraryFilters: View {
         .contentShape(Rectangle())
     }
 }
+
+#if os(macOS)
+/// Listen only while the inline panel is open. Outside clicks are passed
+/// through untouched; Escape is consumed only for this window's open panel.
+private struct MacFilterDismissMonitor: NSViewRepresentable {
+    let active: Bool
+    let dismiss: () -> Void
+
+    final class AnchorView: NSView {
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    }
+
+    final class Coordinator {
+        var monitor: Any?
+        var dismiss: (() -> Void)?
+
+        func stop() {
+            if let monitor { NSEvent.removeMonitor(monitor) }
+            monitor = nil
+            dismiss = nil
+        }
+
+        func update(active: Bool, anchor: AnchorView, dismiss: @escaping () -> Void) {
+            guard active else { stop(); return }
+            self.dismiss = dismiss
+            guard monitor == nil else { return }
+            monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown, .keyDown]) { [weak self, weak anchor] event in
+                guard let self, let anchor, let window = anchor.window else { return event }
+                if event.type == .keyDown {
+                    if event.keyCode == 53 && event.window === window {
+                        self.dismiss?()
+                        return nil
+                    }
+                    return event
+                }
+                if event.window !== window || !anchor.bounds.contains(anchor.convert(event.locationInWindow, from: nil)) {
+                    self.dismiss?()
+                }
+                return event
+            }
+        }
+
+        deinit { stop() }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+    func makeNSView(context: Context) -> AnchorView { AnchorView(frame: .zero) }
+    func updateNSView(_ nsView: AnchorView, context: Context) {
+        context.coordinator.update(active: active, anchor: nsView, dismiss: dismiss)
+    }
+    static func dismantleNSView(_ nsView: AnchorView, coordinator: Coordinator) {
+        coordinator.stop()
+    }
+}
+#endif
