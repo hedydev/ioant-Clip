@@ -15,9 +15,9 @@ class ProductionConfigurationTests(unittest.TestCase):
     def test_generation_is_explicit_and_preserves_development_defaults(self):
         with tempfile.TemporaryDirectory(prefix="clip-build-environment-") as directory:
             root = Path(directory)
-            for name in ("BrowserExtension", "Extensions", "Sources/ClipCore", "Config"):
+            for name in ("BrowserExtension", "Extensions", "Sources/ClipCore", "Config", "App/Resources/Brand.xcassets"):
                 shutil.copytree(ROOT / name, root / name)
-            for name in ("scripts/prepare_capture_extensions.py", "App/Localization/Localizable.xcstrings"):
+            for name in ("scripts/prepare_capture_extensions.py", "App/Localization/Localizable.xcstrings", "project.yml"):
                 target = root / name
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(ROOT / name, target)

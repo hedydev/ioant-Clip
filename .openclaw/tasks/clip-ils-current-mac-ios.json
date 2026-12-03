@@ -1,12 +1,18 @@
 {
   "schemaVersion": 1,
-  "title": "Build latest Clip using real ILS macOS Internal Test and registered-device iOS Ad Hoc profiles",
+  "title": "Validate generated Xcode resource groups then build Mac and iOS through ILS",
   "steps": [
+    {
+      "name": "verify_xcode_project",
+      "runtime": "python",
+      "script": "scripts/test_xcode_share_resource_groups.py",
+      "timeoutSeconds": 160
+    },
     {
       "name": "ils_mac_ios",
       "runtime": "python",
       "script": "scripts/ils-build-current-mac-ios.py",
-      "timeoutSeconds": 3500
+      "timeoutSeconds": 3400
     }
   ],
   "artifacts": []
