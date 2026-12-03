@@ -31,7 +31,7 @@ try{
   await writeFile(join(ext,"Popup/baseline.js"),baseline);
   await writeFile(join(ext,"Popup/baseline.html"),baselineHTML.replace('src="popup.js"','src="baseline.js"'));
   await writeFile(join(ext,"Popup/static.html"),html.replace(/<script\b[^>]*><\/script>/g,"").replace('data-ready="pending"','data-ready="ready"'));
-  await writeFile(join(ext,"Background/connection.js"),'chrome.runtime.onMessage.addListener((m,s,reply)=>{if(m.type!=="clip-connection-status")return false;setTimeout(()=>reply({ok:true,state:"reachable",appState:"available",language:"zh-Hans"}),2500);return true;});\n');
+  await writeFile(join(ext,"Background/connection.js"),'chrome.runtime.onMessage.addListener((m,s,reply)=>{if(!["clip-connection-status","clip-check-connection"].includes(m.type))return false;setTimeout(()=>reply({ok:true,state:"reachable",appState:"available",language:"zh-Hans"}),2500);return true;});\n');
   child=spawn(chrome,["--headless","--no-first-run","--no-default-browser-check","--disable-background-networking","--disable-sync","--disable-component-update","--enable-unsafe-extension-debugging","--remote-debugging-pipe","--user-data-dir="+profile,...featureFlags,"about:blank"],{stdio:["ignore","ignore","ignore","pipe","pipe"]});
   child.on("exit",()=>{dead=true;for(const p of pending.values()){clearTimeout(p.timer);p.reject(Error("Chrome exited"));}pending.clear()});
   child.on("error",e=>{dead=true;for(const p of pending.values()){clearTimeout(p.timer);p.reject(e)}pending.clear()});
@@ -90,7 +90,7 @@ try{
     let state;
     for(let k=0;k<80;k++){
       try {
-        state=await evaluate(ps,"({ready:document.documentElement?.dataset.ready, buttons:document.querySelectorAll('button').length, origin:Math.round(performance.timeOrigin), marks:performance.getEntriesByType('mark').map(x=>({name:x.name,ms:Math.round(x.startTime)})), paint:performance.getEntriesByType('paint').map(x=>({name:x.name,ms:Math.round(x.startTime)})), nav:performance.getEntriesByType('navigation').map(x=>({dom:Math.round(x.domContentLoadedEventEnd),response:Math.round(x.responseStart),load:Math.round(x.loadEventEnd)})), connection:document.querySelector('#connection')?.dataset.i18n})");
+        state=await evaluate(ps,"({ready:document.documentElement?.dataset.ready, buttons:document.querySelectorAll('.actions button').length, origin:Math.round(performance.timeOrigin), marks:performance.getEntriesByType('mark').map(x=>({name:x.name,ms:Math.round(x.startTime)})), paint:performance.getEntriesByType('paint').map(x=>({name:x.name,ms:Math.round(x.startTime)})), nav:performance.getEntriesByType('navigation').map(x=>({dom:Math.round(x.domContentLoadedEventEnd),response:Math.round(x.responseStart),load:Math.round(x.loadEventEnd)})), connection:document.querySelector('#connection')?.dataset.i18n})");
       } catch {await pause(20);continue;}
       if(state.ready==="ready"&&state.buttons===3)break;await pause(20);
     }

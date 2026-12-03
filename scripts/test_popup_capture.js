@@ -69,13 +69,13 @@ async function check(){
   assert.equal(pingCount,0);
   const initial=Array.from(timers).find(([,t])=>t.delay===0);
   assert.ok(initial);timers.delete(initial[0]);initial[1].cb();
-  await Promise.resolve();await Promise.resolve();
+  await new Promise(resolve=>setImmediate(resolve));
   assert.equal(pingCount,0); // Popup open never sends a worker message.
   assert.equal(storageReads,1);
   assert.equal(localeCalls,1);
   assert.equal(context.document.documentElement.dataset.ready,'ready');
   assert.equal(connection.textContent,'status_bridge_unavailable fixture');
-  refresh.click();await Promise.resolve();await Promise.resolve();
+  refresh.click();await new Promise(resolve=>setImmediate(resolve));
   assert.equal(pingCount,1); // Explicit refresh only.
   assert.equal(connection.textContent,'status_bridge_checking fixture');
   assert.ok(!Array.from(timers.values()).some(t=>t.delay===250));
@@ -113,7 +113,7 @@ async function check(){
   assert.equal(sent,4);
   const timeout=Array.from(timers.values()).find(t=>t.delay===3000);
   assert.ok(timeout);timeout.cb();
-  await Promise.resolve();await Promise.resolve();await Promise.resolve();
+  await new Promise(resolve=>setImmediate(resolve));
   assert.equal(connection.textContent,'status_bridge_unavailable fixture');
   assert.ok(Object.values(buttons).every(button=>!button.disabled));
   assert.deepEqual(engineLoads,['../CaptureEngine/injected.js','../CaptureEngine/viewport.js']);

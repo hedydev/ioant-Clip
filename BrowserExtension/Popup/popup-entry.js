@@ -137,9 +137,11 @@ if (typeof document !== 'undefined') {
         const reply = await chrome.runtime.sendNativeMessage('com.ioant.clip.capture', {version:1, action:'capture', capture:data});
         if (!reply?.ok || reply.state !== 'queued') throw new Error(reply?.error || 'error_native');
         resultMessage = reply.opened ? message('status_sent') : message('status_queued');
+        ++connectionRequest;
         applyConnection({ok:true,state:'reachable',appState:reply.opened?'available':'unknown'});
       } catch(error) {
         state = 'error';
+        ++connectionRequest;
         connectionStatus('status_bridge_unavailable','error');
         resultMessage = [message('status_import_unconfirmed'), localizedError(error, 'error_native')].join('\n');
       }
@@ -203,7 +205,7 @@ if (typeof document !== 'undefined') {
     void readCache();
     try {
       chrome.storage.onChanged.addListener((changes,area)=>{
-        if(area==='local'&&changes['clip.connection.v1']&&!checking)void applyCached(changes['clip.connection.v1'].newValue);
+        if(area==='local'&&changes['clip.connection.v1']&&!checking&&!busy)void applyCached(changes['clip.connection.v1'].newValue);
       });
     }catch{}
   };
