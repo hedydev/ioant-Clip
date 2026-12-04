@@ -8,6 +8,7 @@ import pathlib
 import plistlib
 import re
 import subprocess
+from store_cloudkit_authorization import permits_cloudkit
 
 IDS = {
     "macos": ("com.ioant.clip", "com.ioant.clip.store.macos.safari", "com.ioant.clip.store.macos.share"),
@@ -48,7 +49,7 @@ def profile_matches(profile, team, bundle, platform, now):
     if GROUP not in e.get("com.apple.security.application-groups", []): return False
     if bundle=="com.ioant.clip":
         env = e.get("com.apple.developer.icloud-container-environment")
-        return CONTAINER in e.get("com.apple.developer.icloud-container-identifiers",[]) and "CloudKit" in e.get("com.apple.developer.icloud-services",[]) and (env=="Production" or isinstance(env,list) and "Production" in env)
+        return CONTAINER in e.get("com.apple.developer.icloud-container-identifiers",[]) and permits_cloudkit(e.get("com.apple.developer.icloud-services")) and (env=="Production" or isinstance(env,list) and "Production" in env)
     return not any(k.startswith("com.apple.developer.icloud-") for k in e)
 
 def load_local_profiles():

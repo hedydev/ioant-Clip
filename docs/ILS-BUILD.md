@@ -108,3 +108,7 @@ The registered production IDs are now generated separately from Development. `ba
 ### Production signing preflight — 2026-12-04
 
 Before generating Xcode projects or archiving, the export-only entrypoint now requires locally discoverable, unexpired App Store provisioning profiles for the selected platform's main app, Safari extension and Share extension. Missing targets are reported by bundle identifier. This is a necessary local preflight, not proof of certificate/profile compatibility or final signed entitlements; the export verifier remains authoritative. No profile creation, upload, or publication is performed. Existing Development lanes are unchanged.
+
+### Apple iCloud services profile wildcard
+
+Read-only inspection on 2026-12-04 (operation `clip_cloudkit_auth_diag_run_20261204`) proved that both installed Store main-app profiles contain the exact Clip App Group and iCloud container, both Production and Development environment authorization, and scalar `com.apple.developer.icloud-services = "*"`. Apple TN2415 documents this exact profile form: https://developer.apple.com/library/archive/technotes/tn2415/_index.html . The preflight now accepts only that specific profile wildcard or an explicit CloudKit array. The final Store signature must still claim concrete CloudKit services without a wildcard and Production, the exact container and group; all extension isolation checks remain. No profile regeneration or portal change is required for this discrepancy. Actual signed archive and CloudKit runtime remain separate acceptance gates.

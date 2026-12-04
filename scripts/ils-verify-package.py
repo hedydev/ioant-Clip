@@ -8,6 +8,7 @@ import pathlib
 import plistlib
 import subprocess
 import sys
+from store_cloudkit_authorization import permits_cloudkit, claims_cloudkit
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 CONTAINER = "iCloud.com.ioant.clip"
@@ -107,6 +108,10 @@ def check_store_signing(signed, profile, mac, bundle, identity, details, main):
     if mac:
         require(signed.get("com.apple.security.app-sandbox") is True, "Mac Store candidate lacks App Sandbox")
     if main:
+        require(permits_cloudkit(permitted.get("com.apple.developer.icloud-services")),
+                "Store candidate profile does not authorize CloudKit service")
+        require(claims_cloudkit(signed.get("com.apple.developer.icloud-services")),
+                "Store candidate must claim concrete CloudKit services, not a wildcard")
         require(signed.get("com.apple.developer.icloud-container-environment") == "Production",
                 "Store candidate signed CloudKit environment must be Production")
         env = permitted.get("com.apple.developer.icloud-container-environment")

@@ -30,10 +30,20 @@ class StoreVerificationTests(unittest.TestCase):
             identity = "Apple Distribution: Fixture"
             details = {"Authority":identity}
             signed = {key:"TESTTEAM00."+bundle,"com.apple.security.app-sandbox":mac,
-                      "com.apple.developer.icloud-container-environment":"Production"}
+                      "com.apple.developer.icloud-container-environment":"Production",
+                      "com.apple.developer.icloud-services":["CloudKit"]}
             profile = {"Entitlements":{"com.apple.developer.icloud-container-environment":["Development","Production"],
-                       "com.apple.developer.icloud-container-identifiers":[verify.CONTAINER]}}
+                       "com.apple.developer.icloud-container-identifiers":[verify.CONTAINER],
+                       "com.apple.developer.icloud-services":"*"}}
             verify.check_store_signing(signed,profile,mac,bundle,identity,details,True)
+            for invalid in ("*",["*"],None,["CloudDocuments"],"CloudKit"):
+                with self.assertRaises(RuntimeError):
+                    verify.check_store_signing({**signed,"com.apple.developer.icloud-services":invalid},profile,mac,bundle,identity,details,True)
+            for invalid in (None,["CloudDocuments"],["*"],"CloudKit"):
+                bad=copy.deepcopy(profile)
+                bad["Entitlements"]["com.apple.developer.icloud-services"]=invalid
+                with self.assertRaises(RuntimeError):
+                    verify.check_store_signing(signed,bad,mac,bundle,identity,details,True)
             for change in ({key:"TESTTEAM00.wrong"}, {"get-task-allow":True},
                            {"com.apple.security.get-task-allow":True},
                            {"com.apple.developer.icloud-container-environment":"Development"}):

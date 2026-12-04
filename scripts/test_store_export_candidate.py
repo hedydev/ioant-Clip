@@ -37,6 +37,22 @@ class CandidateTests(unittest.TestCase):
         self.assertFalse(m.profile_matches({**p,"ProvisionedDevices":["fixture"]},team,bundle,"ios",now))
         self.assertFalse(m.profile_matches({**p,"ExpirationDate":now},team,bundle,"ios",now))
         self.assertFalse(m.profile_matches(p,team,bundle+".store.ios.share","ios",now))
+    def test_apple_icloud_service_wildcard_is_profile_only(self):
+        now=datetime.datetime.now(datetime.timezone.utc)
+        team="TESTTEAM00";bundle="com.ioant.clip"
+        for platform in ("ios","macos"):
+            key="application-identifier" if platform=="ios" else "com.apple.application-identifier"
+            e={key:team+"."+bundle,"com.apple.security.application-groups":[m.GROUP],
+               "com.apple.developer.icloud-container-identifiers":[m.CONTAINER],
+               "com.apple.developer.icloud-container-environment":["Production","Development"]}
+            p={"ExpirationDate":now+datetime.timedelta(days=1),"Platform":["iOS" if platform=="ios" else "OSX"],"TeamIdentifier":[team]}
+            for value,expected in (("*",True),(["CloudKit"],True),(None,False),("CloudKit",False),(["CloudDocuments"],False),(["*"],False),("CloudKit*",False)):
+                with self.subTest(platform=platform,value=value):
+                    self.assertEqual(m.profile_matches({**p,"Entitlements":{**e,"com.apple.developer.icloud-services":value}},team,bundle,platform,now),expected)
+            for change in ({"com.apple.developer.icloud-container-identifiers":["*"]},
+                           {"com.apple.developer.icloud-container-environment":["Development"]},
+                           {"com.apple.security.application-groups":[]}):
+                self.assertFalse(m.profile_matches({**p,"Entitlements":{**e,"com.apple.developer.icloud-services":"*",**change}},team,bundle,platform,now))
     def test_required_profiles_report_exact_missing_targets(self):
         team="TESTTEAM00"
         now=datetime.datetime.now(datetime.timezone.utc)
