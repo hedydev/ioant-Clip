@@ -84,6 +84,22 @@ def inventory(team):
     for platform in IDS:
         for bundle, count in matching_profile_counts(profiles, team, platform, now).items():
             print(f"{platform} {bundle}: matching local Store profiles={count}")
+    # Report only Clip main-app authorization fields, not CMS blobs or keys.
+    for profile in profiles:
+        e = profile.get("Entitlements", {})
+        if team not in profile.get("TeamIdentifier", []): continue
+        if not any(e.get(k)==team+".com.ioant.clip" for k in ("application-identifier","com.apple.application-identifier")): continue
+        expiry = profile.get("ExpirationDate")
+        if not expiry or expiry.replace(tzinfo=datetime.timezone.utc)<=now: continue
+        if profile.get("ProvisionedDevices") or profile.get("ProvisionsAllDevices") or e.get("get-task-allow") or e.get("com.apple.security.get-task-allow"): continue
+        print("CLIP_STORE_MAIN_AUTHORIZATION "+json.dumps({
+            "platform":profile.get("Platform",[]),
+            "clip_group":GROUP in e.get("com.apple.security.application-groups",[]),
+            "clip_container":CONTAINER in e.get("com.apple.developer.icloud-container-identifiers",[]),
+            "icloud_services":e.get("com.apple.developer.icloud-services"),
+            "icloud_environment":e.get("com.apple.developer.icloud-container-environment"),
+            "icloud_entitlement_keys":sorted(k for k in e if k.startswith("com.apple.developer.icloud-"))
+        },sort_keys=True))
     print(f"Profiles unreadable={skipped}; inventory only, no signing or portal verification")
 
 def find_app(root, platform):
