@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "title": "One private iOS App Store candidate using existing exact signing assets; local export only",
+  "steps": [
+    {
+      "name": "store_export_contract",
+      "runtime": "python",
+      "script": "scripts/test_store_export_candidate.py",
+      "timeoutSeconds": 90
+    },
+    {
+      "name": "private_ios_store_export",
+      "runtime": "bash",
+      "script": "scripts/run-private-ios-store-candidate.sh",
+      "timeoutSeconds": 780
+    }
+  ],
+  "artifacts": []
+}
