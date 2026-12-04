@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 ROOT=Path(__file__).resolve().parents[1]
 spec=importlib.util.spec_from_file_location("preflight",ROOT/"scripts/store_signing_preflight.py")
 m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
@@ -36,6 +37,29 @@ class CandidateTests(unittest.TestCase):
         self.assertFalse(m.profile_matches({**p,"ProvisionedDevices":["fixture"]},team,bundle,"ios",now))
         self.assertFalse(m.profile_matches({**p,"ExpirationDate":now},team,bundle,"ios",now))
         self.assertFalse(m.profile_matches(p,team,bundle+".store.ios.share","ios",now))
+    def test_required_profiles_report_exact_missing_targets(self):
+        team="TESTTEAM00"
+        now=datetime.datetime.now(datetime.timezone.utc)
+        platform="macos"
+        def fixture(bundle):
+            entitlements={"com.apple.application-identifier":team+"."+bundle,
+                          "com.apple.security.application-groups":[m.GROUP]}
+            if bundle == "com.ioant.clip":
+                entitlements.update({"com.apple.developer.icloud-container-identifiers":[m.CONTAINER],
+                                     "com.apple.developer.icloud-services":["CloudKit"],
+                                     "com.apple.developer.icloud-container-environment":"Production"})
+            return {"ExpirationDate":now+datetime.timedelta(days=1),"Platform":["OSX"],
+                    "TeamIdentifier":[team],"Entitlements":entitlements}
+        profiles=tuple(fixture(bundle) for bundle in m.IDS[platform])
+        self.assertEqual(m.matching_profile_counts(profiles,team,platform,now),
+                         dict.fromkeys(m.IDS[platform],1))
+        with patch.object(m,"load_local_profiles",return_value=(profiles[:-1],0)):
+            with self.assertRaisesRegex(RuntimeError,r"Missing matching local App Store profiles for macos: com\.ioant\.clip\.store\.macos\.share;"):
+                m.require_profiles(team,platform)
+        with patch.object(m,"load_local_profiles",return_value=(profiles,0)):
+            m.require_profiles(team,platform)
+        script=(ROOT/"scripts/ils-build-store-candidate.sh").read_text()
+        self.assertLess(script.index("--require-profiles"),script.index("xcodegen generate"))
     def test_result_contract(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d);artifact=root/"Clip.ipa";artifact.write_bytes(b"fixture")

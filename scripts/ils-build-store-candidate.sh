@@ -25,6 +25,7 @@ HEAD="$(git rev-parse HEAD)"
 [[ "$IDENTITY" == *"($TEAM)" ]] || fail 'Distribution identity team mismatch'
 IDENTITIES="$(/usr/bin/security find-identity -v -p codesigning)"
 /usr/bin/grep -Fq "\"$IDENTITY\"" <<<"$IDENTITIES" || fail 'Selected distribution identity unavailable'
+python3 scripts/store_signing_preflight.py --require-profiles "$TEAM" --platform "$PLATFORM"
 VERSION="$(python3 -c 'import re,pathlib; print(re.findall(r"^\s*MARKETING_VERSION:\s*[\x27\x22]?([0-9]+\.[0-9]+\.[0-9]+)",pathlib.Path("project.yml").read_text(),re.M)[0])')"
 BUILD="${ILS_BUILD_NUMBER:-$(git rev-list --count HEAD)}"
 [[ "$BUILD" =~ ^[1-9][0-9]*$ && "${ILS_VERSION:-$VERSION}" == "$VERSION" ]] || fail 'Invalid version/build'

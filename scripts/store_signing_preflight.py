@@ -51,7 +51,7 @@ def profile_matches(profile, team, bundle, platform, now):
         return CONTAINER in e.get("com.apple.developer.icloud-container-identifiers",[]) and "CloudKit" in e.get("com.apple.developer.icloud-services",[]) and (env=="Production" or isinstance(env,list) and "Production" in env)
     return not any(k.startswith("com.apple.developer.icloud-") for k in e)
 
-def inventory(team):
+def load_local_profiles():
     roots = [pathlib.Path.home()/"Library/Developer/Xcode/UserData/Provisioning Profiles", pathlib.Path.home()/"Library/MobileDevice/Provisioning Profiles"]
     profiles = {}
     skipped = 0
@@ -63,10 +63,26 @@ def inventory(team):
                 p = plistlib.loads(raw)
                 profiles[p.get("UUID",str(path))] = p
             except Exception: skipped += 1
+    return tuple(profiles.values()), skipped
+
+def matching_profile_counts(profiles, team, platform, now):
+    return {bundle: sum(profile_matches(p, team, bundle, platform, now) for p in profiles)
+            for bundle in IDS[platform]}
+
+def require_profiles(team, platform):
+    profiles, skipped = load_local_profiles()
+    counts = matching_profile_counts(profiles, team, platform, datetime.datetime.now(datetime.timezone.utc))
+    missing = [bundle for bundle, count in counts.items() if count == 0]
+    if missing:
+        raise RuntimeError("Missing matching local App Store profiles for " + platform + ": " + ", ".join(missing)
+                           + f"; unreadable profiles={skipped}. Install matching distribution profiles before retrying.")
+    print(f"Local Store profile preflight passed for {platform}; final signature verification still required.")
+
+def inventory(team):
+    profiles, skipped = load_local_profiles()
     now = datetime.datetime.now(datetime.timezone.utc)
-    for platform,bundles in IDS.items():
-        for bundle in bundles:
-            count = sum(profile_matches(p,team,bundle,platform,now) for p in profiles.values())
+    for platform in IDS:
+        for bundle, count in matching_profile_counts(profiles, team, platform, now).items():
             print(f"{platform} {bundle}: matching local Store profiles={count}")
     print(f"Profiles unreadable={skipped}; inventory only, no signing or portal verification")
 
@@ -93,6 +109,7 @@ def main():
     action=p.add_mutually_exclusive_group(required=True)
     action.add_argument("--installer-team")
     action.add_argument("--inventory-team")
+    action.add_argument("--require-profiles", metavar="TEAM")
     action.add_argument("--write-options",type=pathlib.Path)
     action.add_argument("--find-app",type=pathlib.Path)
     action.add_argument("--write-result",type=pathlib.Path)
@@ -108,6 +125,10 @@ def main():
         raw=subprocess.run(["/usr/bin/security","find-identity","-v","-p","basic"],capture_output=True,text=True,check=True,timeout=30).stdout
         print(installer_identity(a.installer_team,raw))
     elif a.inventory_team: inventory(a.inventory_team)
+    elif a.require_profiles:
+        if not a.platform: p.error("--require-profiles requires --platform")
+        try: require_profiles(a.require_profiles, a.platform)
+        except RuntimeError as exc: p.exit(1, f"ERROR: {exc}\n")
     elif a.write_options:
         with a.write_options.open("xb") as f: plistlib.dump(export_options(a.team,a.identity,a.installer),f)
     elif a.find_app: print(find_app(a.find_app,a.platform))
