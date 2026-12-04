@@ -1,0 +1,7 @@
+# App Store metadata — approved positioning, release draft
+
+Core message: Save the content, not just the link. Owner approved this direction in the project conversation. Five localizations in metadata.json, plain text suitable for App Store Connect. Subtitle <=30 characters, promo <=170, description <=4000, keywords <=100 UTF-8 bytes. See https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information and https://developer.apple.com/help/app-store-connect/reference/app-information/app-and-compliance-information .
+
+The same main bundle ID and App record serve macOS and iOS/iPadOS. Screenshot copy explicitly limits screenshot creation to Mac. Fidelity and offline availability are qualified. Chrome, cloud and Pro claims require runtime/commerce acceptance before use. No promised universal media download. No price chosen, no submission or metadata write. Verify URLs, privacy labels, category choices, real product and availability before publication. Localized product-page text is distinct from native app UI translations.
+
+Read-only ILS check after agreement acceptance (ils_clip_asc_after_agreement_20261205): successful GET, zero matching apps visible to configured key. Owner must finish creation or confirm key access. Do not create a second app automatically. Private build 482 for both platforms at 21e063bf passed exact manifest and signed package checks; no actual Apple upload or real Pro product activation.

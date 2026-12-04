@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "status": "draft-pending-runtime-and-owner-approval",
+  "bundleId": "com.ioant.clip",
+  "name": "ioant-Clip",
+  "primaryLocale": "en-US",
+  "version": "0.1.0",
+  "platforms": [
+    "IOS",
+    "MAC_OS"
+  ],
+  "categoryRecommendation": {
+    "primary": "PRODUCTIVITY",
+    "secondary": "UTILITIES"
+  },
+  "urls": {
+    "marketing": "https://clip.ioant.com/",
+    "support": "https://clip.ioant.com/support.html",
+    "privacy": "https://clip.ioant.com/privacy.html"
+  },
+  "pro": {
+    "productId": "com.ioant.clip.pro.lifetime",
+    "type": "NON_CONSUMABLE",
+    "price": null
+  },
+  "localizations": {
+    "en-US": {
+      "subtitle": "Web Clipper & Offline Library",
+      "promotionalText": "Save the content, not just the link. Keep the ideas, articles, designs and knowledge that matter in your own library.",
+      "keywords": "webclipper,bookmark,reference,research,offline,notes,design,study,archive,reading",
+      "description": "Save the content, not just the link.\n\nioant-Clip is a personal library for ideas, knowledge and inspiration. Keep useful web content close at hand instead of searching for the same pages again.\n\nMADE FOR YOUR EVERYDAY DISCOVERIES\n• Designers: collect visual inspiration and layout references.\n• Learners: keep tutorials, study materials and AI conversations.\n• Developers: save documentation, code and solutions.\n• Creators: organize articles and research materials.\n\nWHAT YOU CAN DO\n• Capture with fidelity — preserve available text, images, tables, code, SVG graphics and original layout.\n• Capture your way — save a selection or a page using supported browser extensions, or import and share content.\n• Organize — use tags, colors and merge related clips.\n• Revisit offline — read saved snapshots without reopening the original page.\n• Save screenshots on Mac, and organize recognized media references.\n• Export clips as images or share them using system sharing.\n\nYOUR CONTENT, YOUR CHOICE\nNo separate account is required. Your library is stored locally by default. Optional iCloud sync lets Pro users choose which clips to sync across Mac, iPhone and iPad.\n\nCLIP PRO\nA one-time purchase unlocks unlimited local clips, unlimited custom tags, favorite and important markers, and optional iCloud sync.\n\nCapture fidelity varies by website and capture method. Some remote or protected media may not be available offline.\n\nCapture. Organize. Keep."
+    },
+    "zh-Hans": {
+      "subtitle": "网页剪藏 · 知识与灵感收藏",
+      "promotionalText": "收藏网页内容，而不只是收藏链接。将灵感、文章、设计与知识保存到属于自己的资料库。",
+      "keywords": "网页剪藏,网页收藏,离线阅读,学习资料,灵感收集,知识管理,截图",
+      "description": "收藏网页内容，而不只是收藏链接。\n\nioant-Clip 是属于你的知识与灵感资料库。将有价值的网页内容保存下来，无需反复寻找原始网页。\n\n为谁而设计？\n• 设计师：收集设计灵感、界面与排版参考。\n• 学习者：保存教程、学习资料与 AI 对话。\n• 开发者：收藏技术文档、代码片段与解决方案。\n• 内容创作者：整理文章、创作素材与研究资料。\n\n核心功能\n• 高保真网页剪藏：尽可能保留文字、图片、表格、代码、SVG 图形及原有排版。\n• 自由采集：通过支持的浏览器扩展保存选区或网页，也可通过导入和系统分享收藏内容。\n• 轻松整理：使用标签、颜色及内容合并，归类相关资料。\n• 离线阅读：无需重新打开原始网页即可回顾已保存的内容。\n• 截图与媒体整理：在 Mac 上保存截图，识别剪藏中的媒体资源。\n• 导出与分享：将剪藏导出为图片，或通过系统分享。\n\n简单、自由、私密\n无需额外注册账户，内容默认保存在本地。Pro 用户可以按需启用 iCloud，在 Mac、iPhone 和 iPad 之间同步选定的剪藏。\n\nClip Pro\n一次购买，解锁无限本地剪藏、无限自定义标签、喜欢与重要标记，以及可选的 iCloud 同步。\n\n采集效果取决于网页和采集方式，部分远程或受保护的媒体可能无法离线使用。\n\n把值得留下的内容，变成真正属于你的收藏。"
+    },
+    "zh-Hant": {
+      "subtitle": "網頁剪藏 · 知識與靈感收藏",
+      "promotionalText": "收藏網頁內容，而不只是收藏連結。將靈感、文章、設計與知識保存到自己的資料庫。",
+      "keywords": "網頁剪藏,網頁收藏,離線閱讀,學習資料,靈感收集,知識管理,截圖",
+      "description": "收藏網頁內容，而不只是收藏連結。\n\nioant-Clip 是屬於你的知識與靈感資料庫。將有價值的網頁內容保存下來，不必反覆尋找原始網頁。\n\n為誰而設計？\n• 設計師：收集設計靈感、介面與排版參考。\n• 學習者：保存教學、學習資料與 AI 對話。\n• 開發者：收藏技術文件、程式碼片段與解決方案。\n• 內容創作者：整理文章、創作素材與研究資料。\n\n核心功能\n• 高保真網頁剪藏：盡可能保留文字、圖片、表格、程式碼、SVG 圖形及原有排版。\n• 自由擷取：透過支援的瀏覽器擴充功能保存選取內容或網頁，也可透過匯入及系統分享收藏內容。\n• 輕鬆整理：使用標籤、顏色及內容合併，歸類相關資料。\n• 離線閱讀：不必重新開啟原始網頁即可回顧已保存的內容。\n• 截圖與媒體整理：在 Mac 上保存截圖，辨識剪藏中的媒體資源。\n• 匯出與分享：將剪藏匯出為圖片，或透過系統分享。\n\n簡單、自由、私密\n無需額外註冊帳號，內容預設儲存在本機。Pro 使用者可選擇啟用 iCloud，在 Mac、iPhone 和 iPad 之間同步選定的剪藏。\n\nClip Pro\n一次購買，解鎖無限本機剪藏、無限自訂標籤、喜愛與重要標記，以及選用的 iCloud 同步。\n\n擷取效果依網頁和方式而異，部分遠端或受保護的媒體可能無法離線使用。"
+    },
+    "ja": {
+      "subtitle": "Webクリップ・オフライン資料庫",
+      "promotionalText": "リンクだけでなく、コンテンツを保存。アイデアや記事、デザイン、学びを自分だけのライブラリへ。",
+      "keywords": "ウェブ保存,資料整理,オフライン,ブックマーク,学習資料,デザイン",
+      "description": "リンクだけでなく、コンテンツを保存。\n\nioant-Clip は知識やアイデアを集めるための、自分だけのライブラリです。役立つウェブコンテンツを保存し、必要なときに見返せます。\n\nこんな方に\n• デザイナー：デザインやレイアウトの参考資料を収集。\n• 学習者：教材、チュートリアル、AI との会話を保存。\n• 開発者：技術文書、コード、解決方法を整理。\n• クリエイター：記事や調査資料、制作の参考情報を管理。\n\n主な機能\n• ウェブクリップ：テキスト、画像、表、コード、SVG やレイアウトを可能な限り保持。\n• 自由に保存：対応ブラウザ拡張機能で選択範囲やページを保存。読み込みや共有にも対応。\n• 整理：タグ、色、クリップの結合で関連資料をまとめる。\n• オフライン閲覧：保存した内容を元のページを開かずに確認。\n• スクリーンショットとメディア：Mac で画面を保存し、クリップ内のメディアを整理。\n• 書き出しと共有：クリップを画像として書き出し、システム共有機能で共有。\n\nシンプルでプライベート\n追加のアカウント登録は不要です。コンテンツは標準で端末内に保存されます。Pro では選択したクリップを iCloud で Mac、iPhone、iPad 間で同期できます。\n\nClip Pro\n買い切りで、無制限のローカルクリップ、カスタムタグ、お気に入り・重要マーク、任意の iCloud 同期を利用できます。\n\n保存結果はサイトや方法によって異なります。一部のリモートメディアや保護されたメディアはオフラインで利用できません。"
+    },
+    "ko": {
+      "subtitle": "웹 클리핑 · 오프라인 자료 보관",
+      "promotionalText": "링크만 저장하지 말고 콘텐츠를 보관하세요. 아이디어, 글, 디자인과 지식을 나만의 라이브러리에 담아 보세요.",
+      "keywords": "웹클리핑,자료정리,오프라인,북마크,학습자료,디자인",
+      "description": "링크만 저장하지 말고 콘텐츠를 보관하세요.\n\nioant-Clip은 지식과 아이디어, 영감을 모으는 나만의 자료 라이브러리입니다. 유용한 웹 콘텐츠를 저장하고 필요할 때 다시 확인하세요.\n\n이런 분께 추천합니다\n• 디자이너: 디자인과 레이아웃 참고 자료 수집.\n• 학습자: 학습 자료, 튜토리얼, AI 대화 저장.\n• 개발자: 기술 문서, 코드와 해결 방법 정리.\n• 크리에이터: 글, 창작 소재와 조사 자료 관리.\n\n핵심 기능\n• 웹 클리핑: 텍스트, 이미지, 표, 코드, SVG 그래픽과 레이아웃을 가능한 한 유지합니다.\n• 자유로운 저장: 지원되는 브라우저 확장 프로그램으로 선택 영역이나 페이지를 저장하고 가져오기와 공유 기능도 활용하세요.\n• 정리: 태그, 색상과 클립 병합으로 관련 자료를 모으세요.\n• 오프라인 읽기: 원래 웹 페이지를 다시 열지 않고 저장한 콘텐츠를 확인하세요.\n• 스크린샷과 미디어: Mac에서 스크린샷을 저장하고 클립의 미디어 자료를 정리하세요.\n• 내보내기와 공유: 클립을 이미지로 내보내거나 시스템 공유 기능을 사용하세요.\n\n간편하고 개인적인 보관\n별도 계정 가입이 필요하지 않습니다. 콘텐츠는 기본적으로 기기에 저장됩니다. Pro 사용자는 선택한 클립을 iCloud로 Mac, iPhone, iPad 사이에서 동기화할 수 있습니다.\n\nClip Pro\n한 번 구매하면 무제한 로컬 클립, 사용자 지정 태그, 즐겨찾기 및 중요 표시, 선택적 iCloud 동기화를 이용할 수 있습니다.\n\n저장 결과는 웹사이트와 방식에 따라 달라지며 일부 원격 또는 보호된 미디어는 오프라인에서 이용할 수 없습니다."
+    }
+  }
+}
