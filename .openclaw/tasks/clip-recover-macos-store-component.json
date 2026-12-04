@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Private macOS Store component packaging from verified archive; separate bounded installer signing",
+  "steps": [
+    {
+      "name": "component_candidate",
+      "runtime": "python",
+      "script": "scripts/recover-macos-store-component.py",
+      "timeoutSeconds": 850
+    }
+  ],
+  "artifacts": []
+}
