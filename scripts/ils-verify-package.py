@@ -63,7 +63,7 @@ def verify_store_identity(app, profile, plan, bundle):
             "Embedded profile does not permit selected distribution certificate")
     with tempfile.TemporaryDirectory(prefix="clip-store-cert-") as tmp:
         prefix=str(pathlib.Path(tmp)/"leaf")
-        run("/usr/bin/codesign","-d","--extract-certificates",prefix,str(app))
+        run("/usr/bin/codesign","-d","--extract-certificates="+prefix,str(app))
         cert=pathlib.Path(prefix+"0")
         require(cert.is_file() and hashlib.sha1(cert.read_bytes()).hexdigest().upper()==plan["fingerprint"],
                 "Signed leaf certificate differs from exact Store signing plan")
