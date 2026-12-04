@@ -20,7 +20,7 @@ class CandidateTests(unittest.TestCase):
         text=script.read_text()
         for word in ("-allowProvisioningUpdates","-allowProvisioningDeviceRegistration","simctl install","altool","notarytool","ILS_TOKEN_FILE","push.sh"):
             self.assertNotIn(word,text)
-        self.assertIn("--environment Production",text)
+        self.assertIn("--environment Production --store-candidate",text)
         self.assertIn("ils-verify-package.py",text)
         options=m.export_options("TESTTEAM00","Apple Distribution: Fixture (TESTTEAM00)","Mac Installer Distribution: Fixture (TESTTEAM00)")
         self.assertEqual(options["destination"],"export")

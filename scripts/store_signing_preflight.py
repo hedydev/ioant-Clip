@@ -165,7 +165,11 @@ def write_result(path,artifact,platform,version,build):
     artifact=artifact.resolve(strict=True)
     if not artifact.is_file() or not artifact.is_relative_to(path.parent.resolve()) or artifact.stat().st_size==0: raise RuntimeError("Artifact must be a nonempty file inside ILS output")
     if artifact.suffix != (".pkg" if platform=="macos" else ".ipa"): raise RuntimeError("Unexpected artifact suffix")
-    with artifact.open("rb") as f: sha=hashlib.file_digest(f,"sha256").hexdigest()
+    digest=hashlib.sha256()
+    with artifact.open("rb") as f:
+        for chunk in iter(lambda: f.read(1024*1024), b""):
+            digest.update(chunk)
+    sha=digest.hexdigest()
     result={"schema_version":1,"status":"succeeded","lane":platform+"-appstore","platform":platform,
             "architecture":"arm64","version":version,"build":build,"bundle_id":"com.ioant.clip",
             "distribution":"app-store-connect","environment":"Production","artifact":str(artifact),"sha256":sha}

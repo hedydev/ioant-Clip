@@ -2,8 +2,11 @@
 import argparse, json, pathlib, re, shutil
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--environment', choices=('Development', 'Production'), default='Development')
+parser.add_argument('--store-candidate', action='store_true', help='Private export candidate without live StoreKit product activation')
 args = parser.parse_args()
 production = args.environment == 'Production'
+if args.store_candidate and not production:
+    parser.error('--store-candidate requires Production')
 root = pathlib.Path(__file__).resolve().parents[1]
 # One source of marketing version and default build number for base and generated specs.
 project_text = (root / "project.yml").read_text()
@@ -95,7 +98,7 @@ for platform, suffix in (("macOS","macos"), ("iOS","ios")):
     settings = {"PRODUCT_BUNDLE_IDENTIFIER":main_id,"INFOPLIST_FILE":"Config/CloudKitReview-Info.plist","CODE_SIGN_ENTITLEMENTS":"Config/CloudKitExtensions.entitlements","CLIP_CLOUDKIT_CONTAINER":"iCloud.com.ioant.clip","CLIP_CLOUDKIT_SMOKE":"NO","CLIP_CLOUDKIT_UI_REVIEW":"NO","CLIP_CLOUDKIT_DEVELOPMENT":"YES","SWIFT_ACTIVE_COMPILATION_CONDITIONS":"$(inherited) CLIP_CLOUDKIT_REVIEW CLIP_CLOUDKIT_DEVELOPMENT CLIP_CAPTURE_EXTENSIONS"}
     if production:
         settings.update({
-            "INFOPLIST_FILE": "Config/CloudKitProduction-Info.plist",
+            "INFOPLIST_FILE": "Config/CloudKitStoreCandidate-Info.plist" if args.store_candidate else "Config/CloudKitProduction-Info.plist",
             "CODE_SIGN_ENTITLEMENTS": "Config/CloudKitProduction-" + platform + ".entitlements",
             "CLIP_CLOUDKIT_DEVELOPMENT": "NO",
             "SWIFT_ACTIVE_COMPILATION_CONDITIONS": "$(inherited) CLIP_CLOUDKIT_REVIEW CLIP_CLOUDKIT_PRODUCTION CLIP_CAPTURE_EXTENSIONS",

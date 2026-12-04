@@ -27,10 +27,18 @@ class ProductionConfigurationTests(unittest.TestCase):
             default = generate()
             self.assertEqual(default, generate("--environment", "Development"))
             prod = generate("--environment", "Production")
+            candidate = generate("--environment", "Production", "--store-candidate")
             for platform in ("macOS", "iOS"):
                 target = "ioant-Clip-" + platform
                 dev = default["targets"][target]["settings"]["base"]
                 release = prod["targets"][target]["settings"]["base"]
+                private = candidate["targets"][target]["settings"]["base"]
+                self.assertEqual({k:v for k,v in private.items() if k!="INFOPLIST_FILE"}, {k:v for k,v in release.items() if k!="INFOPLIST_FILE"})
+                candidate_info=plistlib.loads((root/private["INFOPLIST_FILE"]).read_bytes())
+                paid_info=plistlib.loads((root/release["INFOPLIST_FILE"]).read_bytes())
+                self.assertNotIn("ClipStoreProductID",candidate_info)
+                self.assertEqual(paid_info["ClipStoreProductID"],"com.ioant.clip.pro.lifetime")
+                self.assertEqual(candidate_info,{k:v for k,v in paid_info.items() if k!="ClipStoreProductID"})
                 self.assertEqual(dev["PRODUCT_BUNDLE_IDENTIFIER"], "com.ioant.clip."+platform.lower())
                 self.assertEqual(release["PRODUCT_BUNDLE_IDENTIFIER"], "com.ioant.clip")
                 self.assertEqual(dev["CLIP_CLOUDKIT_DEVELOPMENT"], "YES")

@@ -116,3 +116,7 @@ Read-only inspection on 2026-12-04 (operation `clip_cloudkit_auth_diag_run_20261
 ### Exact signing plan for private candidate exports
 
 Archive/export now use an explicit per-platform manual signing plan derived from the installed, unexpired profiles. All three targets must share one exact certificate fingerprint that matches the ILS-selected identity name; ambiguity or missing profiles stops before XcodeGen. Both archive and export pin UUIDs and SHA-1 fingerprint; final validation checks each signed leaf certificate and embedded UUID. No Apple signing asset mutation. This is private export acceptance only: ILS UI registration remains gated on real export and sandbox/capture acceptance.
+
+### Private candidate commerce isolation (2026-12-04)
+
+Actual macOS archive and PKG export at `b91eb244` succeeded; validation correctly rejected a nonempty ClipStoreProductID from the current Production template. The private export lane now requests `--environment Production --store-candidate`, selecting a dedicated otherwise-identical Info.plist without the live product ID. Existing daily/test and ordinary Production templates are preserved. This is a private signing/sandbox candidate, not a paid-feature or launch acceptance build. The verifier still rejects any active product ID until explicit commercial acceptance. The result SHA-256 implementation also supports Xcode's Python 3.9 without hashlib.file_digest. Failed output remains private, unchanged, and must not be uploaded. No profile or Apple record mutation.

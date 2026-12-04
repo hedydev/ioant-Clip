@@ -50,7 +50,7 @@ if [[ "$PLATFORM" == macos ]]; then
 fi
 PLAN="$OUT/StoreSigningPlan.json"
 python3 scripts/store_signing_preflight.py --write-signing-plan "$PLAN" --team "$TEAM" --platform "$PLATFORM" --identity "$IDENTITY"
-python3 scripts/prepare_capture_extensions.py --environment Production
+python3 scripts/prepare_capture_extensions.py --environment Production --store-candidate
 SPEC="$(mktemp "$ROOT/.clip-extension-build.XXXXXXXX")"
 mv "$SPEC" "$SPEC.yml"; SPEC="$SPEC.yml"
 cp GeneratedExtensions/project.yml "$SPEC"
