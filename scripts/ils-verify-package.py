@@ -158,6 +158,9 @@ def check(mode, app, team, version, build, identity, signing_plan=None):
     require(info.get("ClipCloudKitContainer") == CONTAINER, "Clip app CloudKit container mismatch")
     if store:
         check_store_info(info, mac)
+        manifest = (base/"Resources" if mac else base)/"PrivacyInfo.xcprivacy"
+        require(manifest.is_file() and not manifest.is_symlink(),"Production required-reason privacy manifest missing")
+        require(plist(manifest)==plist(ROOT/"Config/PrivacyInfo.xcprivacy"),"Production privacy manifest differs from reviewed source")
     else:
         require(info.get("ClipCloudKitEnvironment") == "Development", "Clip test package must use Development CloudKit")
     require(info.get("ClipCloudKitSmoke") == "NO" and info.get("ClipCloudKitUIReview") == "NO", "Release package includes a smoke/UI review build flag")

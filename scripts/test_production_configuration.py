@@ -55,6 +55,12 @@ class ProductionConfigurationTests(unittest.TestCase):
                     self.assertEqual(ent["com.apple.developer.icloud-container-identifiers"], ["iCloud.com.ioant.clip"])
                     self.assertEqual(ent["com.apple.security.application-groups"], ["group.com.ioant.clip"])
                     self.assertEqual(bool(ent.get("com.apple.security.app-sandbox")), environment=="Production" and platform=="macOS")
+                privacy_resource={"path":"Config/PrivacyInfo.xcprivacy","buildPhase":"resources"}
+                self.assertIn(privacy_resource,prod["targets"][target]["sources"])
+                self.assertIn(privacy_resource,candidate["targets"][target]["sources"])
+                self.assertNotIn(privacy_resource,default["targets"][target]["sources"])
+                privacy=plistlib.loads((root/"Config/PrivacyInfo.xcprivacy").read_bytes())
+                self.assertEqual({item["NSPrivacyAccessedAPIType"]:item["NSPrivacyAccessedAPITypeReasons"] for item in privacy["NSPrivacyAccessedAPITypes"]},{"NSPrivacyAccessedAPICategoryUserDefaults":["CA92.1"],"NSPrivacyAccessedAPICategoryFileTimestamp":["C617.1"]})
                 self.assertEqual(default["targets"][target]["dependencies"], prod["targets"][target]["dependencies"])
                 for dep in prod["targets"][target]["dependencies"]:
                     ext = prod["targets"][dep["target"]]["settings"]["base"]
