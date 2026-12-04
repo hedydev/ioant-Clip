@@ -76,6 +76,36 @@ class CandidateTests(unittest.TestCase):
             m.require_profiles(team,platform)
         script=(ROOT/"scripts/ils-build-store-candidate.sh").read_text()
         self.assertLess(script.index("--require-profiles"),script.index("xcodegen generate"))
+    def test_exact_common_distribution_identity_and_manual_plan(self):
+        import hashlib
+        now=datetime.datetime.now(datetime.timezone.utc)
+        team="TESTTEAM00";platform="ios"
+        identity="Apple Distribution: Fixture (TESTTEAM00)"
+        cert=b"first";other=b"second"
+        fp=hashlib.sha1(cert).hexdigest().upper()
+        otherfp=hashlib.sha1(other).hexdigest().upper()
+        profiles=[]
+        for i,bundle in enumerate(m.IDS[platform],1):
+            e={"application-identifier":team+"."+bundle,"com.apple.security.application-groups":[m.GROUP]}
+            if bundle=="com.ioant.clip": e.update({"com.apple.developer.icloud-container-identifiers":[m.CONTAINER],"com.apple.developer.icloud-services":"*","com.apple.developer.icloud-container-environment":["Production","Development"]})
+            profiles.append({"UUID":"00000000-0000-0000-0000-%012d"%i,"ExpirationDate":now+datetime.timedelta(days=1),"TeamIdentifier":[team],"Platform":["iOS"],"DeveloperCertificates":[cert],"Entitlements":e})
+        identities={fp:identity,otherfp:identity}
+        plan=m.signing_plan(profiles,team,platform,now,identities,identity)
+        self.assertEqual(plan["fingerprint"],fp)
+        self.assertEqual(len(plan["profiles"]),3)
+        spec={"targets":{bundle:{"platform":"iOS","settings":{"base":{"PRODUCT_BUNDLE_IDENTIFIER":bundle}}} for bundle in m.IDS[platform]}}
+        result=m.apply_signing_plan(spec,plan)
+        for bundle in m.IDS[platform]:
+            self.assertEqual(result["targets"][bundle]["settings"]["base"]["PROVISIONING_PROFILE_SPECIFIER"],plan["profiles"][bundle])
+            self.assertEqual(result["targets"][bundle]["settings"]["base"]["CODE_SIGN_IDENTITY"],fp)
+        options=m.export_options(team,identity,"",plan)
+        self.assertEqual(options["signingStyle"],"manual")
+        self.assertEqual(options["signingCertificate"],fp)
+        self.assertEqual(options["provisioningProfiles"],plan["profiles"])
+        with self.assertRaisesRegex(RuntimeError,"Exactly one common"):
+            m.signing_plan([{**p,"DeveloperCertificates":[cert,other]} for p in profiles],team,platform,now,identities,identity)
+        with self.assertRaisesRegex(RuntimeError,"Exactly one common"):
+            m.signing_plan([*profiles[:-1],{**profiles[-1],"DeveloperCertificates":[other]}],team,platform,now,identities,identity)
     def test_result_contract(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d);artifact=root/"Clip.ipa";artifact.write_bytes(b"fixture")

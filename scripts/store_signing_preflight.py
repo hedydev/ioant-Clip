@@ -27,10 +27,62 @@ def installer_identity(team, raw):
         raise RuntimeError("Exactly one matching Mac installer identity required; select/review existing certificates")
     return matches.pop()
 
-def export_options(team, identity, installer):
+def distribution_identities(raw, team, platform):
+    prefixes=("Apple Distribution:", "3rd Party Mac Developer Application:") if platform=="macos" else ("Apple Distribution:",)
+    found={}
+    for line in raw.splitlines():
+        m=re.match(r'^\s*\d+\)\s+([0-9A-Fa-f]{40})\s+"([^"]+)"', line)
+        if m and m[2].startswith(prefixes) and m[2].endswith("("+team+")"):
+            found[m[1].upper()]=m[2]
+    return found
+
+def signing_plan(profiles, team, platform, now, identities, expected_name=None):
+    eligible={}
+    for bundle in IDS[platform]:
+        rows=[]
+        for p in profiles:
+            if not profile_matches(p,team,bundle,platform,now): continue
+            uuid=p.get("UUID","")
+            if not re.fullmatch(r"[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}",uuid): continue
+            for cert in p.get("DeveloperCertificates",[]):
+                if not isinstance(cert,bytes): continue
+                fingerprint=hashlib.sha1(cert).hexdigest().upper()
+                if fingerprint in identities and (not expected_name or identities[fingerprint]==expected_name):
+                    rows.append((fingerprint,uuid,p["ExpirationDate"]))
+        if not rows: raise RuntimeError("No profile matches a local distribution certificate for "+bundle)
+        eligible[bundle]=rows
+    common=set.intersection(*({r[0] for r in rows} for rows in eligible.values()))
+    if len(common)!=1: raise RuntimeError("Exactly one common local distribution certificate required for all "+platform+" targets")
+    identity=common.pop()
+    return {"team":team,"platform":platform,"identity":identities[identity],"fingerprint":identity,
+            "profiles":{bundle:max((r for r in rows if r[0]==identity),key=lambda r:(r[2],r[1]))[1] for bundle,rows in eligible.items()}}
+
+def local_signing_plan(team, platform, identity=None):
+    profiles,skipped=load_local_profiles()
+    raw=subprocess.run(["/usr/bin/security","find-identity","-v","-p","codesigning"],capture_output=True,text=True,check=True,timeout=30).stdout
+    return signing_plan(profiles,team,platform,datetime.datetime.now(datetime.timezone.utc),distribution_identities(raw,team,platform),identity)
+
+def apply_signing_plan(spec, plan):
+    platform="macOS" if plan["platform"]=="macos" else "iOS"
+    seen=set()
+    for target in spec["targets"].values():
+        if target["platform"]!=platform: continue
+        settings=target["settings"]["base"]
+        bundle=settings["PRODUCT_BUNDLE_IDENTIFIER"]
+        if bundle not in plan["profiles"] or bundle in seen: raise RuntimeError("Unexpected Store target "+bundle)
+        seen.add(bundle)
+        settings.update({"CODE_SIGN_STYLE":"Manual","CODE_SIGN_IDENTITY":plan["fingerprint"],
+                         "PROVISIONING_PROFILE_SPECIFIER":plan["profiles"][bundle],"REGISTER_APP_GROUPS":"NO"})
+    if seen!=set(plan["profiles"]): raise RuntimeError("Missing planned Store targets")
+    return spec
+
+def export_options(team, identity, installer, plan=None):
     result = {"method":"app-store-connect", "destination":"export", "signingStyle":"automatic",
               "signingCertificate":identity, "teamID":team, "iCloudContainerEnvironment":"Production",
               "manageAppVersionAndBuildNumber":False, "stripSwiftSymbols":True}
+    if plan:
+        if plan["team"]!=team or plan["identity"]!=identity: raise RuntimeError("Export signing plan mismatch")
+        result.update({"signingStyle":"manual","signingCertificate":plan["fingerprint"],"provisioningProfiles":plan["profiles"]})
     if installer:
         result["installerSigningCertificate"] = installer
     return result
@@ -129,8 +181,11 @@ def main():
     action.add_argument("--require-profiles", metavar="TEAM")
     action.add_argument("--write-options",type=pathlib.Path)
     action.add_argument("--find-app",type=pathlib.Path)
+    action.add_argument("--write-signing-plan",type=pathlib.Path)
+    action.add_argument("--apply-signing-plan",type=pathlib.Path)
     action.add_argument("--write-result",type=pathlib.Path)
     p.add_argument("--team")
+    p.add_argument("--plan",type=pathlib.Path)
     p.add_argument("--identity")
     p.add_argument("--installer")
     p.add_argument("--platform",choices=IDS)
@@ -146,8 +201,17 @@ def main():
         if not a.platform: p.error("--require-profiles requires --platform")
         try: require_profiles(a.require_profiles, a.platform)
         except RuntimeError as exc: p.exit(1, f"ERROR: {exc}\n")
+    elif a.write_signing_plan:
+        plan=local_signing_plan(a.team,a.platform,a.identity)
+        with a.write_signing_plan.open("x") as f: json.dump(plan,f,indent=2)
+        print("Selected exact common distribution certificate and three Store profiles")
+    elif a.apply_signing_plan:
+        spec=json.loads(a.apply_signing_plan.read_text())
+        plan=json.loads(a.plan.read_text())
+        a.apply_signing_plan.write_text(json.dumps(apply_signing_plan(spec,plan),indent=2))
     elif a.write_options:
-        with a.write_options.open("xb") as f: plistlib.dump(export_options(a.team,a.identity,a.installer),f)
+        plan=json.loads(a.plan.read_text()) if a.plan else None
+        with a.write_options.open("xb") as f: plistlib.dump(export_options(a.team,a.identity,a.installer,plan),f)
     elif a.find_app: print(find_app(a.find_app,a.platform))
     else: write_result(a.write_result,a.artifact,a.platform,a.version,a.build)
 if __name__=="__main__": main()

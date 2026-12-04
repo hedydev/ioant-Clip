@@ -1,6 +1,7 @@
 #!/bin/bash
 # Production export ONLY. No provisioning updates, upload, install or release publication.
 set -Eeuo pipefail
+export PYTHONDONTWRITEBYTECODE=1
 MODE="${1:-}"
 case "$MODE" in
   macos-appstore) PLATFORM=macos; SCHEME=ioant-Clip-macOS; DEST='generic/platform=macOS';;
@@ -30,7 +31,7 @@ VERSION="$(python3 -c 'import re,pathlib; print(re.findall(r"^\s*MARKETING_VERSI
 BUILD="${ILS_BUILD_NUMBER:-$(git rev-list --count HEAD)}"
 [[ "$BUILD" =~ ^[1-9][0-9]*$ && "${ILS_VERSION:-$VERSION}" == "$VERSION" ]] || fail 'Invalid version/build'
 mkdir -p "$OUT"
-[[ ! -e "$OUT/ils-result.json" && ! -e "$OUT/Clip.xcarchive" && ! -e "$OUT/store-export" && ! -e "$OUT/StoreExportOptions.plist" ]] || fail 'Use a new candidate job'
+[[ ! -e "$OUT/ils-result.json" && ! -e "$OUT/Clip.xcarchive" && ! -e "$OUT/store-export" && ! -e "$OUT/StoreExportOptions.plist" && ! -e "$OUT/StoreSigningPlan.json" ]] || fail 'Use a new candidate job'
 SPEC=""
 STAGE=""
 cleanup() {
@@ -47,22 +48,25 @@ if [[ "$PLATFORM" == macos ]]; then
   INSTALLER="$(python3 scripts/store_signing_preflight.py --installer-team "$TEAM")"
   [[ -n "$INSTALLER" ]] || fail 'Matching Mac Installer Distribution identity unavailable'
 fi
+PLAN="$OUT/StoreSigningPlan.json"
+python3 scripts/store_signing_preflight.py --write-signing-plan "$PLAN" --team "$TEAM" --platform "$PLATFORM" --identity "$IDENTITY"
 python3 scripts/prepare_capture_extensions.py --environment Production
 SPEC="$(mktemp "$ROOT/.clip-extension-build.XXXXXXXX")"
 mv "$SPEC" "$SPEC.yml"; SPEC="$SPEC.yml"
 cp GeneratedExtensions/project.yml "$SPEC"
+python3 scripts/store_signing_preflight.py --apply-signing-plan "$SPEC" --plan "$PLAN"
 xcodegen generate --spec "$SPEC"
 ARCHIVE="$OUT/Clip.xcarchive"
 EXPORT="$OUT/store-export"
 OPTIONS="$OUT/StoreExportOptions.plist"
-python3 scripts/store_signing_preflight.py --write-options "$OPTIONS" --team "$TEAM" --identity "$IDENTITY" --installer "$INSTALLER"
+python3 scripts/store_signing_preflight.py --write-options "$OPTIONS" --team "$TEAM" --identity "$IDENTITY" --installer "$INSTALLER" --plan "$PLAN"
 event '{"stage":"archive","state":"started","message":"Archiving Production app with existing signing assets"}'
-# Automatic signing uses locally available provisioning assets only. Missing assets
-# stop the job; never create/update profiles or register devices here.
+# Manual signing pins each target to the exact existing local Store profile and
+# common distribution certificate. Never create/update profiles or register devices here.
 xcodebuild -project ioant-Clip.xcodeproj -scheme "$SCHEME" -configuration Release \
   -destination "$DEST" -archivePath "$ARCHIVE" -derivedDataPath "$OUT/DerivedData" \
   "DEVELOPMENT_TEAM=$TEAM" "MARKETING_VERSION=$VERSION" "CURRENT_PROJECT_VERSION=$BUILD" \
-  ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGN_STYLE=Automatic CODE_SIGNING_ALLOWED=YES archive >"$OUT/xcodebuild.log" 2>&1 || { tail -n 40 "$OUT/xcodebuild.log" >&2; fail 'Archive failed'; }
+  ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGN_STYLE=Manual CODE_SIGNING_ALLOWED=YES archive >"$OUT/xcodebuild.log" 2>&1 || { tail -n 40 "$OUT/xcodebuild.log" >&2; fail 'Archive failed'; }
 event '{"stage":"export","state":"started","message":"Exporting App Store candidate locally, no upload"}'
 xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportPath "$EXPORT" -exportOptionsPlist "$OPTIONS" >"$OUT/xcode-export.log" 2>&1 || { tail -n 40 "$OUT/xcode-export.log" >&2; fail 'Export failed'; }
 event '{"stage":"validate","state":"started","message":"Validating exported distribution artifact"}'
@@ -83,7 +87,7 @@ else
   /usr/bin/ditto -x -k "$ARTIFACT" "$STAGE"
   APP="$(python3 scripts/store_signing_preflight.py --find-app "$STAGE/Payload" --platform ios)"
 fi
-python3 scripts/ils-verify-package.py "$MODE" "$APP" "$TEAM" "$VERSION" "$BUILD" "$IDENTITY"
+python3 scripts/ils-verify-package.py "$MODE" "$APP" "$TEAM" "$VERSION" "$BUILD" "$IDENTITY" "$PLAN"
 python3 scripts/test_app_icons.py "$APP"
 python3 scripts/test_localization.py "$APP"
 python3 scripts/store_signing_preflight.py --write-result "$OUT/ils-result.json" --artifact "$ARTIFACT" --platform "$PLATFORM" --version "$VERSION" --build "$BUILD"

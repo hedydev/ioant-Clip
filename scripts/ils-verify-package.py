@@ -5,6 +5,9 @@ No install, launch, private-key read, profile creation or Apple portal action.
 """
 from __future__ import annotations
 import pathlib
+import hashlib
+import json
+import tempfile
 import plistlib
 import subprocess
 import sys
@@ -52,6 +55,18 @@ def signature(path, team, expected_identity="", simulator=False):
         require(details.get("Authority") == expected_identity, "App is not signed by selected Apple signing identity")
     return details
 
+
+def verify_store_identity(app, profile, plan, bundle):
+    require(profile.get("UUID","").upper()==plan["profiles"][bundle].upper(),
+            "Embedded provisioning profile differs from exact Store signing plan")
+    require(any(hashlib.sha1(cert).hexdigest().upper()==plan["fingerprint"] for cert in profile.get("DeveloperCertificates",[])),
+            "Embedded profile does not permit selected distribution certificate")
+    with tempfile.TemporaryDirectory(prefix="clip-store-cert-") as tmp:
+        prefix=str(pathlib.Path(tmp)/"leaf")
+        run("/usr/bin/codesign","-d","--extract-certificates",prefix,str(app))
+        cert=pathlib.Path(prefix+"0")
+        require(cert.is_file() and hashlib.sha1(cert.read_bytes()).hexdigest().upper()==plan["fingerprint"],
+                "Signed leaf certificate differs from exact Store signing plan")
 
 def entitlements(app):
     stdout, _ = run("/usr/bin/codesign", "-d", "--entitlements", ":-", str(app))
@@ -125,12 +140,13 @@ def check_store_signing(signed, profile, mac, bundle, identity, details, main):
             require(key not in signed, "Store capture extension must not carry CloudKit permissions")
 
 
-def check(mode, app, team, version, build, identity):
+def check(mode, app, team, version, build, identity, signing_plan=None):
     require(mode in PLATFORMS, "Unsupported Clip ILS verification mode")
     store = mode in STORE_MODES
     mac = mode in {"macos-test", "macos-appstore"}
     if store:
-        require(bool(identity), "Store candidate requires a selected signing identity")
+        require(bool(identity) and signing_plan is not None, "Store candidate requires an exact signing plan")
+        require(signing_plan["team"]==team and signing_plan["identity"]==identity and signing_plan["platform"]==("macos" if mac else "ios"),"Store signing plan mismatch")
     simulator = mode == "ios-simulator"
     require(app.is_dir(), "App bundle is missing: " + str(app))
     base = app / "Contents" if mac else app
@@ -180,6 +196,7 @@ def check(mode, app, team, version, build, identity):
             require("com.apple.developer.icloud-services" not in signed_ext, "Capture extension must not access CloudKit")
             if store:
                 check_store_signing(signed_ext, ext_profile, mac, ext_id, identity, ext_details, main=False)
+                verify_store_identity(ext,ext_profile,signing_plan,ext_id)
         if ext_id.endswith(".safari"):
             res = ebase / "Resources" if mac else ebase
             require((res / "manifest.json").is_file(), "Safari extension manifest missing")
@@ -206,6 +223,7 @@ def check(mode, app, team, version, build, identity):
         signed_env = signed.get("com.apple.developer.icloud-container-environment")
         if store:
             check_store_signing(signed, profile, mac, bundle, identity, details, main=True)
+            verify_store_identity(app,profile,signing_plan,bundle)
         else:
             require(signed_env == "Development", "Signed CloudKit environment differs from current Development-only app; distribution not ready")
         if mode == "ios-adhoc":
@@ -222,5 +240,6 @@ def check(mode, app, team, version, build, identity):
 
 
 if __name__ == "__main__":
-    require(len(sys.argv) == 7, "usage: ils-verify-package.py MODE APP TEAM VERSION BUILD SIGNING_IDENTITY")
-    check(sys.argv[1], pathlib.Path(sys.argv[2]), *sys.argv[3:])
+    require(len(sys.argv) in (7,8), "usage: ils-verify-package.py MODE APP TEAM VERSION BUILD SIGNING_IDENTITY [STORE_SIGNING_PLAN]")
+    plan=json.loads(pathlib.Path(sys.argv[7]).read_text()) if len(sys.argv)==8 else None
+    check(sys.argv[1], pathlib.Path(sys.argv[2]), *sys.argv[3:7], signing_plan=plan)
