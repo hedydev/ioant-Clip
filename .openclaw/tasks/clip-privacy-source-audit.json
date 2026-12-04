@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Read-only privacy required-reason API inventory of application and extension source",
+  "steps": [
+    {
+      "name": "privacy_source_inventory",
+      "runtime": "python",
+      "script": "scripts/audit-privacy-required-reasons.py",
+      "timeoutSeconds": 60
+    }
+  ],
+  "artifacts": []
+}
