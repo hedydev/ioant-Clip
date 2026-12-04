@@ -181,6 +181,27 @@ struct ChromeExtensionEvidence: Equatable {
         return age >= -5 && age <= 150
     }
     static func read() -> Self {
+        #if CLIP_CLOUDKIT_PRODUCTION
+        // The sandbox cannot inspect Chrome's private support directory.
+        // Only accept a production contact receipt written to our App Group.
+        guard let group = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.ioant.clip") else {
+            return Self(registration: .unknown, lastContact: nil)
+        }
+        let url = group.appendingPathComponent("production-chrome-contact.json")
+        guard let attrs = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]),
+              attrs.isRegularFile == true, attrs.isSymbolicLink != true,
+              let size = attrs.fileSize, size <= 4096,
+              let data = try? Data(contentsOf: url),
+              let receipt = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              receipt["version"] as? Int == 1, receipt["environment"] as? String == "Production",
+              let target = receipt["appPath"] as? String,
+              URL(fileURLWithPath: target).resolvingSymlinksInPath() == Bundle.main.bundleURL.resolvingSymlinksInPath(),
+              let timestamp = receipt["unixSeconds"] as? Double,
+              timestamp > 0, timestamp <= Date().timeIntervalSince1970 + 60 else {
+            return Self(registration: .unknown, lastContact: nil)
+        }
+        return Self(registration: .registered, lastContact: Date(timeIntervalSince1970: timestamp))
+        #else
         // Only read this app's own native host manifest/config/receipt.
         // Do not inspect Chrome profiles or claim current extension enablement.
         let support = URL.applicationSupportDirectory
@@ -216,6 +237,7 @@ struct ChromeExtensionEvidence: Equatable {
             date = Date(timeIntervalSince1970: timestamp)
         } else { date = nil }
         return Self(registration: status, lastContact: date)
+        #endif
     }
 }
 #endif

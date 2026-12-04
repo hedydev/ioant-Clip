@@ -70,14 +70,26 @@ def queue(message, inbox):
             os.unlink(temp)
     return capture_id
 
-def record_contact(path):
+def production_paths(library):
+    # The group is created by the signed app/extension, not the external host.
+    # Never derive an inbox path from a browser message or a supplied config path.
+    root = library / "Group Containers" / "group.com.ioant.clip"
+    if root.is_symlink() or not root.is_dir() or root.stat().st_uid != os.getuid():
+        raise ValueError("Production App Group unavailable.")
+    return (root / "CaptureInbox-Production", root / "production-chrome-contact.json",
+            root / "production-interface-language.json")
+
+def record_contact(path, production_target=None):
     # Diagnostic evidence only; no capture data, URLs or account information.
     if path is None:
         return
     fd, temporary = tempfile.mkstemp(prefix=".contact-", dir=path.parent)
     try:
         with os.fdopen(fd, "w") as stream:
-            json.dump({"version": 1, "unixSeconds": time.time()}, stream)
+            value = {"version": 1, "unixSeconds": time.time()}
+            if production_target is not None:
+                value.update({"environment": "Production", "appPath": production_target})
+            json.dump(value, stream)
         os.replace(temporary, path)
     finally:
         if os.path.exists(temporary):
@@ -106,7 +118,13 @@ def app_state(config):
         with (app / "Contents/Info.plist").open("rb") as handle:
             info = plistlib.load(handle)
         executable = info.get("CFBundleExecutable")
-        if (info.get("CFBundleIdentifier") != "com.ioant.clip.macos" or
+        environment = config.get("environment", "development")
+        if environment not in ("development", "production"):
+            return "invalid"
+        expected_bundle = "com.ioant.clip" if environment == "production" else "com.ioant.clip.macos"
+        if environment == "production" and (info.get("ClipCloudKitEnvironment") != "Production" or info.get("ClipCloudKitProduction") != "YES"):
+            return "invalid"
+        if (info.get("CFBundleIdentifier") != expected_bundle or
             not isinstance(executable, str) or not executable or pathlib.Path(executable).name != executable or executable in (".", "..")):
             return "invalid"
         binary = app / "Contents/MacOS" / executable
@@ -114,25 +132,43 @@ def app_state(config):
     except (OSError, ValueError, KeyError, TypeError, plistlib.InvalidFileException):
         return "invalid"
 
-def serve(input_stream, output_stream, origin, config, inbox, launch, contact_path=None):
+def serve(input_stream, output_stream, origin, config, inbox, launch, contact_path=None, language_path=None):
     try:
         if origin not in config["allowed_origins"]:
             raise ValueError("Extension origin is not authorized.")
+        environment = config.get("environment", "development")
+        if environment not in ("development", "production"):
+            raise ValueError("Unknown capture environment.")
+        production = environment == "production"
         message = receive(input_stream)
+        state = app_state(config)
+        # The old development host retains its existing durable queue behavior.
+        # A production target must be verified before either a receipt or capture.
+        target = None
+        if production:
+            if state != "available":
+                if message == {"version": 1, "action": "ping"}:
+                    reply(output_stream, {"ok": True, "state": "reachable", "version": 1, "appState": state})
+                    return
+                raise ValueError("Production target not available.")
+            target = str(pathlib.Path(config["app_path"]).resolve(strict=True))
+            if contact_path is None or language_path is None:
+                raise ValueError("Production group routing unavailable.")
         if message == {"version": 1, "action": "ping"}:
             try:
-                record_contact(contact_path)
+                record_contact(contact_path, target)
             except OSError:
-                pass
-            response = {"ok": True, "state": "reachable", "version": 1, "appState": app_state(config)}
-            language = read_language(contact_path.with_name("interface-language.json") if contact_path else None)
+                if production:
+                    raise
+            response = {"ok": True, "state": "reachable", "version": 1, "appState": state}
+            language = read_language(language_path if production else (contact_path.with_name("interface-language.json") if contact_path else None))
             if language:
                 response["language"] = language
             reply(output_stream, response)
             return
         capture_id = queue(message, inbox)
         try:
-            record_contact(contact_path)
+            record_contact(contact_path, target)
         except OSError:
             pass  # Diagnostics cannot invalidate a successfully queued capture.
         try:
@@ -151,9 +187,19 @@ def launch(path):
 def main():
     os.umask(0o077)
     config = json.loads(pathlib.Path(__file__).with_name("config.json").read_text())
-    # Single compatible daily inbox shared by the current and legacy host aliases.
-    inbox = pathlib.Path.home() / "Library/Application Support/ioant-Note/CaptureInbox"
-    serve(sys.stdin.buffer, sys.stdout.buffer, sys.argv[1] if len(sys.argv) > 1 else "", config, inbox, launch, pathlib.Path(__file__).with_name("last-contact.json"))
+    library = pathlib.Path.home() / "Library"
+    try:
+        if config.get("environment", "development") == "production":
+            inbox, contact, language = production_paths(library)
+        else:
+            inbox = library / "Application Support/ioant-Note/CaptureInbox"
+            contact = pathlib.Path(__file__).with_name("last-contact.json")
+            language = None
+    except (OSError, ValueError):
+        # Fail closed, never fall back to the daily library.
+        reply(sys.stdout.buffer, {"ok": False, "error": "error_native"})
+        return
+    serve(sys.stdin.buffer, sys.stdout.buffer, sys.argv[1] if len(sys.argv) > 1 else "", config, inbox, launch, contact, language)
 
 if __name__ == "__main__":
     main()

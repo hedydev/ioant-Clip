@@ -7,6 +7,7 @@ import plistlib
 import struct
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 def load(name, path):
@@ -106,6 +107,51 @@ class NativeHostTests(unittest.TestCase):
         result = self.run_message({"version":1,"action":"capture","capture":self.capture},launch=lambda path: False)
         self.assertTrue(result["ok"]); self.assertFalse(result["opened"])
         self.assertEqual(len(list(self.inbox.glob("*.json"))),1)
+    def test_production_host_routes_only_to_production_group(self):
+        library = self.root / "Library"
+        group = library / "Group Containers/group.com.ioant.clip"
+        group.mkdir(parents=True)
+        inbox, contact, language = host.production_paths(library)
+        app = self.root / "Production.app"
+        (app/"Contents/MacOS").mkdir(parents=True)
+        exe=app/"Contents/MacOS/Clip"
+        exe.write_text("fixture"); exe.chmod(0o700)
+        info=app/"Contents/Info.plist"
+        info.write_bytes(plistlib.dumps({"CFBundleIdentifier":"com.ioant.clip","CFBundleExecutable":"Clip","ClipCloudKitEnvironment":"Production","ClipCloudKitProduction":"YES"}))
+        config={**self.config,"app_path":str(app),"environment":"production"}
+        language.write_text(json.dumps({"version":1,"language":"ja"}))
+        def message(value):
+            raw=json.dumps(value).encode()
+            result=io.BytesIO()
+            host.serve(io.BytesIO(struct.pack("=I",len(raw))+raw),result,self.origin,config,inbox,lambda _:True,contact,language)
+            return json.loads(result.getvalue()[4:])
+        self.assertEqual(message({"version":1,"action":"ping"})["language"],"ja")
+        self.assertEqual(json.loads(contact.read_text())["appPath"],str(app.resolve()))
+        self.assertFalse(inbox.exists())
+        result=message({"version":1,"action":"capture","capture":self.capture})
+        self.assertTrue(result["ok"])
+        self.assertTrue((inbox/(result["id"]+".json")).is_file())
+        self.assertFalse((library/"Application Support/ioant-Note/CaptureInbox").exists())
+        info.write_bytes(plistlib.dumps({"CFBundleIdentifier":"com.ioant.clip.macos","CFBundleExecutable":"Clip"}))
+        self.assertFalse(message({"version":1,"action":"capture","capture":self.capture})["ok"])
+        self.assertEqual(len(list(inbox.glob("*.json"))),1)
+        with self.assertRaises(ValueError): host.production_paths(self.root/"unknown")
+    def test_production_install_is_explicit_and_isolated(self):
+        library=self.root/"Library"
+        support=library/"Application Support"
+        group=library/"Group Containers/group.com.ioant.clip"
+        group.mkdir(parents=True)
+        app=self.root/"Production.app"
+        (app/"Contents").mkdir(parents=True)
+        (app/"Contents/Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier":"com.ioant.clip","ClipCloudKitEnvironment":"Production","ClipCloudKitProduction":"YES"}))
+        with self.assertRaises(ValueError): installer.install(app,support)
+        with patch.object(installer.subprocess,"run") as verify:
+            installer.install(app,support,environment="production")
+            verify.assert_called_once()
+        config=json.loads((support/"ioant-Clip/NativeMessaging/config.json").read_text())
+        self.assertEqual(config["environment"],"production")
+        self.assertTrue((group/"CaptureInbox-Production").is_dir())
+        self.assertFalse((support/"ioant-Note").exists())
     def test_install_allowlist_and_app(self):
         app = self.root / "Note.app"
         (app / "Contents").mkdir(parents=True)

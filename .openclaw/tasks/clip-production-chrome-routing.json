@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "title": "Validate Production Chrome host routing with isolated fixtures; no live registration or launch",
+  "steps": [
+    {
+      "name": "native_host_contract",
+      "runtime": "python",
+      "script": "scripts/test_native_host.py",
+      "timeoutSeconds": 90
+    },
+    {
+      "name": "configuration_regression",
+      "runtime": "bash",
+      "script": "scripts/validate-production-configuration.sh",
+      "timeoutSeconds": 180
+    }
+  ],
+  "artifacts": []
+}
