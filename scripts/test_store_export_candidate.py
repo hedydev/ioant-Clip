@@ -27,6 +27,32 @@ class CandidateTests(unittest.TestCase):
         self.assertEqual(options["method"],"app-store-connect")
         self.assertEqual(options["iCloudContainerEnvironment"],"Production")
         self.assertFalse(options["manageAppVersionAndBuildNumber"])
+    def test_mac_component_packaging_is_guarded(self):
+        path=ROOT/"scripts/package-macos-store-candidate.py"
+        spec=importlib.util.spec_from_file_location("mac_component",path)
+        component=importlib.util.module_from_spec(spec);spec.loader.exec_module(component)
+        script=(ROOT/"scripts/ils-build-store-candidate.sh").read_text()
+        self.assertIn("package-macos-store-candidate.py",script)
+        self.assertLess(script.index("package-macos-store-candidate.py"),script.index("pkgutil --check-signature"))
+        self.assertEqual(script.count("xcodebuild -exportArchive"),1)
+        with tempfile.TemporaryDirectory() as d:
+            out=Path(d)
+            archive=out/"Clip.xcarchive"
+            (archive/"Products/Applications/ioant-Clip-macOS.app").mkdir(parents=True)
+            plan=out/"StoreSigningPlan.json"
+            plan.write_text(json.dumps({"team":"TESTTEAM00","platform":"macos","identity":"distribution"}))
+            args=(archive,out,"TESTTEAM00","0.1.0","1","distribution",plan,"installer")
+            with patch.dict("os.environ",{},clear=True):
+                with self.assertRaisesRegex(RuntimeError,"artifact-only"): component.package(*args)
+            with patch.dict("os.environ",{"ILS_PUBLISH_MODE":"artifact-only","ILS_ENVIRONMENT":"Production","ILS_LANE":"macos-appstore"},clear=True), patch.object(component,"run_stage") as run, patch.object(component.subprocess,"check_output",return_value="fixture"), patch.object(component,"installer_identity",return_value="installer"):
+                def produce(output,name,argv,timeout):
+                    if name=="mac-component-build" or name=="mac-installer-sign": Path(argv[-1]).write_bytes(b"fixture")
+                run.side_effect=produce
+                result=component.package(*args)
+                self.assertEqual(result,out/"store-export/ioant-Clip-macOS.pkg")
+                self.assertEqual([c.args[1] for c in run.call_args_list],["mac-archive-verification","mac-component-build","mac-installer-sign"])
+                self.assertFalse((out/"ils-result.json").exists())
+                with self.assertRaisesRegex(RuntimeError,"overwrite"): component.package(*args)
     def test_profile_matching(self):
         now=datetime.datetime.now(datetime.timezone.utc)
         team="TESTTEAM00";bundle="com.ioant.clip"

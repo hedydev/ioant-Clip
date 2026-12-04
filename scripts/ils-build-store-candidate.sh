@@ -68,7 +68,15 @@ xcodebuild -project ioant-Clip.xcodeproj -scheme "$SCHEME" -configuration Releas
   "DEVELOPMENT_TEAM=$TEAM" "MARKETING_VERSION=$VERSION" "CURRENT_PROJECT_VERSION=$BUILD" \
   ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGN_STYLE=Manual CODE_SIGNING_ALLOWED=YES archive >"$OUT/xcodebuild.log" 2>&1 || { tail -n 40 "$OUT/xcodebuild.log" >&2; fail 'Archive failed'; }
 event '{"stage":"export","state":"started","message":"Exporting App Store candidate locally, no upload"}'
-xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportPath "$EXPORT" -exportOptionsPlist "$OPTIONS" >"$OUT/xcode-export.log" 2>&1 || { tail -n 40 "$OUT/xcode-export.log" >&2; fail 'Export failed'; }
+if [[ "$PLATFORM" == macos ]]; then
+  # The signed archive is already distribution-ready. Keep component creation
+  # and installer signing separate so a failure never replays the archive.
+  python3 scripts/package-macos-store-candidate.py --archive "$ARCHIVE" --output "$OUT" \
+    --team "$TEAM" --version "$VERSION" --build "$BUILD" --identity "$IDENTITY" \
+    --plan "$PLAN" --installer "$INSTALLER"
+else
+  xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportPath "$EXPORT" -exportOptionsPlist "$OPTIONS" >"$OUT/xcode-export.log" 2>&1 || { tail -n 40 "$OUT/xcode-export.log" >&2; fail 'Export failed'; }
+fi
 event '{"stage":"validate","state":"started","message":"Validating exported distribution artifact"}'
 shopt -s nullglob
 STAGE="$(mktemp -d "$OUT/.clip-store-verify.XXXXXXXX")"
