@@ -29,4 +29,18 @@ for name in ("xcodebuild.log","xcode-export.log"):
     for line in lines[-18:]:
         if re.search(r"token|password|authorization:|private.key|secret|bearer",line,re.I): continue
         print(line[:400],flush=True)
+# The exact distribution-log path is grounded by xcode-export.log, not a broad temp search.
+distribution=pathlib.Path("/var/folders/2y/plwmd1vx2q3697hszdgcts800000gn/T/ioant-Clip-macOS_2026-12-04_23-38-40.342.xcdistributionlogs")
+print("DISTRIBUTION_LOG_EXISTS",distribution.is_dir(),flush=True)
+if distribution.is_dir() and not distribution.is_symlink():
+    for f in sorted(distribution.iterdir()):
+        if not f.is_file() or f.is_symlink() or f.suffix!=".log": continue
+        with f.open("rb") as stream:
+            stream.seek(max(0,f.stat().st_size-65536))
+            tail=stream.read().decode("utf-8","replace")
+        print("DISTRIBUTION_FILE",f.name,f.stat().st_size,flush=True)
+        # Preserve just final phase/error clues; skip credential and request payloads.
+        safe=[line for line in tail.splitlines() if re.search(r"error|warn|step|pipeline|waiting|stall|sign|certificate|profile|package|export|account|network|timeout",line,re.I) and not re.search(r"token|password|authorization|private.key|secret|bearer|cookie|request body|response body|credential",line,re.I)]
+        for line in safe[-8:]:
+            print(line[:300],flush=True)
 print("READ_ONLY_RECOVERY_DIAGNOSTIC_DONE",flush=True)
