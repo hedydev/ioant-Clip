@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Inspect exact interrupted macOS Store export without retrying or modifying its archive",
+  "steps": [
+    {
+      "name": "interrupted_store_export_evidence",
+      "runtime": "python",
+      "script": "scripts/inspect-interrupted-store-export.py",
+      "timeoutSeconds": 150
+    }
+  ],
+  "artifacts": []
+}
