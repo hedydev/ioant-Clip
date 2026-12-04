@@ -72,6 +72,25 @@ class ProductionConfigurationTests(unittest.TestCase):
             self.assertIn("#if CLIP_CLOUDKIT_PRODUCTION",source)
             for value in expected: self.assertIn(value,source)
 
+    def test_production_purchase_override_is_compiled_out(self):
+        store=(ROOT/"App/Features/Library/LocalLibraryStore.swift").read_text()
+        apply=store.split("private func applyEffectivePurchaseAccess()",1)[1].split("#endif",1)[0]
+        self.assertIn("#if CLIP_CLOUDKIT_PRODUCTION",apply)
+        release,development=apply.split("#else",1)
+        self.assertNotIn("localProTestEnabled",release)
+        self.assertIn("localProTestEnabled ? .pro",development)
+        refresh=store.split("private func refresh(_ db:",1)[1].split("#endif",1)[0]
+        release,development=refresh.split("#else",1)
+        self.assertIn("let testEnabled = false",release)
+        self.assertNotIn("hasLocalProTestClip()",release)
+        self.assertIn("hasLocalProTestClip()",development)
+        repository=(ROOT/"Sources/ClipCore/Persistence/V2/ClipLocalRepository.swift").read_text()
+        production,development=repository.split("public func hasLocalProTestClip()",1)[1].split("#endif",1)[0].split("#else",1)
+        self.assertIn("#if CLIP_CLOUDKIT_PRODUCTION",production)
+        self.assertIn("return false",production)
+        self.assertNotIn("freecat",production)
+        self.assertIn("freecat",development)
+
     def test_no_production_ils_profile_is_enabled(self):
         profiles = json.loads((ROOT/".ils/project.json").read_text())["profiles"]
         self.assertEqual({p["lane"] for p in profiles}, {"macos-test","ios-simulator","ios-adhoc"})

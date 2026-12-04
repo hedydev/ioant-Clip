@@ -27,7 +27,12 @@ import CloudKit
         applyEffectivePurchaseAccess()
     }
     private func applyEffectivePurchaseAccess() {
+        #if CLIP_CLOUDKIT_PRODUCTION
+        // Public Store builds must never grant Pro from local clip content.
+        let access: ClipPurchasePolicy.Access = signedPurchaseAccess == .notConfigured ? .free : signedPurchaseAccess
+        #else
         let access: ClipPurchasePolicy.Access = localProTestEnabled ? .pro : (signedPurchaseAccess == .notConfigured ? .free : signedPurchaseAccess)
+        #endif
         guard purchaseAccess != access else { return }
         purchaseAccess = access
         if !permitsCloudActivation { verifiedCloudAccount = nil }
@@ -653,7 +658,11 @@ import CloudKit
     private func refresh(_ db: ClipLocalRepository) throws {
         let metadata = try db.metadata()
         // A failed or corrupt marker check never grants an entitlement.
+        #if CLIP_CLOUDKIT_PRODUCTION
+        let testEnabled = false
+        #else
         let testEnabled = (try? db.hasLocalProTestClip()) == true
+        #endif
         if localProTestEnabled != testEnabled {
             localProTestEnabled = testEnabled
             applyEffectivePurchaseAccess()

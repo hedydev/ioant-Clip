@@ -246,6 +246,10 @@ public final class ClipLocalRepository {
     /// Use the summary index to locate candidates, then verify original bytes;
     /// never mistake a title, webpage, partial match or merged clip for it.
     public func hasLocalProTestClip() throws -> Bool {
+        #if CLIP_CLOUDKIT_PRODUCTION
+        // Do not query or embed a local-content purchase override in Store builds.
+        return false
+        #else
         let candidates = try query("""
             SELECT p.payload FROM clip_parts p
             WHERE p.summary = ? AND p.source IS NULL
@@ -257,6 +261,7 @@ public final class ClipLocalRepository {
             if try assets.data(for:part.text) == Data("freecat".utf8) { return true }
         }
         return false
+        #endif
     }
 
     /// Metadata edits never decode or write content blobs. The generation

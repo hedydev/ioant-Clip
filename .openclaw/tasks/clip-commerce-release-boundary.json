@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Verify development-only local Pro override in both compile environments",
+  "steps": [
+    {
+      "name": "commerce_compile_boundary",
+      "runtime": "bash",
+      "script": "scripts/test-commerce-release-boundary.sh",
+      "timeoutSeconds": 480
+    }
+  ],
+  "artifacts": []
+}

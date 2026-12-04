@@ -20,9 +20,16 @@ final class ClipCommerceTests: XCTestCase {
         XCTAssertFalse(try db.hasLocalProTestClip())
         let marker=Note(title:"any title",parts:[.init(text:"freecat")])
         try db.insert(marker)
-        XCTAssertTrue(try db.hasLocalProTestClip())
         let reopened=try ClipLocalRepository(root:root,create:false)
+        #if CLIP_CLOUDKIT_PRODUCTION
+        XCTAssertFalse(try db.hasLocalProTestClip())
+        XCTAssertFalse(try reopened.hasLocalProTestClip())
+        #else
+        XCTAssertTrue(try db.hasLocalProTestClip())
         XCTAssertTrue(try reopened.hasLocalProTestClip())
+        #endif
+        // Both environments preserve the marker as ordinary user content.
+        XCTAssertNotNil(try reopened.note(marker.id))
         try reopened.delete([marker.id])
         XCTAssertFalse(try db.hasLocalProTestClip())
     }
