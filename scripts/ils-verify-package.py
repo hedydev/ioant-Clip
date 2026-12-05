@@ -99,6 +99,7 @@ def verify_arm64(executable):
 
 
 def check_store_info(info, mac):
+    require(info.get("ITSAppUsesNonExemptEncryption") is False, "Missing exact exempt-encryption declaration")
     require(info.get("ClipCloudKitEnvironment") == "Production", "Store candidate must declare Production CloudKit")
     require(info.get("ClipCloudKitProduction") == "YES" and info.get("ClipCloudKitDevelopment") == "NO",
             "Store candidate has mixed runtime environment flags")

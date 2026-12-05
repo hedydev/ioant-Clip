@@ -36,6 +36,8 @@ class ProductionConfigurationTests(unittest.TestCase):
                 self.assertEqual({k:v for k,v in private.items() if k!="INFOPLIST_FILE"}, {k:v for k,v in release.items() if k!="INFOPLIST_FILE"})
                 candidate_info=plistlib.loads((root/private["INFOPLIST_FILE"]).read_bytes())
                 paid_info=plistlib.loads((root/release["INFOPLIST_FILE"]).read_bytes())
+                self.assertIs(candidate_info.get("ITSAppUsesNonExemptEncryption"),False)
+                self.assertIs(paid_info.get("ITSAppUsesNonExemptEncryption"),False)
                 self.assertNotIn("ClipStoreProductID",candidate_info)
                 self.assertEqual(paid_info["ClipStoreProductID"],"com.ioant.clip.pro.lifetime")
                 self.assertEqual(candidate_info,{k:v for k,v in paid_info.items() if k!="ClipStoreProductID"})

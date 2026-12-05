@@ -13,11 +13,13 @@ spec.loader.exec_module(verify)
 class StoreVerificationTests(unittest.TestCase):
     def test_runtime_environment_and_update_channel(self):
         for mac in (True, False):
-            info = {"ClipCloudKitEnvironment":"Production", "ClipCloudKitProduction":"YES",
+            info = {"ITSAppUsesNonExemptEncryption":False, "ClipCloudKitEnvironment":"Production", "ClipCloudKitProduction":"YES",
                     "ClipCloudKitDevelopment":"NO", "ClipUpdateChannel":"mac-app-store" if mac else "ios-app-store",
                     "ClipUpdateFeedURL":"https://clip.ioant.com/updates.json"}
             verify.check_store_info(info, mac)
-            for key,value in (("ClipCloudKitEnvironment","Development"),("ClipCloudKitProduction","NO"),
+            with self.assertRaises(RuntimeError):
+                verify.check_store_info({k:v for k,v in info.items() if k!="ITSAppUsesNonExemptEncryption"},mac)
+            for key,value in (("ITSAppUsesNonExemptEncryption",True),("ITSAppUsesNonExemptEncryption","NO"),("ClipCloudKitEnvironment","Development"),("ClipCloudKitProduction","NO"),
                               ("ClipCloudKitDevelopment","YES"),("ClipUpdateChannel","macos-test"),
                               ("ClipUpdateFeedURL","https://example.invalid/feed"),("ClipStoreProductID","com.ioant.clip.pro.lifetime")):
                 with self.subTest(mac=mac, key=key), self.assertRaises(RuntimeError):

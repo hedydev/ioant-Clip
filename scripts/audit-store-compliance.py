@@ -22,5 +22,5 @@ for category,pattern in patterns.items():
                 matches.append((name,i,line.strip()[:180]))
     print("COMPLIANCE_CATEGORY",category,"COUNT",len(matches),flush=True)
     for name,i,line in matches:print(f"{name}:{i} {line}",flush=True)
-print("DEPENDENCY_MANIFESTS",*[p for p in files if re.search(r"(^|/)(Package\\.swift|Package\\.resolved|Podfile|Cartfile|package-lock\\.json)$",p)],flush=True)
+print("DEPENDENCY_MANIFESTS",*[p for p in files if re.search(r"(^|/)(Package\.swift|Package\.resolved|Podfile|Cartfile|package-lock\.json)$",p)],flush=True)
 print("SOURCE_ONLY: no user data, no Apple writes; review every match before declarations.",flush=True)
