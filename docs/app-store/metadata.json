@@ -21,7 +21,21 @@
   "pro": {
     "productId": "com.ioant.clip.pro.lifetime",
     "type": "NON_CONSUMABLE",
-    "price": null
+    "price": {
+      "currency": "USD",
+      "amount": "5.79",
+      "baseTerritory": "USA",
+      "status": "verified-draft"
+    },
+    "availability": {
+      "selectedCount": 174,
+      "totalCount": 175,
+      "excludedTerritories": [
+        "CHN"
+      ],
+      "availableInNewTerritories": false,
+      "status": "verified-draft"
+    }
   },
   "localizations": {
     "en-US": {

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Read-only Clip website privacy audit. Never reads visitor log bodies or changes server/network settings."""
-import json, os, pathlib, shutil, subprocess
+import json, os, pathlib, re, shutil, subprocess
 AWS=next((p for p in (shutil.which("aws"),"/opt/homebrew/bin/aws","/usr/local/bin/aws") if p and os.access(p,os.X_OK)),None)
 assert AWS,"AWS CLI unavailable"
 key=pathlib.Path.home()/".ssh/ioant-lightsail-20261026"
@@ -8,7 +8,18 @@ assert key.is_file(),"Existing deployment identity unavailable"
 def run(argv,timeout=25,input=None):
     return subprocess.run(argv,input=input,capture_output=True,text=True,timeout=timeout)
 r=run([AWS,"--profile","hedydev-sg","--region","ap-southeast-1","--no-cli-pager","lightsail","get-instance","--instance-name","ioant-ls-dev-20261026","--query","instance.{name:name,publicIp:publicIpAddress,privateIp:privateIpAddress,state:state.name,isStaticIp:isStaticIp}","--output","json"],30)
-assert r.returncode==0,"Existing AWS read-only inventory failed"
+if r.returncode:
+    err=r.stderr.lower()
+    codes=re.findall(r"\(([A-Za-z][A-Za-z0-9._-]{0,80})\) when calling",r.stderr)
+    category="unknown"
+    if "expired" in err or "sso session" in err: category="expired_credentials"
+    elif "unable to locate credentials" in err or "profile" in err and "could not be found" in err: category="credentials_missing"
+    elif "accessdenied" in err or "not authorized" in err: category="permission_denied"
+    elif "could not connect" in err or "timeout" in err or "ssl" in err: category="network"
+    print("CLIP_AWS_INVENTORY_FAILED",category,"aws_error_code="+(codes[0] if codes else "unknown"),flush=True)
+    sts=run([AWS,"--profile","hedydev-sg","--region","ap-southeast-1","--no-cli-pager","sts","get-caller-identity","--query","Account","--output","text"],20)
+    print("CLIP_AWS_STS_IDENTITY_VERIFIED",sts.returncode==0,flush=True)
+    raise SystemExit("AWS read-only inventory failed; no SSH or configuration changes")
 v=json.loads(r.stdout)
 assert v=={"name":"ioant-ls-dev-20261026","publicIp":"13.228.218.141","privateIp":"172.26.3.123","state":"running","isStaticIp":True},"Deployment target no longer matches verified identity"
 remote=r'''
