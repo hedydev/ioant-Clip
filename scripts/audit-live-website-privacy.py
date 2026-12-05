@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Read-only Clip website privacy audit. Never reads visitor log bodies or changes server/network settings."""
-import json, os, pathlib, re, shutil, subprocess
+import json, os, pathlib, re, shutil, socket, subprocess
 AWS=next((p for p in (shutil.which("aws"),"/opt/homebrew/bin/aws","/usr/local/bin/aws") if p and os.access(p,os.X_OK)),None)
 assert AWS,"AWS CLI unavailable"
 key=pathlib.Path.home()/".ssh/ioant-lightsail-20261026"
@@ -93,8 +93,20 @@ emit("CLIP_STATIC_TRACKING_SIGNATURE_COUNT",hits)
 emit("CLIP_STATIC_PAGE_COUNT",len(files))
 print("READ_ONLY: no visitor logs, request payloads or secrets read; provider logs and support retention still require separate evidence.",flush=True)
 '''
-p=run(["/usr/bin/ssh","-o","BatchMode=yes","-o","StrictHostKeyChecking=yes","-o","IdentitiesOnly=yes","-o","ConnectTimeout=8","-i",str(key),"ubuntu@"+v["publicIp"],"sudo","-n","python3","-"],65,input=remote)
-if p.returncode:
-    print("CLIP_PRIVACY_HOST_READ_FAILED",p.returncode,p.stderr.strip()[-300:],flush=True)
-    raise SystemExit("Existing SSH route unavailable; no firewall or configuration changes attempted")
-print(p.stdout,flush=True)
+# The established Dev hostname may have a different SSH ProxyCommand than
+# the raw IP. Use it only if its DNS still resolves exclusively to this instance.
+targets=[v["publicIp"]]
+try:
+    addresses={r[4][0] for r in socket.getaddrinfo("net.ioant.com",22,socket.AF_INET,socket.SOCK_STREAM)}
+    if addresses=={v["publicIp"]}:targets.append("net.ioant.com")
+except socket.gaierror:
+    pass
+for target in targets:
+    p=run(["/usr/bin/ssh","-o","BatchMode=yes","-o","StrictHostKeyChecking=yes","-o","IdentitiesOnly=yes","-o","ConnectTimeout=8","-i",str(key),"ubuntu@"+target,"sudo","-n","python3","-"],35,input=remote)
+    if p.returncode==0:
+        print("CLIP_PRIVACY_VERIFIED_SSH_TARGET",target,flush=True)
+        print(p.stdout,flush=True)
+        break
+    print("CLIP_PRIVACY_HOST_READ_FAILED",target,p.returncode,p.stderr.strip()[-300:],flush=True)
+else:
+    raise SystemExit("Existing SSH routes unavailable; no firewall or configuration changes attempted")
