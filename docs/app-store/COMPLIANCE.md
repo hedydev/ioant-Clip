@@ -7,3 +7,7 @@ Age questionnaire inventory: Apple draft currently unanswered. Reader PreviewWeb
 Privacy: no tracking/social SDK signatures found by source inventory (not a complete binary audit). CloudKit private DB, local archive, Apple StoreKit; explicit remote media/capture requests reach the selected site, and update feed reaches developer host. Legacy Google Drive source still present; verify unreachable in release. Inspect actual hosting and support data retention before answering data-collection questionnaire. Do not equate SHA-256 or private database with end-to-end encryption or blanket no-data-collection. https://developer.apple.com/app-store/app-privacy-details/ .
 
 No privacy label, age questionnaire, price, region or public submission changed by this source commit. Screenshots deferred per owner. Real signed packages with updated plist and runtime acceptance remain required.
+
+## Draft declarations applied — 2026-12-06 (UTC+8)
+
+ILS operation `ils_clip_age_categories_apply_run_20261206` verified both category relationships (`PRODUCTIVITY`, `UTILITIES`) and all 26 age questionnaire answers on the exact initial Clip app. Apple's computed `appStoreAgeRating` is `FOUR_PLUS`, Brazil `L` / `SELF_RATED_L`. No rating override or Kids category was set. Mac build settings now declare `public.app-category.productivity` and the package verifier enforces the primary-category match. Actual signed package readback remains required. Privacy label, pricing, availability, screenshots and submission are unchanged.

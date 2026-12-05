@@ -105,7 +105,9 @@ for platform, suffix in (("macOS","macos"), ("iOS","ios")):
             "CLIP_UPDATE_CHANNEL": "mac-app-store" if platform == "macOS" else "ios-app-store",
             "CLIP_UPDATE_FEED_URL": "https://clip.ioant.com/updates.json",
         })
-    if platform=="macOS": settings["ENABLE_HARDENED_RUNTIME"]="YES"
+    if platform=="macOS":
+        settings["ENABLE_HARDENED_RUNTIME"]="YES"
+        settings["INFOPLIST_KEY_LSApplicationCategoryType"]="public.app-category.productivity"
     else: settings.update({"TARGETED_DEVICE_FAMILY":"1,2","INFOPLIST_KEY_UILaunchScreen_Generation":"YES","INFOPLIST_KEY_UIApplicationSceneManifest_Generation":"YES"})
     settings["ASSETCATALOG_COMPILER_APPICON_NAME"] = "AppIcon"
     sources = ["App", "Sources/ClipCore", f"Resources/AppIcons/{platform}.xcassets", {"path":"Website/guide","type":"folder","buildPhase":"resources"}]

@@ -16,6 +16,10 @@ class StoreVerificationTests(unittest.TestCase):
             info = {"ITSAppUsesNonExemptEncryption":False, "ClipCloudKitEnvironment":"Production", "ClipCloudKitProduction":"YES",
                     "ClipCloudKitDevelopment":"NO", "ClipUpdateChannel":"mac-app-store" if mac else "ios-app-store",
                     "ClipUpdateFeedURL":"https://clip.ioant.com/updates.json"}
+            if mac:
+                info["LSApplicationCategoryType"]="public.app-category.productivity"
+                with self.assertRaises(RuntimeError):
+                    verify.check_store_info({**info,"LSApplicationCategoryType":"public.app-category.utilities"},mac)
             verify.check_store_info(info, mac)
             with self.assertRaises(RuntimeError):
                 verify.check_store_info({k:v for k,v in info.items() if k!="ITSAppUsesNonExemptEncryption"},mac)

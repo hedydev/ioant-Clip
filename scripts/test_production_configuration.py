@@ -38,6 +38,11 @@ class ProductionConfigurationTests(unittest.TestCase):
                 paid_info=plistlib.loads((root/release["INFOPLIST_FILE"]).read_bytes())
                 self.assertIs(candidate_info.get("ITSAppUsesNonExemptEncryption"),False)
                 self.assertIs(paid_info.get("ITSAppUsesNonExemptEncryption"),False)
+                for settings in (dev,release,private):
+                    if platform=="macOS":
+                        self.assertEqual(settings.get("INFOPLIST_KEY_LSApplicationCategoryType"),"public.app-category.productivity")
+                    else:
+                        self.assertNotIn("INFOPLIST_KEY_LSApplicationCategoryType",settings)
                 self.assertNotIn("ClipStoreProductID",candidate_info)
                 self.assertEqual(paid_info["ClipStoreProductID"],"com.ioant.clip.pro.lifetime")
                 self.assertEqual(candidate_info,{k:v for k,v in paid_info.items() if k!="ClipStoreProductID"})
