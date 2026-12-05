@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "title": "Capture genuine product screenshots in a fresh disposable iPhone simulator using only original fixtures",
+  "title": "Build fresh isolated 1.0.0 iPhone marketing screenshot candidates",
   "steps": [
     {
-      "name": "capture_marketing_iphone",
+      "name": "marketing_fresh_build_capture",
       "runtime": "python",
-      "script": "scripts/capture-marketing-iphone.py",
-      "timeoutSeconds": 540
+      "script": "scripts/build-marketing-iphone.py",
+      "timeoutSeconds": 900
     }
   ],
   "artifacts": []

@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Read-only live public Clip HTTPS support, privacy and home page checks",
+  "steps": [
+    {
+      "name": "website_https",
+      "runtime": "python",
+      "script": "scripts/check-live-store-urls.py",
+      "timeoutSeconds": 90
+    }
+  ],
+  "artifacts": []
+}
