@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Reuse verified simulator build 485 for screenshot-only recovery",
+  "steps": [
+    {
+      "name": "marketing_capture_recovery",
+      "runtime": "python",
+      "script": "scripts/recover-marketing-iphone-485.py",
+      "timeoutSeconds": 600
+    }
+  ],
+  "artifacts": []
+}

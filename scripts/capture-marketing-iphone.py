@@ -84,7 +84,11 @@ def main():
     a=p.parse_args()
     APP=a.app.resolve(); EXPECTED_VERSION=a.version; EXPECTED_BUILD=a.build; EXPECTED_COMMIT=a.commit
     OUTPUT=a.output.resolve()
-    assert subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip()==EXPECTED_COMMIT
+    current=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip()
+    if current!=EXPECTED_COMMIT:
+        subprocess.run(["git","merge-base","--is-ancestor",EXPECTED_COMMIT,current],cwd=ROOT,check=True)
+        changed=set(subprocess.check_output(["git","diff","--name-only",EXPECTED_COMMIT,current],cwd=ROOT,text=True).splitlines())
+        assert changed <= {"scripts/capture-marketing-iphone.py","scripts/recover-marketing-iphone-485.py",".openclaw/tasks/clip-marketing-iphone-recovery.json"},changed
     assert APP.is_dir() and APP.name=="ioant-Clip-iOS.app"
     assert not OUTPUT.exists() and OUTPUT.parent.is_dir()
     info=verify_app(APP)
@@ -112,7 +116,7 @@ def main():
         inbox=group/"CaptureInbox"
         assert not db.exists() and not inbox.exists()
         sim("ui",udid,"appearance","light")
-        sim("status_bar",udid,"override","--time","9:41","--dataNetwork","wifi","--wifiMode","active","--wifiBars","3","--cellularMode","active","--cellularBars","4","--batteryState","unplugged","--batteryLevel","100")
+        sim("status_bar",udid,"override","--time","9:41","--dataNetwork","wifi","--wifiMode","active","--wifiBars","3","--cellularMode","active","--cellularBars","4","--batteryState","discharging","--batteryLevel","100")
         # Launch on the newly created device, with deterministic locale only there.
         result=sim("launch",udid,BUNDLE,"-AppleLanguages","(en)","-AppleLocale","en_US",timeout=45)
         log("CLIP_LAUNCHED",result)
