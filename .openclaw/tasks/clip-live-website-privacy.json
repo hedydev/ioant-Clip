@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "title": "Read-only Clip live website access logging and static tracking audit; no visitor logs or infrastructure writes",
+  "steps": [
+    {
+      "name": "clip_website_privacy",
+      "runtime": "python",
+      "script": "scripts/audit-live-website-privacy.py",
+      "timeoutSeconds": 110
+    }
+  ],
+  "artifacts": []
+}
