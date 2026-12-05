@@ -36,7 +36,9 @@ def distribution_identities(raw, team, platform):
             found[m[1].upper()]=m[2]
     return found
 
-def signing_plan(profiles, team, platform, now, identities, expected_name=None):
+def signing_plan(profiles, team, platform, now, identities, expected_name=None, expected_fingerprint=None):
+    if expected_fingerprint and not re.fullmatch(r"[0-9A-Fa-f]{40}",expected_fingerprint): raise RuntimeError("Invalid exact signing fingerprint")
+    if expected_fingerprint: identities={k:v for k,v in identities.items() if k==expected_fingerprint.upper()}
     eligible={}
     for bundle in IDS[platform]:
         rows=[]
@@ -57,10 +59,10 @@ def signing_plan(profiles, team, platform, now, identities, expected_name=None):
     return {"team":team,"platform":platform,"identity":identities[identity],"fingerprint":identity,
             "profiles":{bundle:max((r for r in rows if r[0]==identity),key=lambda r:(r[2],r[1]))[1] for bundle,rows in eligible.items()}}
 
-def local_signing_plan(team, platform, identity=None):
+def local_signing_plan(team, platform, identity=None, fingerprint=None):
     profiles,skipped=load_local_profiles()
     raw=subprocess.run(["/usr/bin/security","find-identity","-v","-p","codesigning"],capture_output=True,text=True,check=True,timeout=30).stdout
-    return signing_plan(profiles,team,platform,datetime.datetime.now(datetime.timezone.utc),distribution_identities(raw,team,platform),identity)
+    return signing_plan(profiles,team,platform,datetime.datetime.now(datetime.timezone.utc),distribution_identities(raw,team,platform),identity,fingerprint)
 
 def apply_signing_plan(spec, plan):
     platform="macOS" if plan["platform"]=="macos" else "iOS"
@@ -194,6 +196,7 @@ def main():
     p.add_argument("--team")
     p.add_argument("--plan",type=pathlib.Path)
     p.add_argument("--identity")
+    p.add_argument("--fingerprint")
     p.add_argument("--installer")
     p.add_argument("--platform",choices=IDS)
     p.add_argument("--artifact",type=pathlib.Path)
@@ -210,7 +213,7 @@ def main():
         try: require_profiles(a.require_profiles, a.platform)
         except RuntimeError as exc: p.exit(1, f"ERROR: {exc}\n")
     elif a.write_signing_plan:
-        plan=local_signing_plan(a.team,a.platform,a.identity)
+        plan=local_signing_plan(a.team,a.platform,a.identity,a.fingerprint)
         with a.write_signing_plan.open("x") as f: json.dump(plan,f,indent=2)
         print("Selected exact common distribution certificate and three Store profiles")
     elif a.apply_signing_plan:

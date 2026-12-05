@@ -130,6 +130,10 @@ class CandidateTests(unittest.TestCase):
         self.assertEqual(options["provisioningProfiles"],plan["profiles"])
         with self.assertRaisesRegex(RuntimeError,"Exactly one common"):
             m.signing_plan([{**p,"DeveloperCertificates":[cert,other]} for p in profiles],team,platform,now,identities,identity)
+        exact=m.signing_plan([{**p,"DeveloperCertificates":[cert,other]} for p in profiles],team,platform,now,identities,identity,otherfp)
+        self.assertEqual(exact["fingerprint"],otherfp)
+        with self.assertRaisesRegex(RuntimeError,"No profile matches"):
+            m.signing_plan(profiles,team,platform,now,identities,identity,otherfp)
         with self.assertRaisesRegex(RuntimeError,"Exactly one common"):
             m.signing_plan([*profiles[:-1],{**profiles[-1],"DeveloperCertificates":[other]}],team,platform,now,identities,identity)
     def test_result_contract(self):

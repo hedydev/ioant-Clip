@@ -43,6 +43,138 @@
       "requires_apple_team": true,
       "build_command": "bash scripts/ils-build-ios.sh --adhoc",
       "notes": "Device-registered release-testing IPA using existing signing profiles; validates App, Safari/Share extensions, App Group and CloudKit configuration. No automatic install or App Store upload; may be blocked by production signing/profile gates."
+    },
+    {
+      "id": "macos-appstore-commerce",
+      "name": "ioant-Clip · macOS App Store 内购验收（仅本地导出）",
+      "platform": "macos",
+      "architecture": "arm64",
+      "channel": "stable",
+      "variant": "commerce-validation",
+      "lane": "macos-appstore",
+      "environment": "Production",
+      "result_contract": "ils-result-v1",
+      "build_type": "native",
+      "apple_team_id": "64RS366WKG",
+      "build_command": "CLIP_PRIVATE_COMMERCE_VALIDATION=1 bash scripts/ils-build-store-candidate.sh macos-appstore --commerce-validation",
+      "notes": "Private signed export only. Exact live Pro product; no public Release, upload, install, or Apple submission."
+    },
+    {
+      "id": "ios-appstore-commerce",
+      "name": "ioant-Clip · iOS App Store 内购验收（仅本地导出）",
+      "platform": "ios",
+      "architecture": "arm64",
+      "channel": "stable",
+      "variant": "commerce-validation",
+      "lane": "ios-appstore",
+      "environment": "Production",
+      "result_contract": "ils-result-v1",
+      "build_type": "native",
+      "apple_team_id": "64RS366WKG",
+      "build_command": "CLIP_PRIVATE_COMMERCE_VALIDATION=1 bash scripts/ils-build-store-candidate.sh ios-appstore --commerce-validation",
+      "notes": "Private signed export only. Exact live Pro product; no public Release, upload, install, or Apple submission."
+    }
+  ],
+  "signing_requirements": [
+    {
+      "profile_id": "macos-appstore-commerce",
+      "profile_type": "MAC_APP_STORE",
+      "targets": [
+        {
+          "target": "App",
+          "bundle_id": "com.ioant.clip",
+          "capabilities": [
+            "APP_GROUPS",
+            "ICLOUD"
+          ],
+          "entitlements": {
+            "com.apple.security.application-groups": [
+              "group.com.ioant.clip"
+            ],
+            "com.apple.developer.icloud-container-identifiers": [
+              "iCloud.com.ioant.clip"
+            ],
+            "com.apple.developer.icloud-services": [
+              "CloudKit"
+            ],
+            "com.apple.developer.icloud-container-environment": "Production"
+          }
+        },
+        {
+          "target": "Safari",
+          "bundle_id": "com.ioant.clip.store.macos.safari",
+          "capabilities": [
+            "APP_GROUPS"
+          ],
+          "entitlements": {
+            "com.apple.security.application-groups": [
+              "group.com.ioant.clip"
+            ]
+          }
+        },
+        {
+          "target": "Share",
+          "bundle_id": "com.ioant.clip.store.macos.share",
+          "capabilities": [
+            "APP_GROUPS"
+          ],
+          "entitlements": {
+            "com.apple.security.application-groups": [
+              "group.com.ioant.clip"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "profile_id": "ios-appstore-commerce",
+      "profile_type": "IOS_APP_STORE",
+      "targets": [
+        {
+          "target": "App",
+          "bundle_id": "com.ioant.clip",
+          "capabilities": [
+            "APP_GROUPS",
+            "ICLOUD"
+          ],
+          "entitlements": {
+            "com.apple.security.application-groups": [
+              "group.com.ioant.clip"
+            ],
+            "com.apple.developer.icloud-container-identifiers": [
+              "iCloud.com.ioant.clip"
+            ],
+            "com.apple.developer.icloud-services": [
+              "CloudKit"
+            ],
+            "com.apple.developer.icloud-container-environment": "Production"
+          }
+        },
+        {
+          "target": "Safari",
+          "bundle_id": "com.ioant.clip.store.ios.safari",
+          "capabilities": [
+            "APP_GROUPS"
+          ],
+          "entitlements": {
+            "com.apple.security.application-groups": [
+              "group.com.ioant.clip"
+            ]
+          }
+        },
+        {
+          "target": "Share",
+          "bundle_id": "com.ioant.clip.store.ios.share",
+          "capabilities": [
+            "APP_GROUPS"
+          ],
+          "entitlements": {
+            "com.apple.security.application-groups": [
+              "group.com.ioant.clip"
+            ]
+          }
+        }
+      ]
     }
   ]
 }

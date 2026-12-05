@@ -16,6 +16,8 @@ WRAPPERS = {
     "macos-test": ROOT / "scripts/ils-build-macos.sh",
     "ios-simulator": ROOT / "scripts/ils-build-ios-simulator.sh",
     "ios-adhoc": ROOT / "scripts/ils-build-ios.sh",
+    "macos-appstore-commerce": ROOT / "scripts/ils-build-store-candidate.sh",
+    "ios-appstore-commerce": ROOT / "scripts/ils-build-store-candidate.sh",
 }
 
 
@@ -35,7 +37,14 @@ class ClipILSIntegration(unittest.TestCase):
         profiles = {p["id"]: p for p in data["profiles"]}
         self.assertEqual(set(profiles), set(WRAPPERS))
         for name, profile in profiles.items():
-            self.assertEqual(profile["lane"], name)
+            self.assertEqual(profile["lane"], name.removesuffix("-commerce"))
+            if name.endswith("-commerce"):
+                self.assertEqual(profile["environment"],"Production")
+                self.assertEqual(profile["variant"],"commerce-validation")
+                self.assertIn("--commerce-validation",profile["build_command"])
+                self.assertIn("CLIP_PRIVATE_COMMERCE_VALIDATION=1",profile["build_command"])
+                requirement=next(r for r in data["signing_requirements"] if r["profile_id"]==name)
+                self.assertEqual(len(requirement["targets"]),3)
             self.assertEqual(profile["result_contract"], "ils-result-v1")
             self.assertEqual(profile["architecture"], "arm64")
             self.assertEqual(profile["build_type"], "native")

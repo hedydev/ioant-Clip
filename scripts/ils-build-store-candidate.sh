@@ -57,7 +57,10 @@ if [[ "$PLATFORM" == macos ]]; then
   [[ -n "$INSTALLER" ]] || fail 'Matching Mac Installer Distribution identity unavailable'
 fi
 PLAN="$OUT/StoreSigningPlan.json"
-python3 scripts/store_signing_preflight.py --write-signing-plan "$PLAN" --team "$TEAM" --platform "$PLATFORM" --identity "$IDENTITY"
+FINGERPRINT_ARGS=()
+if [[ -n "${ILS_APPLE_SIGNING_FINGERPRINT:-}" ]]; then FINGERPRINT_ARGS=(--fingerprint "$ILS_APPLE_SIGNING_FINGERPRINT"); fi
+if [[ "${ILS_VARIANT:-}" == commerce-validation && ${#FINGERPRINT_ARGS[@]} -eq 0 ]]; then fail "ILS commerce profile requires exact preflight certificate fingerprint"; fi
+python3 scripts/store_signing_preflight.py --write-signing-plan "$PLAN" --team "$TEAM" --platform "$PLATFORM" --identity "$IDENTITY" ${FINGERPRINT_ARGS[@]+"${FINGERPRINT_ARGS[@]}"}
 if [[ -n "$COMMERCE" ]]; then
   python3 scripts/prepare_capture_extensions.py --environment Production
 else
