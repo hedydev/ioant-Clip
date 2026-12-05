@@ -104,9 +104,20 @@ class ProductionConfigurationTests(unittest.TestCase):
         self.assertNotIn("freecat",production)
         self.assertIn("freecat",development)
 
-    def test_no_production_ils_profile_is_enabled(self):
+    def test_only_private_production_ils_profiles_are_declared(self):
         profiles = json.loads((ROOT/".ils/project.json").read_text())["profiles"]
-        self.assertEqual({p["lane"] for p in profiles}, {"macos-test","ios-simulator","ios-adhoc"})
+        development = [p for p in profiles if p.get("environment") != "Production"]
+        self.assertEqual({p["lane"] for p in development}, {"macos-test","ios-simulator","ios-adhoc"})
+        production = [p for p in profiles if p.get("environment") == "Production"]
+        self.assertEqual({p["lane"] for p in production}, {"macos-appstore","ios-appstore"})
+        self.assertEqual(len(production),2)
+        for p in production:
+            self.assertEqual(p["variant"],"commerce-validation")
+            self.assertEqual(p["result_contract"],"ils-result-v1")
+            self.assertEqual(p["build_command"],"CLIP_PRIVATE_COMMERCE_VALIDATION=1 bash scripts/ils-build-store-candidate.sh "+p["lane"]+" --commerce-validation")
+            self.assertNotIn("package_command",p)
+            self.assertFalse(p.get("testflight_create_group",False))
+            self.assertFalse(p.get("testflight_submit_beta_review",False))
         self.assertIn("if let inbox = SharedCaptureInbox.directory",
                       (ROOT/"App/Features/Library/LocalLibraryStore.swift").read_text())
 
