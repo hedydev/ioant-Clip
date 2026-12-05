@@ -21,6 +21,10 @@ class StoreVerificationTests(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     verify.check_store_info({**info,"LSApplicationCategoryType":"public.app-category.utilities"},mac)
             verify.check_store_info(info, mac)
+            verify.check_store_info({**info,"ClipStoreProductID":"com.ioant.clip.pro.lifetime"},mac,commerce_validation=True)
+            for product in (None,"","com.ioant.clip.pro.fake"):
+                with self.assertRaises(RuntimeError):
+                    verify.check_store_info({**info,"ClipStoreProductID":product},mac,commerce_validation=True)
             with self.assertRaises(RuntimeError):
                 verify.check_store_info({k:v for k,v in info.items() if k!="ITSAppUsesNonExemptEncryption"},mac)
             for key,value in (("ITSAppUsesNonExemptEncryption",True),("ITSAppUsesNonExemptEncryption","NO"),("ClipCloudKitEnvironment","Development"),("ClipCloudKitProduction","NO"),

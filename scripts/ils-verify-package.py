@@ -98,7 +98,7 @@ def verify_arm64(executable):
     print("Verified arm64 executable:", executable.name, flush=True)
 
 
-def check_store_info(info, mac):
+def check_store_info(info, mac, commerce_validation=False):
     require(info.get("ITSAppUsesNonExemptEncryption") is False, "Missing exact exempt-encryption declaration")
     if mac:
         require(info.get("LSApplicationCategoryType") == "public.app-category.productivity", "Mac Store category must match Productivity")
@@ -108,7 +108,10 @@ def check_store_info(info, mac):
     require(info.get("ClipUpdateChannel") == ("mac-app-store" if mac else "ios-app-store"),
             "Store candidate must use the platform App Store update channel")
     require(info.get("ClipUpdateFeedURL") == "https://clip.ioant.com/updates.json", "Store candidate must use only the official public Clip feed")
-    require(not info.get("ClipStoreProductID"), "Paid product activation requires separate reviewed release gate")
+    if commerce_validation:
+        require(info.get("ClipStoreProductID") == "com.ioant.clip.pro.lifetime", "Commerce validation requires the exact verified product ID")
+    else:
+        require(not info.get("ClipStoreProductID"), "Paid product activation requires separate reviewed release gate")
 
 
 def check_store_signing(signed, profile, mac, bundle, identity, details, main):
@@ -143,9 +146,10 @@ def check_store_signing(signed, profile, mac, bundle, identity, details, main):
             require(key not in signed, "Store capture extension must not carry CloudKit permissions")
 
 
-def check(mode, app, team, version, build, identity, signing_plan=None):
+def check(mode, app, team, version, build, identity, signing_plan=None, commerce_validation=False):
     require(mode in PLATFORMS, "Unsupported Clip ILS verification mode")
     store = mode in STORE_MODES
+    require(not commerce_validation or store, "Commerce validation is Production-only")
     mac = mode in {"macos-test", "macos-appstore"}
     if store:
         require(bool(identity) and signing_plan is not None, "Store candidate requires an exact signing plan")
@@ -160,7 +164,7 @@ def check(mode, app, team, version, build, identity, signing_plan=None):
     require(str(info.get("CFBundleVersion")) == build, "Clip app build number mismatch")
     require(info.get("ClipCloudKitContainer") == CONTAINER, "Clip app CloudKit container mismatch")
     if store:
-        check_store_info(info, mac)
+        check_store_info(info, mac, commerce_validation)
         manifest = (base/"Resources" if mac else base)/"PrivacyInfo.xcprivacy"
         require(manifest.is_file() and not manifest.is_symlink(),"Production required-reason privacy manifest missing")
         require(plist(manifest)==plist(ROOT/"Config/PrivacyInfo.xcprivacy"),"Production privacy manifest differs from reviewed source")
@@ -246,6 +250,8 @@ def check(mode, app, team, version, build, identity, signing_plan=None):
 
 
 if __name__ == "__main__":
-    require(len(sys.argv) in (7,8), "usage: ils-verify-package.py MODE APP TEAM VERSION BUILD SIGNING_IDENTITY [STORE_SIGNING_PLAN]")
-    plan=json.loads(pathlib.Path(sys.argv[7]).read_text()) if len(sys.argv)==8 else None
-    check(sys.argv[1], pathlib.Path(sys.argv[2]), *sys.argv[3:7], signing_plan=plan)
+    commerce = sys.argv[-1] == "--commerce-validation"
+    args = sys.argv[:-1] if commerce else sys.argv
+    require(len(args) in (7,8) and (not commerce or len(args)==8), "usage: ils-verify-package.py MODE APP TEAM VERSION BUILD SIGNING_IDENTITY [STORE_SIGNING_PLAN] [--commerce-validation]")
+    plan=json.loads(pathlib.Path(args[7]).read_text()) if len(args)==8 else None
+    check(args[1], pathlib.Path(args[2]), *args[3:7], signing_plan=plan, commerce_validation=commerce)

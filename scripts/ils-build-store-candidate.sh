@@ -3,6 +3,14 @@
 set -Eeuo pipefail
 export PYTHONDONTWRITEBYTECODE=1
 MODE="${1:-}"
+COMMERCE="${2:-}"
+[[ $# -le 2 && ( -z "$COMMERCE" || "$COMMERCE" == --commerce-validation ) ]] || exit 2
+if [[ -n "$COMMERCE" ]]; then
+  [[ "${CLIP_PRIVATE_COMMERCE_VALIDATION:-}" == 1 ]] || { echo "Explicit private commerce validation authorization required" >&2; exit 2; }
+fi
+VERIFY_ARGS=()
+RESULT_NAME=ils-result.json
+if [[ -n "$COMMERCE" ]]; then VERIFY_ARGS=(--commerce-validation); RESULT_NAME=commerce-validation-result.json; fi
 case "$MODE" in
   macos-appstore) PLATFORM=macos; SCHEME=ioant-Clip-macOS; DEST='generic/platform=macOS';;
   ios-appstore) PLATFORM=ios; SCHEME=ioant-Clip-iOS; DEST='generic/platform=iOS';;
@@ -31,7 +39,7 @@ VERSION="$(python3 -c 'import re,pathlib; print(re.findall(r"^\s*MARKETING_VERSI
 BUILD="${ILS_BUILD_NUMBER:-$(git rev-list --count HEAD)}"
 [[ "$BUILD" =~ ^[1-9][0-9]*$ && "${ILS_VERSION:-$VERSION}" == "$VERSION" ]] || fail 'Invalid version/build'
 mkdir -p "$OUT"
-[[ ! -e "$OUT/ils-result.json" && ! -e "$OUT/Clip.xcarchive" && ! -e "$OUT/store-export" && ! -e "$OUT/StoreExportOptions.plist" && ! -e "$OUT/StoreSigningPlan.json" ]] || fail 'Use a new candidate job'
+[[ ! -e "$OUT/ils-result.json" && ! -e "$OUT/commerce-validation-result.json" && ! -e "$OUT/Clip.xcarchive" && ! -e "$OUT/store-export" && ! -e "$OUT/StoreExportOptions.plist" && ! -e "$OUT/StoreSigningPlan.json" ]] || fail 'Use a new candidate job'
 SPEC=""
 STAGE=""
 cleanup() {
@@ -50,7 +58,11 @@ if [[ "$PLATFORM" == macos ]]; then
 fi
 PLAN="$OUT/StoreSigningPlan.json"
 python3 scripts/store_signing_preflight.py --write-signing-plan "$PLAN" --team "$TEAM" --platform "$PLATFORM" --identity "$IDENTITY"
-python3 scripts/prepare_capture_extensions.py --environment Production --store-candidate
+if [[ -n "$COMMERCE" ]]; then
+  python3 scripts/prepare_capture_extensions.py --environment Production
+else
+  python3 scripts/prepare_capture_extensions.py --environment Production --store-candidate
+fi
 SPEC="$(mktemp "$ROOT/.clip-extension-build.XXXXXXXX")"
 mv "$SPEC" "$SPEC.yml"; SPEC="$SPEC.yml"
 cp GeneratedExtensions/project.yml "$SPEC"
@@ -73,7 +85,7 @@ if [[ "$PLATFORM" == macos ]]; then
   # and installer signing separate so a failure never replays the archive.
   python3 scripts/package-macos-store-candidate.py --archive "$ARCHIVE" --output "$OUT" \
     --team "$TEAM" --version "$VERSION" --build "$BUILD" --identity "$IDENTITY" \
-    --plan "$PLAN" --installer "$INSTALLER"
+    --plan "$PLAN" --installer "$INSTALLER" ${VERIFY_ARGS[@]+"${VERIFY_ARGS[@]}"}
 else
   xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportPath "$EXPORT" -exportOptionsPlist "$OPTIONS" >"$OUT/xcode-export.log" 2>&1 || { tail -n 40 "$OUT/xcode-export.log" >&2; fail 'Export failed'; }
 fi
@@ -95,8 +107,8 @@ else
   /usr/bin/ditto -x -k "$ARTIFACT" "$STAGE"
   APP="$(python3 scripts/store_signing_preflight.py --find-app "$STAGE/Payload" --platform ios)"
 fi
-python3 scripts/ils-verify-package.py "$MODE" "$APP" "$TEAM" "$VERSION" "$BUILD" "$IDENTITY" "$PLAN"
+python3 scripts/ils-verify-package.py "$MODE" "$APP" "$TEAM" "$VERSION" "$BUILD" "$IDENTITY" "$PLAN" ${VERIFY_ARGS[@]+"${VERIFY_ARGS[@]}"}
 python3 scripts/test_app_icons.py "$APP"
 python3 scripts/test_localization.py "$APP"
-python3 scripts/store_signing_preflight.py --write-result "$OUT/ils-result.json" --artifact "$ARTIFACT" --platform "$PLATFORM" --version "$VERSION" --build "$BUILD"
+python3 scripts/store_signing_preflight.py --write-result "$OUT/$RESULT_NAME" --artifact "$ARTIFACT" --platform "$PLATFORM" --version "$VERSION" --build "$BUILD" ${VERIFY_ARGS[@]+"${VERIFY_ARGS[@]}"}
 event '{"stage":"complete","state":"succeeded","message":"Verified local Store candidate; not uploaded or published"}'

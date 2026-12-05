@@ -161,7 +161,8 @@ def find_app(root, platform):
     if len(matches)!=1: raise RuntimeError("Expected one exported Clip app")
     return matches[0]
 
-def write_result(path,artifact,platform,version,build):
+def write_result(path,artifact,platform,version,build,commerce_validation=False):
+    if commerce_validation and path.name!="commerce-validation-result.json": raise RuntimeError("Commerce validation must not emit a standard ILS result")
     artifact=artifact.resolve(strict=True)
     if not artifact.is_file() or not artifact.is_relative_to(path.parent.resolve()) or artifact.stat().st_size==0: raise RuntimeError("Artifact must be a nonempty file inside ILS output")
     if artifact.suffix != (".pkg" if platform=="macos" else ".ipa"): raise RuntimeError("Unexpected artifact suffix")
@@ -173,6 +174,8 @@ def write_result(path,artifact,platform,version,build):
     result={"schema_version":1,"status":"succeeded","lane":platform+"-appstore","platform":platform,
             "architecture":"arm64","version":version,"build":build,"bundle_id":"com.ioant.clip",
             "distribution":"app-store-connect","environment":"Production","artifact":str(artifact),"sha256":sha}
+    if commerce_validation:
+        result.update({"commerce_validation":True,"publication_allowed":False,"store_product_id":"com.ioant.clip.pro.lifetime"})
     temp=path.with_suffix(".tmp")
     with temp.open("x") as f: json.dump(result,f,indent=2)
     temp.replace(path)
@@ -196,6 +199,7 @@ def main():
     p.add_argument("--artifact",type=pathlib.Path)
     p.add_argument("--version")
     p.add_argument("--build")
+    p.add_argument("--commerce-validation",action="store_true")
     a=p.parse_args()
     if a.installer_team:
         raw=subprocess.run(["/usr/bin/security","find-identity","-v","-p","basic"],capture_output=True,text=True,check=True,timeout=30).stdout
@@ -217,5 +221,5 @@ def main():
         plan=json.loads(a.plan.read_text()) if a.plan else None
         with a.write_options.open("xb") as f: plistlib.dump(export_options(a.team,a.identity,a.installer,plan),f)
     elif a.find_app: print(find_app(a.find_app,a.platform))
-    else: write_result(a.write_result,a.artifact,a.platform,a.version,a.build)
+    else: write_result(a.write_result,a.artifact,a.platform,a.version,a.build,a.commerce_validation)
 if __name__=="__main__": main()

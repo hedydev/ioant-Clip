@@ -28,7 +28,7 @@ def run_stage(output, name, argv, timeout):
         raise RuntimeError(name+" failed; see "+str(log))
     print("STORE_MAC_STAGE_PASSED",name,flush=True)
 
-def package(archive, output, team, version, build, identity, plan, installer):
+def package(archive, output, team, version, build, identity, plan, installer, commerce_validation=False):
     if os.environ.get("ILS_PUBLISH_MODE")!="artifact-only" or os.environ.get("ILS_ENVIRONMENT")!="Production" or os.environ.get("ILS_LANE")!="macos-appstore":
         raise RuntimeError("Production artifact-only macOS lane required")
     if not output.is_absolute() or output.is_symlink() or not output.is_dir():
@@ -47,7 +47,11 @@ def package(archive, output, team, version, build, identity, plan, installer):
     unsigned=output/"Clip-unsigned.pkg"
     if export.exists() or export.is_symlink() or unsigned.exists() or unsigned.is_symlink():
         raise RuntimeError("Refusing to overwrite an earlier export")
-    run_stage(output,"mac-archive-verification",[sys.executable,str(ROOT/"scripts/ils-verify-package.py"),"macos-appstore",str(app),team,version,build,identity,str(plan)],180)
+    verify_args=[sys.executable,str(ROOT/"scripts/ils-verify-package.py"),"macos-appstore",str(app),team,version,build,identity,str(plan)]
+    if commerce_validation:
+        if os.environ.get("CLIP_PRIVATE_COMMERCE_VALIDATION")!="1": raise RuntimeError("Explicit private commerce validation required")
+        verify_args.append("--commerce-validation")
+    run_stage(output,"mac-archive-verification",verify_args,180)
     raw=subprocess.check_output(["/usr/bin/security","find-identity","-v","-p","basic"],text=True,timeout=20)
     if installer_identity(team,raw)!=installer:
         raise RuntimeError("Selected installer identity changed")
@@ -67,6 +71,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     for name in ("archive","output","plan"): p.add_argument("--"+name,type=Path,required=True)
     for name in ("team","version","build","identity","installer"): p.add_argument("--"+name,required=True)
+    p.add_argument("--commerce-validation",action="store_true")
     args=p.parse_args()
     package(**vars(args))
 if __name__=="__main__": main()

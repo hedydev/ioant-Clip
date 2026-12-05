@@ -142,6 +142,13 @@ class CandidateTests(unittest.TestCase):
             self.assertEqual(data["lane"],"ios-appstore")
             self.assertNotIn("submission_result",data)
             self.assertEqual(len(data["sha256"]),64)
+            with self.assertRaises(RuntimeError):m.write_result(root/"ils-result.json",artifact,"ios","1.0.0","2",True)
+            receipt=root/"commerce-validation-result.json"
+            m.write_result(receipt,artifact,"ios","1.0.0","2",True)
+            result=json.loads(receipt.read_text())
+            self.assertTrue(result["commerce_validation"])
+            self.assertFalse(result["publication_allowed"])
+            self.assertEqual(result["store_product_id"],"com.ioant.clip.pro.lifetime")
     def test_installer_selection(self):
         team="TESTTEAM00";name="Mac Installer Distribution: Fixture ("+team+")"
         line='  1) '+ 'A'*40+' "'+name+'"'

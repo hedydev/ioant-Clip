@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "title": "Private ios signed 1.0.0 commerce-validation candidate only; no upload",
+  "steps": [
+    {
+      "name": "export_contract",
+      "runtime": "python",
+      "script": "scripts/test_store_export_candidate.py",
+      "timeoutSeconds": 90
+    },
+    {
+      "name": "verify_contract",
+      "runtime": "python",
+      "script": "scripts/test_store_candidate_verification.py",
+      "timeoutSeconds": 90
+    },
+    {
+      "name": "private_commerce_export",
+      "runtime": "bash",
+      "script": "scripts/run-private-ios-commerce-validation.sh",
+      "timeoutSeconds": 780
+    }
+  ],
+  "artifacts": []
+}
